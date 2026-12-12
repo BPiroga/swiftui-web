@@ -49,13 +49,54 @@ public typealias EKEventStoreRequestAccessCompletionHandler = @Sendable (Bool, (
 /// The errors an event store throws.
 public struct EKError: Error, Sendable, Equatable {
     public enum Code: Int, Sendable {
-        case eventStoreNotAuthorized = 29
+        case eventNotMutable = 0
         case noCalendar = 1
+        case noStartDate = 2
+        case noEndDate = 3
+        case datesInverted = 4
+        case internalFailure = 5
+        case calendarReadOnly = 6
+        case durationGreaterThanRecurrence = 7
+        case alarmGreaterThanRecurrence = 8
+        case startDateTooFarInFuture = 9
+        case startDateCollidesWithOtherOccurrence = 10
+        case objectBelongsToDifferentStore = 11
+        case invitesCannotBeMoved = 12
+        case invalidSpan = 13
+        case calendarHasNoSource = 14
+        case calendarSourceCannotBeModified = 15
+        case calendarIsImmutable = 16
+        case sourceDoesNotAllowCalendarAddDelete = 17
+        case recurringReminderRequiresDueDate = 18
+        case structuredLocationsNotSupported = 19
+        case reminderLocationsNotSupported = 20
+        case alarmProximityNotSupported = 21
+        case calendarDoesNotAllowEvents = 22
+        case calendarDoesNotAllowReminders = 23
+        case sourceDoesNotAllowReminders = 24
+        case sourceDoesNotAllowEvents = 25
+        case priorityIsInvalid = 26
+        case invalidEntityType = 27
+        case procedureAlarmsNotMutable = 28
+        case eventStoreNotAuthorized = 29
+        case osNotSupported = 30
+        case invalidInviteReplyCalendar = 31
+        case notificationsCollectionFlagNotSet = 32
+        case sourceMismatch = 33
+        case notificationCollectionMismatch = 34
+        case notificationSavedWithoutCollection = 35
+        case reminderAlarmContainsEmailOrUrl = 36
     }
     public let code: Code
     public init(_ code: Code) { self.code = code }
     public static var eventStoreNotAuthorized: Code { .eventStoreNotAuthorized }
     public static var noCalendar: Code { .noCalendar }
+    public static var noStartDate: Code { .noStartDate }
+    public static var noEndDate: Code { .noEndDate }
+    public static var datesInverted: Code { .datesInverted }
+    public static var calendarReadOnly: Code { .calendarReadOnly }
+    public static var invalidSpan: Code { .invalidSpan }
+    public static var errorDomain: String { "EKErrorDomain" }
 }
 
 /// The kinds of account a calendar lives in.
@@ -88,8 +129,11 @@ public final class EKSource: @unchecked Sendable {
 public final class EKCalendar: @unchecked Sendable, Hashable {
     public var title: String
     public let calendarIdentifier: String
-    /// The entity type the calendar holds.
-    public let allowedEntityTypes: EKEntityType
+    /// The entity types the calendar holds, as a set: events, reminders or both.
+    public var allowedEntityTypes: EKEntityMask { allowedEntityType == .event ? .event : .reminder }
+    /// The availabilities the calendar's events may have.
+    public var supportedEventAvailabilities: EKCalendarEventAvailabilityMask { [.busy, .free] }
+    let allowedEntityType: EKEntityType
     /// The account the calendar lives in; a new calendar needs one before it can be saved.
     public var source: EKSource!
     /// The colour the calendar's events are drawn in.
@@ -101,7 +145,7 @@ public final class EKCalendar: @unchecked Sendable, Hashable {
 
     init(title: String, entityType: EKEntityType = .event) {
         self.title = title
-        allowedEntityTypes = entityType
+        allowedEntityType = entityType
         calendarIdentifier = UUID().uuidString
     }
 
@@ -138,10 +182,38 @@ public final class EKRecurrenceRule: NSObject, @unchecked Sendable {
     public let interval: Int
     public var recurrenceEnd: EKRecurrenceEnd?
     public var calendarIdentifier: String { "gregorian" }
-    public init(recurrenceWith type: EKRecurrenceFrequency, interval: Int, end: EKRecurrenceEnd?) {
+    /// The first day of the week the rule counts weeks from (1 is Sunday); 0 for the default.
+    public var firstDayOfTheWeek: Int { 0 }
+    /// The days of the week the rule repeats on, for a weekly, monthly or yearly rule.
+    public let daysOfTheWeek: [EKRecurrenceDayOfWeek]?
+    /// The days of the month (1 to 31, or -1 to -31 from the end) a monthly rule repeats on.
+    public let daysOfTheMonth: [NSNumber]?
+    /// The days of the year (1 to 366, or negative from the end) a yearly rule repeats on.
+    public let daysOfTheYear: [NSNumber]?
+    /// The weeks of the year (1 to 53, or negative from the end) a yearly rule repeats in.
+    public let weeksOfTheYear: [NSNumber]?
+    /// The months of the year (1 to 12) a yearly rule repeats in.
+    public let monthsOfTheYear: [NSNumber]?
+    /// Which of the matching days in each period the rule keeps (1 the first, -1 the last).
+    public let setPositions: [NSNumber]?
+
+    public convenience init(recurrenceWith type: EKRecurrenceFrequency, interval: Int, end: EKRecurrenceEnd?) {
+        self.init(recurrenceWith: type, interval: interval, daysOfTheWeek: nil, daysOfTheMonth: nil, monthsOfTheYear: nil,
+                  weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: end)
+    }
+
+    public init(recurrenceWith type: EKRecurrenceFrequency, interval: Int, daysOfTheWeek: [EKRecurrenceDayOfWeek]?,
+                daysOfTheMonth: [NSNumber]?, monthsOfTheYear: [NSNumber]?, weeksOfTheYear: [NSNumber]?,
+                daysOfTheYear: [NSNumber]?, setPositions: [NSNumber]?, end: EKRecurrenceEnd?) {
         frequency = type
-        self.interval = interval
+        self.interval = max(interval, 1)
         recurrenceEnd = end
+        self.daysOfTheWeek = daysOfTheWeek
+        self.daysOfTheMonth = daysOfTheMonth
+        self.monthsOfTheYear = monthsOfTheYear
+        self.weeksOfTheYear = weeksOfTheYear
+        self.daysOfTheYear = daysOfTheYear
+        self.setPositions = setPositions
         super.init()
     }
 }
@@ -173,6 +245,21 @@ open class EKCalendarItem: NSObject, @unchecked Sendable {
     public var hasRecurrenceRules: Bool { recurrenceRules?.isEmpty == false }
     public func addRecurrenceRule(_ rule: EKRecurrenceRule) { recurrenceRules = (recurrenceRules ?? []) + [rule] }
     public func removeRecurrenceRule(_ rule: EKRecurrenceRule) { recurrenceRules?.removeAll { $0 === rule } }
+    /// The alarms that remind the person of the item.
+    public var alarms: [EKAlarm]?
+    public var hasAlarms: Bool { alarms?.isEmpty == false }
+    public func addAlarm(_ alarm: EKAlarm) { alarms = (alarms ?? []) + [alarm] }
+    public func removeAlarm(_ alarm: EKAlarm) { alarms?.removeAll { $0 === alarm } }
+    /// The people invited, read from the calendar server: none for an item the app made.
+    public internal(set) var attendees: [EKParticipant]?
+    public var hasAttendees: Bool { attendees?.isEmpty == false }
+    /// When the item was made and last changed in the store: nil until it is saved.
+    public internal(set) var creationDate: Date?
+    public internal(set) var lastModifiedDate: Date?
+    /// The item's time zone; nil for a floating item.
+    public var timeZone: TimeZone?
+    /// The identifier the calendar's server gives the item.
+    public var calendarItemExternalIdentifier: String! { identifier }
     let identifier = UUID().uuidString
     override init() { super.init() }
 }
@@ -183,7 +270,25 @@ public final class EKEvent: EKCalendarItem, @unchecked Sendable {
     public var endDate: Date!
     public var isAllDay = false
     public var eventIdentifier: String! { identifier }
-    public var timeZone: TimeZone?
+    /// Whether the person may be booked during the event.
+    public var availability: EKEventAvailability = .notSupported
+    /// Whether the event is confirmed, tentative or cancelled.
+    public internal(set) var status: EKEventStatus = .none
+    /// The person who organised the event: nil for one the app made.
+    public internal(set) var organizer: EKParticipant?
+    /// Whether this occurrence of a recurring event was changed apart from the rest.
+    public var isDetached: Bool { false }
+    /// The start of this occurrence of a recurring event, as the series first had it.
+    public var occurrenceDate: Date! { startDate }
+    /// The contact a birthday event is for: none, as a page reaches no contacts.
+    public var birthdayContactIdentifier: String? { nil }
+    /// Orders two events by start date, as a sort comparator does.
+    public func compareStartDate(with other: EKEvent) -> ComparisonResult {
+        let lhs = startDate ?? .distantPast, rhs = other.startDate ?? .distantPast
+        return lhs < rhs ? .orderedAscending : lhs > rhs ? .orderedDescending : .orderedSame
+    }
+    /// Reloads the event from the store; false when it is no longer there, as an unsaved event is not.
+    public func refresh() -> Bool { false }
     /// Where the event is, with a point on the map when the app gives one.
     public var structuredLocation: EKStructuredLocation?
 
@@ -249,4 +354,48 @@ open class EKEventStore: @unchecked Sendable {
     open func events(matching predicate: NSPredicate) -> [EKEvent] { [] }
     /// Calls `block` for each event a query matches: never without access.
     open func enumerateEvents(matching predicate: NSPredicate, using block: (EKEvent, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+
+    // MARK: Reminders
+
+    /// The calendar new reminders go to: none without access.
+    open func defaultCalendarForNewReminders() -> EKCalendar? { nil }
+    /// Saves a reminder: without access it throws, as the store does on a device.
+    open func save(_ reminder: EKReminder, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    /// Removes a reminder: without access it throws.
+    open func remove(_ reminder: EKReminder, commit: Bool) throws { throw EKError(.eventStoreNotAuthorized) }
+    /// A query for the reminders in some calendars (all of them when nil): it matches nothing here.
+    open func predicateForReminders(in calendars: [EKCalendar]?) -> NSPredicate { NSPredicate(value: false) }
+    /// A query for the reminders not yet done that fall due between two dates (either end open when nil).
+    open func predicateForIncompleteReminders(withDueDateStarting startDate: Date?, ending endDate: Date?,
+                                              calendars: [EKCalendar]?) -> NSPredicate { NSPredicate(value: false) }
+    /// A query for the reminders done between two dates (either end open when nil).
+    open func predicateForCompletedReminders(withCompletionDateStarting startDate: Date?, ending endDate: Date?,
+                                             calendars: [EKCalendar]?) -> NSPredicate { NSPredicate(value: false) }
+    /// Fetches the reminders a query matches and calls `completion` with them: none without access.
+    /// Returns a token `cancelFetchRequest(_:)` takes.
+    @discardableResult
+    open func fetchReminders(matching predicate: NSPredicate, completion: @escaping ([EKReminder]?) -> Void) -> Any {
+        completion([])
+        return UUID().uuidString
+    }
+    /// Cancels a reminder fetch: the fetch here is already over.
+    open func cancelFetchRequest(_ fetchIdentifier: Any) {}
+
+    // MARK: Items and the store
+
+    /// The event or reminder with this identifier: none without access.
+    open func calendarItem(withIdentifier identifier: String) -> EKCalendarItem? { nil }
+    /// The events and reminders with this server identifier: none without access.
+    open func calendarItems(withExternalIdentifier externalIdentifier: String) -> [EKCalendarItem] { [] }
+    /// The identifier of the store: one per page.
+    open var eventStoreIdentifier: String { EKEventStore._identifier }
+    private static let _identifier = UUID().uuidString
+    /// The accounts another person shares calendars from: none a page can reach.
+    open var delegateSources: [EKSource] { [] }
+    /// A store limited to some sources: as empty as any other here.
+    public convenience init(sources: [EKSource]) { self.init() }
+    /// Drops unsaved changes and reloads: there are none.
+    open func reset() {}
+    /// Asks the accounts to sync: there are none.
+    open func refreshSourcesIfNecessary() {}
 }

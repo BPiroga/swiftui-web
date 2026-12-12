@@ -103,7 +103,7 @@ jobs:
           test -f Examples/Landing/dist/apps/2048/index.html || { echo "::error::the site has no /apps/2048/ (its build failed)"; exit 1; }
           python3 -m http.server 8790 --bind 127.0.0.1 --directory Examples/Landing/dist >/dev/null 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8790/apps/2048/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node 2048-probe.mjs "http://127.0.0.1:8790/apps/2048/index.html?platform=ios" --out ../.build/apps/2048-site)
+          (cd Playwright && node --import=./ci-local-shim.mjs 2048-probe.mjs "http://127.0.0.1:8790/apps/2048/index.html?platform=ios" --out ../.build/apps/2048-site)
       - name: Publish gh-pages
         if: github.event_name != 'pull_request'
         env:
