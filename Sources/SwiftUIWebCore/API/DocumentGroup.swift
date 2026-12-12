@@ -189,6 +189,7 @@ struct _DocumentWindow<Document: FileDocument, Content: View>: View {
         if let document = state.document {
             let binding = Binding<Document>(get: { state.document ?? document }, set: { state.document = $0; revision += 1; state.onChange?() })
             content(FileDocumentConfiguration(document: binding, fileURL: state.url, isEditable: isEditable))
+                .environment(\.documentConfiguration, DocumentConfiguration(fileURL: state.url, isEditable: isEditable))
         } else {
             Text("No Document").foregroundStyle(.secondary)
         }

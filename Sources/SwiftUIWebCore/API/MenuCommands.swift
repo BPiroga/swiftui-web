@@ -60,12 +60,101 @@ public struct _CommandsGroup: Commands {
 public enum CommandsBuilder {
     public static func buildBlock() -> EmptyCommands { EmptyCommands() }
     public static func buildBlock<C: Commands>(_ c: C) -> C { c }
-    public static func buildBlock<each C: Commands>(_ c: repeat each C) -> _CommandsGroup {
+    public static func buildBlock<C0: Commands, C1: Commands>(_ c0: C0, _ c1: C1) -> _CommandsGroup {
         var menus: [_CommandMenuData] = []
-        for command in repeat each c { menus += command._commandMenus }
+        menus += c0._commandMenus
+        menus += c1._commandMenus
         return _CommandsGroup(menus)
     }
-    public static func buildOptional<C: Commands>(_ c: C?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands>(_ c0: C0, _ c1: C1, _ c2: C2) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands, C5: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        menus += c5._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands, C5: Commands, C6: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        menus += c5._commandMenus
+        menus += c6._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands, C5: Commands, C6: Commands, C7: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        menus += c5._commandMenus
+        menus += c6._commandMenus
+        menus += c7._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands, C5: Commands, C6: Commands, C7: Commands, C8: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7, _ c8: C8) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        menus += c5._commandMenus
+        menus += c6._commandMenus
+        menus += c7._commandMenus
+        menus += c8._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildBlock<C0: Commands, C1: Commands, C2: Commands, C3: Commands, C4: Commands, C5: Commands, C6: Commands, C7: Commands, C8: Commands, C9: Commands>(_ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4, _ c5: C5, _ c6: C6, _ c7: C7, _ c8: C8, _ c9: C9) -> _CommandsGroup {
+        var menus: [_CommandMenuData] = []
+        menus += c0._commandMenus
+        menus += c1._commandMenus
+        menus += c2._commandMenus
+        menus += c3._commandMenus
+        menus += c4._commandMenus
+        menus += c5._commandMenus
+        menus += c6._commandMenus
+        menus += c7._commandMenus
+        menus += c8._commandMenus
+        menus += c9._commandMenus
+        return _CommandsGroup(menus)
+    }
+    public static func buildIf(_ c: (any Commands)?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
+    /// Commands behind an `if #available`, erased to their menus.
+    public static func buildLimitedAvailability(_ c: any Commands) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
+    /// An `if` without `else`: existential, so the missing branch needs no type of its own.
+    public static func buildOptional(_ c: (any Commands)?) -> _CommandsGroup { _CommandsGroup(c?._commandMenus ?? []) }
     public static func buildEither<C: Commands>(first c: C) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
     public static func buildEither<C: Commands>(second c: C) -> _CommandsGroup { _CommandsGroup(c._commandMenus) }
     public static func buildExpression<C: Commands>(_ c: C) -> C { c }

@@ -284,7 +284,9 @@ public protocol TableColumnContent<TableRowValue, TableColumnSortComparator> {
     associatedtype TableRowValue: Identifiable
     associatedtype TableColumnSortComparator
     associatedtype TableColumnBody: TableColumnContent
-    @TableColumnBuilder<TableRowValue, TableColumnSortComparator> var tableColumnBody: TableColumnBody { get }
+    // No builder on the requirement, as Apple's has none: a conformance's `fatalError()` body
+    // (swift-perception's `WithPerceptionTracking`) stays a plain expression.
+    var tableColumnBody: TableColumnBody { get }
     nonisolated static func _makeContent(content: _GraphValue<Self>, inputs: _TableColumnInputs) -> _TableColumnOutputs
 }
 
@@ -303,7 +305,7 @@ extension TableColumnContent {
 public protocol TableRowContent<TableRowValue> {
     associatedtype TableRowValue: Identifiable
     associatedtype TableRowBody: TableRowContent
-    @TableRowBuilder<TableRowValue> var tableRowBody: TableRowBody { get }
+    var tableRowBody: TableRowBody { get }
     nonisolated static func _makeRows(content: _GraphValue<Self>, inputs: _TableRowInputs) -> _TableRowOutputs
 }
 
