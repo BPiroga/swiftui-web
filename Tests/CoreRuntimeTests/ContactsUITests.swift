@@ -44,7 +44,8 @@ import Testing
         let picker = CNContactPickerViewController()
         picker.delegate = recorder
         picker.displayedPropertyKeys = [CNContactPhoneNumbersKey]
-        #expect(picker.viewControllers.first === picker.list)
+        picker.loadViewIfNeeded()
+        #expect(picker.navigation.viewControllers.first === picker.list && picker.navigation.parent === picker)
         picker.list.loadViewIfNeeded()
         #expect(picker.list.title == "Contacts" && picker.list.navigationItem.rightBarButtonItem != nil)
         #expect(picker.list.tableView.numberOfRows(inSection: 0) == 0 && !picker.list.emptyLabel.isHidden)

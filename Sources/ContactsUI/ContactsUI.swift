@@ -31,11 +31,11 @@ extension CNContactPickerDelegate {
     public func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperties: [CNContactProperty]) {}
 }
 
-/// Lists the person's contacts, sorted by name, in a navigation controller with a Cancel button.
-/// A tap on a contact the enabling predicate allows reports it to the delegate and closes the
-/// picker. A page's store reaches no contacts, so the list is empty and says so, and the only way
-/// out is Cancel, which closes the picker and reports `contactPickerDidCancel`.
-open class CNContactPickerViewController: UINavigationController {
+/// Lists the person's contacts, sorted by name, in a navigation bar with a Cancel button. A tap
+/// on a contact the enabling predicate allows reports it to the delegate and closes the picker.
+/// A page's store reaches no contacts, so the list is empty and says so, and the only way out is
+/// Cancel, which closes the picker and reports `contactPickerDidCancel`.
+open class CNContactPickerViewController: UIViewController {
     open weak var delegate: (any CNContactPickerDelegate)?
     /// The keys of the properties a contact's card shows when the picker selects properties.
     open var displayedPropertyKeys: [Any]?
@@ -45,21 +45,39 @@ open class CNContactPickerViewController: UINavigationController {
     open var predicateForSelectionOfContact: NSPredicate?
     /// Which properties are returned when tapped.
     open var predicateForSelectionOfProperty: NSPredicate?
-    let list = _ContactList(style: .plain)
+    let list: _ContactList
+    /// The navigation bar over the list (Apple's picker is a plain view controller too).
+    let navigation: UINavigationController
 
     public override init(nibName: String? = nil, bundle: Bundle? = nil) {
+        let list = _ContactList(style: .plain)
+        self.list = list
+        navigation = UINavigationController(rootViewController: list)
         super.init(nibName: nibName, bundle: bundle)
         list.picker = self
-        setViewControllers([list], animated: false)
     }
 
     public required init?(coder: NSCoder) {
+        let list = _ContactList(style: .plain)
+        self.list = list
+        navigation = UINavigationController(rootViewController: list)
         super.init(coder: coder)
         list.picker = self
-        setViewControllers([list], animated: false)
     }
 
     public convenience init() { self.init(nibName: nil, bundle: nil) }
+
+    open override func viewDidLoad() {
+        super.viewDidLoad()
+        addChild(navigation)
+        view.addSubview(navigation.view)
+        navigation.didMove(toParent: self)
+    }
+
+    open override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        navigation.view.frame = view.bounds
+    }
 
     /// The contacts the list shows: what the store gives, which on a page is nothing.
     var contacts: [CNContact] {
