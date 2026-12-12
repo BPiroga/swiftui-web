@@ -36,7 +36,7 @@ OURS = {
     "LocalAuthentication", "FoundationNetworking", "FoundationXML", "CommonCrypto", "AudioToolbox", "EventKit", "EventKitUI", "Contacts",
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
     "CoreText", "QuartzCore", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
-    "FoundationModels",
+    "FoundationModels", "CoreTransferable",
     "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal",
 }
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
@@ -1822,6 +1822,7 @@ WEB_PRODUCTS = [
     ("Accelerate", "Shadows"),
     ("simd", "Shadows"),
     ("FoundationModels", "SwiftUIWeb"),
+    ("CoreTransferable", "SwiftUIWeb"),
     ("XCTest", "Shadows"),
 ]
 

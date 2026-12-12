@@ -57,6 +57,7 @@ let package = Package(
         .library(name: "Intents", targets: ["Intents"]),
         .library(name: "IntentsUI", targets: ["IntentsUI"]),
         .library(name: "Contacts", targets: ["Contacts"]),
+        .library(name: "CoreTransferable", targets: ["CoreTransferable"]),
         .library(name: "ActivityKit", targets: ["ActivityKit"]),
         .library(name: "BackgroundTasks", targets: ["BackgroundTasks"]),
         .library(name: "Translation", targets: ["Translation", "_Translation_SwiftUI"]),
@@ -214,6 +215,12 @@ let package = Package(
         .target(name: "Contacts", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
+        // Transferable and its representations, below SwiftUI as on Apple's platforms (SwiftUIWebCore
+        // re-exports it), so a model file can import it on its own.
+        .target(name: "CoreTransferable", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
+                                                         .product(name: "WebGraphics", package: "WebGraphics"),
+                                                         .product(name: "WebCombine", package: "WebGraphics")],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
         // Live Activities: a page has no Lock Screen or Dynamic Island, so none starts.
         .target(name: "ActivityKit", dependencies: [.product(name: "WebFoundation", package: "WebGraphics")], swiftSettings: [.treatAllWarnings(as: .error)]),
         // Background work, launched while the page is hidden. Its hook (the app's state, SwiftUI's
@@ -357,7 +364,7 @@ let package = Package(
         ),
         .target(
             name: "SwiftUIWebCore",
-            dependencies: ["BackgroundTasksHost", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics")],
+            dependencies: ["BackgroundTasksHost", "CoreTransferable", .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebCombine", package: "WebGraphics"), .product(name: "WebGraphics", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
@@ -476,7 +483,7 @@ let package = Package(
         // The small frameworks against known answers (FIPS 180, RFC 1321, RFC 4231 vectors).
         .testTarget(
             name: "FrameworkTests",
-            dependencies: ["CryptoKit", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
+            dependencies: ["CryptoKit", "CoreTransferable", "NaturalLanguage", "FoundationModels", "LinkPresentation", "WeatherKit", "CoreHaptics", .product(name: "WebCoreImage", package: "WebGraphics"), "WidgetKit", "EventKit", "Contacts", "AudioToolbox", .product(name: "WebGraphics", package: "WebGraphics"), .product(name: "WebFoundation", package: "WebGraphics"), .product(name: "WebFoundationFormats", package: "WebGraphics"), .product(name: "WebDecimalFormats", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
@@ -489,7 +496,9 @@ let package = Package(
         .testTarget(
             name: "NativeFidelityTests",
             dependencies: ["SwiftUI", "SwiftUIWebNative", "SwiftUIWebHeadless", "FixtureKit", "SwiftUIWebFixtures"],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))]
+            // On macOS too: Testing's AppKit overlay imports Apple's CoreTransferable, and the
+            // package's module of that name (built for SwiftUIWebCore) is found in its place.
+            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"])]
         ),
         .testTarget(
             name: "BrowserTests",

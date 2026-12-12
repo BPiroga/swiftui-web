@@ -3,8 +3,7 @@
 // signature) and derive identifiers, ChaChaPoly to seal data, Ed25519 signatures, and P-256
 // key agreement with HKDF to decrypt push payloads, and P-256 ECDSA signatures with keys in
 // their DER and PEM forms. Pure Swift; the digests, sealed boxes and keys match Apple's byte for
-// byte. The Secure Enclave reports itself unavailable. Not here: HPKE and
-// the post-quantum keys.
+// byte. The Secure Enclave reports itself unavailable. Not here: the post-quantum keys.
 //
 // Inputs are any sequence of bytes (`Data`, `[UInt8]`, a slice, `Data(string.utf8)`), which
 // covers every `DataProtocol` value Apple's accepts.
