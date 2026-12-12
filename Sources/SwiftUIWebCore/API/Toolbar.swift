@@ -184,10 +184,36 @@ public enum ToolbarContentBuilder {
     public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarContentList { _ToolbarContentList(items: content._toolbarItems) }
     /// At least one part, as Apple's builder takes: an empty `toolbar { }` (every item behind an
     /// `#if` another platform takes, Harbour's) is then the view builder's, not ambiguous.
-    public static func buildBlock(_ first: _ToolbarContentList, _ rest: _ToolbarContentList...) -> _ToolbarContentList {
-        _ToolbarContentList(items: first.items + rest.flatMap(\.items))
+    public static func buildBlock(_ c0: _ToolbarContentList) -> _ToolbarContentList { c0 }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList, _ c5: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4, c5].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList, _ c5: _ToolbarContentList, _ c6: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4, c5, c6].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList, _ c5: _ToolbarContentList, _ c6: _ToolbarContentList, _ c7: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4, c5, c6, c7].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList, _ c5: _ToolbarContentList, _ c6: _ToolbarContentList, _ c7: _ToolbarContentList, _ c8: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4, c5, c6, c7, c8].flatMap(\.items))
+    }
+    public static func buildBlock(_ c0: _ToolbarContentList, _ c1: _ToolbarContentList, _ c2: _ToolbarContentList, _ c3: _ToolbarContentList, _ c4: _ToolbarContentList, _ c5: _ToolbarContentList, _ c6: _ToolbarContentList, _ c7: _ToolbarContentList, _ c8: _ToolbarContentList, _ c9: _ToolbarContentList) -> _ToolbarContentList {
+        _ToolbarContentList(items: [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9].flatMap(\.items))
     }
     public static func buildOptional(_ part: _ToolbarContentList?) -> _ToolbarContentList { part ?? _ToolbarContentList(items: []) }
+    public static func buildIf(_ part: _ToolbarContentList?) -> _ToolbarContentList { part ?? _ToolbarContentList(items: []) }
     public static func buildEither(first: _ToolbarContentList) -> _ToolbarContentList { first }
     public static func buildEither(second: _ToolbarContentList) -> _ToolbarContentList { second }
     public static func buildArray(_ parts: [_ToolbarContentList]) -> _ToolbarContentList { _ToolbarContentList(items: parts.flatMap(\.items)) }

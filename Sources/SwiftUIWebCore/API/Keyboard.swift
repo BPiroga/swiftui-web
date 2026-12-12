@@ -215,19 +215,20 @@ extension View {
 
     /// Assigns a keyboard shortcut to the control in this view.
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View {
-        modifier(_KeyboardShortcutModifier(shortcut: KeyboardShortcut(key, modifiers: modifiers)))
+        keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers))
     }
 
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers, localization: KeyboardShortcut.Localization) -> some View {
-        modifier(_KeyboardShortcutModifier(shortcut: KeyboardShortcut(key, modifiers: modifiers, localization: localization)))
+        keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers, localization: localization))
     }
 
+    /// The shortcut is also the environment's `keyboardShortcut` for the views inside.
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut) -> some View {
-        modifier(_KeyboardShortcutModifier(shortcut: shortcut))
+        modifier(_KeyboardShortcutModifier(shortcut: shortcut)).environment(\.keyboardShortcut, shortcut)
     }
 
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View {
-        modifier(_KeyboardShortcutModifier(shortcut: shortcut))
+        modifier(_KeyboardShortcutModifier(shortcut: shortcut)).environment(\.keyboardShortcut, shortcut)
     }
 
     /// Makes the view a focus target that can take key presses.

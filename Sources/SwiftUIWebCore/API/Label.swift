@@ -193,22 +193,46 @@ extension EnvironmentValues {
 package struct _TitleAndIconLabel: View {
     package let configuration: LabelStyleConfiguration
     @Environment(\._labelIconLayout) private var iconLayout
+    @Environment(\.labelIconToTitleSpacing) private var iconToTitleSpacing
+    @Environment(\.labelReservedIconWidth) private var reservedIconWidth
 
     package init(configuration: LabelStyleConfiguration) { self.configuration = configuration }
+
+    /// The gap between icon and title: `labelIconToTitleSpacing`, else the container's, else
+    /// the platform's.
+    private var spacing: CGFloat {
+        if let iconToTitleSpacing { return iconToTitleSpacing }
+        if let iconLayout { return iconLayout.spacing }
+        return PlatformMetrics.labelIconSpacing
+    }
+
+    /// The icon slot's width in a container: `labelReservedIconWidth`, else the container's.
+    private func slotWidth(_ layout: _LabelIconLayout) -> CGFloat {
+        if let reservedIconWidth { return reservedIconWidth }
+        return layout.iconWidth
+    }
 
     package var body: some View {
         let icon = configuration.icon
         if let iconLayout {
-            HStack(alignment: ._iconCenter, spacing: iconLayout.spacing) {
+            let iconWidth = slotWidth(iconLayout)
+            HStack(alignment: ._iconCenter, spacing: spacing) {
                 if let scale = iconLayout.scale {
-                    icon.imageScale(scale).foregroundStyle(iconLayout.tint).frame(width: iconLayout.iconWidth)
+                    icon.imageScale(scale).foregroundStyle(iconLayout.tint).frame(width: iconWidth)
                 } else {
-                    icon.foregroundStyle(iconLayout.tint).frame(width: iconLayout.iconWidth)
+                    icon.foregroundStyle(iconLayout.tint).frame(width: iconWidth)
                 }
                 _IconAlignedTitle(content: configuration.title)
             }
+        } else if let reservedIconWidth {
+            // `labelReservedIconWidth`: the icon centred in a slot of that width, so titles of
+            // labels with icons of different widths line up.
+            HStack(alignment: ._iconCenter, spacing: spacing) {
+                icon.frame(width: reservedIconWidth)
+                _IconAlignedTitle(content: configuration.title)
+            }
         } else {
-            HStack(alignment: ._iconCenter, spacing: PlatformMetrics.labelIconSpacing) {
+            HStack(alignment: ._iconCenter, spacing: spacing) {
                 icon
                 _IconAlignedTitle(content: configuration.title)
             }

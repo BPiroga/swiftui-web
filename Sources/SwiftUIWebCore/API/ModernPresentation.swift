@@ -170,8 +170,10 @@ extension View {
     }
 
     /// Turns off the platform's focus effect for this view. The runtime draws no focus effect
-    /// on its views, so there is nothing to turn off.
-    nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    /// on its views, so this only sets `isFocusEffectEnabled` for views that read it.
+    nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View {
+        environment(\.isFocusEffectEnabled, !disabled)
+    }
 
     /// Sets the capitalization of text input in this view.
     @available(*, deprecated, renamed: "textInputAutocapitalization(_:)")
