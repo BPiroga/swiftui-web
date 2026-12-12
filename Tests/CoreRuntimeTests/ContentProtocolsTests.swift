@@ -29,7 +29,11 @@ extension TrackedContent: TableColumnContent where Content: TableColumnContent {
         self.content = content()
     }
 
-    nonisolated var tableColumnBody: Never { return fatalError() }
+    // As swift-perception writes it: a bare `fatalError()`, which a builder on the requirement
+    // would take as one of its expressions.
+    nonisolated var tableColumnBody: Never {
+        fatalError()
+    }
 
     nonisolated static func _makeContent(content: _GraphValue<TrackedContent<Content>>, inputs: _TableColumnInputs) -> _TableColumnOutputs {
         Content._makeContent(content: content[\.body], inputs: inputs)
@@ -44,7 +48,9 @@ extension TrackedContent: TableRowContent where Content: TableRowContent {
         self.content = content()
     }
 
-    nonisolated var tableRowBody: Never { return fatalError() }
+    nonisolated var tableRowBody: Never {
+        fatalError()
+    }
 
     nonisolated static func _makeRows(content: _GraphValue<TrackedContent<Content>>, inputs: _TableRowInputs) -> _TableRowOutputs {
         Content._makeRows(content: content[\.body], inputs: inputs)
