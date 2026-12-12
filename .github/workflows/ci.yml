@@ -226,18 +226,20 @@ jobs:
         with: { node-version: 20 }
       - name: Playwright
         run: cd Playwright && npm install && npx playwright install --with-deps chromium
-      - name: Software GL in Chromium on the laptop-sweep Mac, as on GitHub's macOS runners
-        # The Mac's GPU would turn the WebGL painter on; the probes and goldens expect Canvas2D.
-        if: runner.environment == 'self-hosted'
+      - name: The WASI shim from npm, and software GL in Chromium on the laptop-sweep Mac
+        # The pages import the WASI shim from jsdelivr; every runner answers that from npm's copy,
+        # so a CDN outage can't stall the probes. The Mac's GPU would turn the WebGL painter on;
+        # the probes and goldens expect Canvas2D, so there Chromium gets software GL.
         run: |
           # GitHub won't take NODE_OPTIONS through GITHUB_ENV, so a `node` ahead of the real one
-          # on PATH loads the preload (it does nothing outside the Playwright scripts).
+          # on PATH loads the preloads (they do nothing outside the Playwright scripts, and
+          # ci-software-gl.mjs nothing without SWIFTUI_WEB_SOFTWARE_GL).
           real=$(command -v node)
           mkdir -p "$RUNNER_TEMP/softgl-bin"
-          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
+          printf '#!/bin/bash\nexec "%s" --import="file://%s/Playwright/ci-local-shim.mjs" --import="file://%s/Playwright/ci-software-gl.mjs" "$@"\n' "$real" "$PWD" "$PWD" > "$RUNNER_TEMP/softgl-bin/node"
           chmod +x "$RUNNER_TEMP/softgl-bin/node"
           echo "$RUNNER_TEMP/softgl-bin" >> "$GITHUB_PATH"
-          echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then echo "SWIFTUI_WEB_SOFTWARE_GL=1" >> "$GITHUB_ENV"; fi
       # Speech (decision 0022) runs in the runner's installed Google Chrome, sandbox on, from a
       # persistent profile; the on-device components (SODA and the en-US pack, 219 MB from
       # Google) are cached per Chrome version so the download happens once, not per run.
