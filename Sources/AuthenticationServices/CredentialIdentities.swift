@@ -79,7 +79,7 @@ open class ASPasswordCredentialIdentity: NSObject, ASCredentialIdentity, NSCopyi
 }
 
 /// A passkey's account for a relying party.
-open class ASPasskeyCredentialIdentity: NSObject, ASCredentialIdentity, NSCopying, @unchecked Sendable {
+open class ASPasskeyCredentialIdentity: NSObject, ASCredentialIdentity, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let relyingPartyIdentifier: String
     public let userName: String
     public let credentialID: Data
@@ -105,6 +105,55 @@ open class ASPasskeyCredentialIdentity: NSObject, ASCredentialIdentity, NSCopyin
     public var user: String { userName }
 
     open func copy(with zone: NSZone? = nil) -> Any { self }
+
+    public static var supportsSecureCoding: Bool { true }
+
+    /// Archives the passkey's account: its relying party, user name, credential and user handle,
+    /// record identifier and rank.
+    open func encode(with coder: NSCoder) {
+        _ASArchive.encode(relyingPartyIdentifier, coder, "relyingPartyIdentifier")
+        _ASArchive.encode(userName, coder, "userName")
+        _ASArchive.encode(credentialID, coder, "credentialID")
+        _ASArchive.encode(userHandle, coder, "userHandle")
+        if let recordIdentifier { _ASArchive.encode(recordIdentifier, coder, "recordIdentifier") }
+        coder.encode(rank, forKey: "rank")
+    }
+
+    /// A passkey's account rebuilt from its archive (nil when the archive holds none).
+    public required init?(coder: NSCoder) {
+        guard let relyingPartyIdentifier = _ASArchive.string(coder, "relyingPartyIdentifier"),
+              let userName = _ASArchive.string(coder, "userName"),
+              let credentialID = _ASArchive.data(coder, "credentialID"),
+              let userHandle = _ASArchive.data(coder, "userHandle") else { return nil }
+        self.relyingPartyIdentifier = relyingPartyIdentifier
+        self.userName = userName
+        self.credentialID = credentialID
+        self.userHandle = userHandle
+        recordIdentifier = _ASArchive.string(coder, "recordIdentifier")
+        rank = coder.decodeInteger(forKey: "rank")
+        super.init()
+    }
+}
+
+/// How the AutoFill models archive their fields: text as strings, bytes as base64 text, so an
+/// archive needs no class but NSString to read back.
+enum _ASArchive {
+    static func encode(_ string: String, _ coder: NSCoder, _ key: String) {
+        coder.encode(string, forKey: key)
+    }
+    static func encode(_ data: Data, _ coder: NSCoder, _ key: String) {
+        encode(data.base64EncodedString(), coder, key)
+    }
+    static func string(_ coder: NSCoder, _ key: String) -> String? {
+        guard coder.containsValue(forKey: key) else { return nil }
+        let value = coder.decodeObject(of: [NSString.self], forKey: key)
+        if let string = value as? String { return string }
+        if let string = value as? NSString { return String(describing: string) }
+        return nil
+    }
+    static func data(_ coder: NSCoder, _ key: String) -> Data? {
+        string(coder, key).flatMap { Data(base64Encoded: $0) }
+    }
 }
 
 /// A verification-code generator's account for a service.
@@ -298,7 +347,7 @@ open class ASGeneratedPassword: NSObject, @unchecked Sendable {
 }
 
 /// A password the system asks a provider to save.
-open class ASSavePasswordRequest: NSObject, @unchecked Sendable {
+open class ASSavePasswordRequest: NSObject, NSSecureCoding, @unchecked Sendable {
     /// What made the system ask.
     public enum Event: Int, Hashable, Sendable {
         /// The person chose to save it.
@@ -346,5 +395,39 @@ open class ASSavePasswordRequest: NSObject, @unchecked Sendable {
                             sessionID: String, event: Event) {
         self.init(serviceIdentifier: serviceIdentifier, credential: credential, title: nil, sessionID: sessionID,
                   event: event, passwordKind: nil)
+    }
+
+    public static var supportsSecureCoding: Bool { true }
+
+    /// Archives the request: the service, the account and password, the title, session, event
+    /// and the kind of generated password.
+    open func encode(with coder: NSCoder) {
+        _ASArchive.encode(serviceIdentifier.identifier, coder, "serviceIdentifier")
+        coder.encode(serviceIdentifier.type.rawValue, forKey: "serviceIdentifierType")
+        if let displayName = serviceIdentifier.displayName { _ASArchive.encode(displayName, coder, "serviceDisplayName") }
+        _ASArchive.encode(credential.user, coder, "user")
+        _ASArchive.encode(credential.password, coder, "password")
+        if let title { _ASArchive.encode(title, coder, "title") }
+        _ASArchive.encode(sessionID, coder, "sessionID")
+        coder.encode(event.rawValue, forKey: "event")
+        if let passwordKind { _ASArchive.encode(passwordKind.rawValue, coder, "passwordKind") }
+    }
+
+    /// A request rebuilt from its archive (nil when the archive holds none).
+    public required init?(coder: NSCoder) {
+        guard let identifier = _ASArchive.string(coder, "serviceIdentifier"),
+              let user = _ASArchive.string(coder, "user"),
+              let password = _ASArchive.string(coder, "password"),
+              let sessionID = _ASArchive.string(coder, "sessionID") else { return nil }
+        serviceIdentifier = ASCredentialServiceIdentifier(
+            identifier: identifier,
+            type: ASCredentialServiceIdentifier.IdentifierType(rawValue: coder.decodeInteger(forKey: "serviceIdentifierType")) ?? .domain,
+            displayName: _ASArchive.string(coder, "serviceDisplayName"))
+        credential = ASPasswordCredential(user: user, password: password)
+        title = _ASArchive.string(coder, "title")
+        self.sessionID = sessionID
+        event = Event(rawValue: coder.decodeInteger(forKey: "event")) ?? .userInitiated
+        passwordKind = _ASArchive.string(coder, "passwordKind").map(ASGeneratedPassword.Kind.init(rawValue:))
+        super.init()
     }
 }

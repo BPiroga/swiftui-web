@@ -52,6 +52,43 @@ import AuthenticationServices
         #expect(ASSavePasswordRequest.Event(rawValue: 1) == .formDidDisappear)
     }
 
+    @Test func passkeysAndSaveRequestsArchiveSecurely() throws {
+        #if os(WASI)
+        func acceptsSecureCoding<T: WebFoundation.NSSecureCoding>(_ value: T) -> Bool { T.supportsSecureCoding }
+        #else
+        func acceptsSecureCoding<T: NSSecureCoding>(_ value: T) -> Bool { T.supportsSecureCoding }
+        #endif
+        let passkey = ASPasskeyCredentialIdentity(relyingPartyIdentifier: "example.com", userName: "corey",
+                                                  credentialID: Data([1, 2, 250]), userHandle: Data([3]), recordIdentifier: "r9")
+        passkey.rank = 2
+        let site = ASCredentialServiceIdentifier(identifier: "example.com", type: .domain, displayName: "Example")
+        let save = ASSavePasswordRequest(serviceIdentifier: site, credential: ASPasswordCredential(user: "corey", password: "maple-river"),
+                                         title: "Example", sessionID: "s1", event: .generatedPasswordFilled, passwordKind: .passphrase)
+        #expect(acceptsSecureCoding(passkey) && acceptsSecureCoding(save))
+        #if os(WASI)
+        #expect(ASPasskeyCredentialIdentity(coder: WebFoundation.NSCoder()) == nil)
+        #expect(ASSavePasswordRequest(coder: WebFoundation.NSCoder()) == nil)
+        #else
+        func roundTrip<T: NSSecureCoding>(_ value: T) throws -> T? {
+            let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+            value.encode(with: archiver)
+            archiver.finishEncoding()
+            return T(coder: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
+        }
+        let passkeyCopy = try #require(try roundTrip(passkey))
+        #expect(passkeyCopy.relyingPartyIdentifier == "example.com" && passkeyCopy.userName == "corey")
+        #expect(passkeyCopy.credentialID == Data([1, 2, 250]) && passkeyCopy.userHandle == Data([3]))
+        #expect(passkeyCopy.recordIdentifier == "r9" && passkeyCopy.rank == 2)
+
+        let saveCopy = try #require(try roundTrip(save))
+        #expect(saveCopy.serviceIdentifier.identifier == "example.com" && saveCopy.serviceIdentifier.type == .domain)
+        #expect(saveCopy.serviceIdentifier.displayName == "Example")
+        #expect(saveCopy.credential.user == "corey" && saveCopy.credential.password == "maple-river")
+        #expect(saveCopy.title == "Example" && saveCopy.sessionID == "s1")
+        #expect(saveCopy.event == .generatedPasswordFilled && saveCopy.passwordKind == .passphrase)
+        #endif
+    }
+
     @Test func theStoreIsDisabledOnTheWeb() async throws {
         let store = ASCredentialIdentityStore.shared
         let state = await store.state()

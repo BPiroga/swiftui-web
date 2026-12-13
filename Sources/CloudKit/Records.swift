@@ -191,7 +191,7 @@ open class CKRecord: CustomStringConvertible, @unchecked Sendable {
     }
 
     /// A record rebuilt from the system fields `encodeSystemFields(with:)` archived: its type,
-    /// identity, change tag and dates, with none of its values (nil when the archive holds no
+    /// identity, change tag, dates, creator and last modifier, with none of its values (nil when the archive holds no
     /// record).
     public required init?(coder: NSCoder) {
         guard let recordType = _CKSystemFieldsKey.string(coder, .recordType),
@@ -203,6 +203,8 @@ open class CKRecord: CustomStringConvertible, @unchecked Sendable {
         recordChangeTag = _CKSystemFieldsKey.string(coder, .changeTag)
         creationDate = _CKSystemFieldsKey.date(coder, .creationDate)
         modificationDate = _CKSystemFieldsKey.date(coder, .modificationDate)
+        creatorUserRecordID = _CKSystemFieldsKey.recordID(coder, name: .creatorName, zone: .creatorZoneName, owner: .creatorOwnerName)
+        lastModifiedUserRecordID = _CKSystemFieldsKey.recordID(coder, name: .modifierName, zone: .modifierZoneName, owner: .modifierOwnerName)
     }
 
     /// A copy of the record: its identity, system fields, values and encrypted values.

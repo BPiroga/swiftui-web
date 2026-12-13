@@ -69,6 +69,9 @@ import WebFoundation
         // A bare coder holds no values, as an empty archive would.
         #expect(CKRecord(coder: WebFoundation.NSCoder()) == nil)
         #expect(CKShare(coder: WebFoundation.NSCoder()) == nil)
+        #expect(CKShare.Metadata(coder: WebFoundation.NSCoder()) == nil)
+        func requiresSecureCoding<T: WebFoundation.NSSecureCoding>(_: T.Type) -> Bool { T.supportsSecureCoding }
+        #expect(requiresSecureCoding(CKShare.Metadata.self))
     }
     #else
     @Test func systemFieldsArchive() throws {
@@ -86,6 +89,86 @@ import WebFoundation
         #expect(restored.recordChangeTag == nil)
         #expect(restored.creationDate == nil)
         #expect(restored.allKeys().isEmpty)
+    }
+
+    @Test func systemFieldsKeepTheCreatorAndLastModifier() throws {
+        // A server-fetched record's archive, with the users who made and last changed it.
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        archiver.encode("Note" as NSString, forKey: "CKRecordType")
+        archiver.encode("n1" as NSString, forKey: "CKRecordName")
+        archiver.encode("Notes" as NSString, forKey: "CKRecordZoneName")
+        archiver.encode("_ada" as NSString, forKey: "CKRecordCreatorRecordName")
+        archiver.encode("Users" as NSString, forKey: "CKRecordCreatorZoneName")
+        archiver.encode("_owner" as NSString, forKey: "CKRecordCreatorZoneOwnerName")
+        archiver.encode("_grace" as NSString, forKey: "CKRecordLastModifierRecordName")
+        archiver.finishEncoding()
+        let unarchiver = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        unarchiver.requiresSecureCoding = false
+        let fetched = try #require(CKRecord(coder: unarchiver))
+        let creator = CKRecord.ID(recordName: "_ada", zoneID: CKRecordZone.ID(zoneName: "Users", ownerName: "_owner"))
+        let modifier = CKRecord.ID(recordName: "_grace")
+        #expect(fetched.creatorUserRecordID == creator)
+        #expect(fetched.lastModifiedUserRecordID == modifier)
+
+        // Archiving that record's system fields again keeps both.
+        let again = NSKeyedArchiver(requiringSecureCoding: false)
+        fetched.encodeSystemFields(with: again)
+        again.finishEncoding()
+        let reader = try NSKeyedUnarchiver(forReadingFrom: again.encodedData)
+        reader.requiresSecureCoding = false
+        let restored = try #require(CKRecord(coder: reader))
+        #expect(restored.creatorUserRecordID == creator)
+        #expect(restored.lastModifiedUserRecordID == modifier)
+        #expect(restored.recordID == fetched.recordID)
+    }
+
+    @Test func shareMetadataArchivesSecurely() throws {
+        func requiresSecureCoding<T: NSSecureCoding>(_: T.Type) -> Bool { T.supportsSecureCoding }
+        #expect(requiresSecureCoding(CKShare.Metadata.self))
+
+        // An invitation as a deferred accept flow would have kept it.
+        let archiver = NSKeyedArchiver(requiringSecureCoding: false)
+        archiver.encode(CKRecordTypeShare as NSString, forKey: "CKRecordType")
+        archiver.encode("s1" as NSString, forKey: "CKRecordName")
+        archiver.encode("Notes" as NSString, forKey: "CKRecordZoneName")
+        archiver.encode("_owner" as NSString, forKey: "CKRecordZoneOwnerName")
+        archiver.encode("iCloud.example.notes" as NSString, forKey: "CKShareMetadataContainerIdentifier")
+        archiver.encode("n1" as NSString, forKey: "CKShareMetadataRootRecordName")
+        archiver.encode("Notes" as NSString, forKey: "CKShareMetadataRootZoneName")
+        archiver.encode("_owner" as NSString, forKey: "CKShareMetadataRootZoneOwnerName")
+        archiver.encode(CKShare.ParticipantRole.privateUser.rawValue, forKey: "CKShareMetadataParticipantRole")
+        archiver.encode(CKShare.ParticipantAcceptanceStatus.pending.rawValue, forKey: "CKShareMetadataParticipantStatus")
+        archiver.encode(CKShare.ParticipantPermission.readWrite.rawValue, forKey: "CKShareMetadataParticipantPermission")
+        archiver.encode("_owner" as NSString, forKey: "CKShareMetadataOwnerRecordName")
+        archiver.finishEncoding()
+        let reader = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        reader.requiresSecureCoding = false
+        let metadata = try #require(CKShare.Metadata(coder: reader))
+        let zone = CKRecordZone.ID(zoneName: "Notes", ownerName: "_owner")
+        #expect(metadata.containerIdentifier == "iCloud.example.notes")
+        #expect(metadata.share.recordID == CKRecord.ID(recordName: "s1", zoneID: zone))
+        #expect(metadata.hierarchicalRootRecordID == CKRecord.ID(recordName: "n1", zoneID: zone))
+        #expect(metadata.participantRole == .privateUser && metadata.participantStatus == .pending)
+        #expect(metadata.participantPermission == .readWrite)
+        #expect(metadata.ownerIdentity.userRecordID == CKRecord.ID(recordName: "_owner"))
+        #expect(metadata.rootRecord == nil)
+
+        // Archiving it again keeps the same invitation.
+        let again = NSKeyedArchiver(requiringSecureCoding: false)
+        metadata.encode(with: again)
+        again.finishEncoding()
+        let second = try NSKeyedUnarchiver(forReadingFrom: again.encodedData)
+        second.requiresSecureCoding = false
+        let restored = try #require(CKShare.Metadata(coder: second))
+        #expect(restored.share.recordID == metadata.share.recordID && restored.rootRecordID == metadata.rootRecordID)
+        #expect(restored.participantRole == .privateUser && restored.participantPermission == .readWrite)
+        #expect(restored.ownerIdentity.userRecordID == metadata.ownerIdentity.userRecordID)
+
+        // An archive with no invitation in it gives none.
+        let empty = NSKeyedArchiver(requiringSecureCoding: false)
+        empty.finishEncoding()
+        let nothing = try NSKeyedUnarchiver(forReadingFrom: empty.encodedData)
+        #expect(CKShare.Metadata(coder: nothing) == nil)
     }
     #endif
 

@@ -53,6 +53,9 @@ private final class BearerExtension: NSObject, ASAuthorizationProviderExtensionA
         let url = try #require(URL(string: "https://login.example.com/authorize"))
         let request = ASAuthorizationProviderExtensionAuthorizationRequest(url: url, realm: "EXAMPLE.COM", callerBundleIdentifier: "com.example.app")
         #expect(request.requestedOperation == .directRequest && request.realm == "EXAMPLE.COM" && request.isUserInterfaceEnabled)
+        #expect(request.loginManager == nil)   // no Platform SSO registration in a browser
+        let hasPlatformSSO: (ASAuthorizationProviderExtensionAuthorizationRequest) -> Bool = { $0.loginManager?.isDeviceRegistered ?? false }
+        #expect(!hasPlatformSSO(request))
 
         BearerExtension().beginAuthorization(with: request)
         guard case let .headers(headers)? = request.answer else { Issue.record("no headers"); return }

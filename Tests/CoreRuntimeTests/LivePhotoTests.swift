@@ -18,6 +18,14 @@ private let still = Data([
     0x80, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ])
 
+/// A 3 × 1 PNG, the photo an edit renders.
+private let rendered = Data([
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x03,
+    0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x94, 0x82, 0x83, 0xE3, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0xDA, 0x63, 0x60, 0x68, 0xF8, 0x0F, 0x41, 0x00, 0x13, 0x7E, 0x04, 0x7E, 0x3A, 0x31, 0x69, 0xA0, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+])
+
 @MainActor
 private final class PlaybackLog: PHLivePhotoViewDelegate {
     var events: [String] = []
@@ -74,7 +82,7 @@ extension PhotoLibraryTests {
         editor.startContentEditing(with: first, placeholderImage: UIImage())
         let output = try #require(await editor.finishContentEditing())
         output.adjustmentData = PHAdjustmentData(formatIdentifier: "com.example.editor", formatVersion: "1", data: Data("warm".utf8))
-        try still.write(to: output.renderedContentURL)
+        try rendered.write(to: output.renderedContentURL)
         try PHPhotoLibrary.shared().performChangesAndWait {
             PHAssetChangeRequest(for: asset).contentEditingOutput = output
         }
@@ -82,9 +90,28 @@ extension PhotoLibraryTests {
 
         let edited = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil).firstObject)
         edited.requestContentEditingInput(with: options) { result, _ in input = result }
+        // An editor that reads the adjustment reapplies it to the photo from before the edit.
         #expect(input?.adjustmentData?.data == Data("warm".utf8))
+        #expect(try input?.fullSizeImageURL.map { try Data(contentsOf: $0) } == still)
+        #expect(input?.displaySizeImage?.size == CGSize(width: 2, height: 3))
+        // Any other editor starts from the rendered photo.
         edited.requestContentEditingInput(with: nil) { result, _ in input = result }
         #expect(input?.adjustmentData == nil)
+        #expect(try input?.fullSizeImageURL.map { try Data(contentsOf: $0) } == rendered)
+        #expect(input?.displaySizeImage?.size == CGSize(width: 3, height: 1))
+
+        // A second edit on top keeps the same original.
+        let second = try #require(input)
+        let again = PHContentEditingOutput(contentEditingInput: second)
+        again.adjustmentData = PHAdjustmentData(formatIdentifier: "com.example.editor", formatVersion: "1", data: Data("warmer".utf8))
+        try rendered.write(to: again.renderedContentURL)
+        try PHPhotoLibrary.shared().performChangesAndWait {
+            PHAssetChangeRequest(for: edited).contentEditingOutput = again
+        }
+        let twice = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [asset.localIdentifier], options: nil).firstObject)
+        twice.requestContentEditingInput(with: options) { result, _ in input = result }
+        #expect(input?.adjustmentData?.data == Data("warmer".utf8))
+        #expect(try input?.fullSizeImageURL.map { try Data(contentsOf: $0) } == still)
     }
 
     @Test func aLivePhotoShowsItsStill() throws {
