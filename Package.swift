@@ -57,6 +57,7 @@ let package = Package(
         .library(name: "Intents", targets: ["Intents"]),
         .library(name: "IntentsUI", targets: ["IntentsUI"]),
         .library(name: "Contacts", targets: ["Contacts"]),
+        .library(name: "ContactsUI", targets: ["ContactsUI"]),
         .library(name: "CoreTransferable", targets: ["CoreTransferable"]),
         .library(name: "ActivityKit", targets: ["ActivityKit"]),
         .library(name: "BackgroundTasks", targets: ["BackgroundTasks"]),
@@ -214,6 +215,10 @@ let package = Package(
         // The address book is out of a page's reach: access is declined, the contact types are values.
         .target(name: "Contacts", dependencies: [.product(name: "WebFoundation", package: "WebGraphics"),
                                                  .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
+                swiftSettings: [.treatAllWarnings(as: .error)]),
+        // The system's contact picker and contact card as UIKit controllers.
+        .target(name: "ContactsUI", dependencies: ["Contacts", .product(name: "UIKit", package: "UIKitWeb"),
+                                                   .target(name: "WebCoreData", condition: .when(platforms: [.wasi]))],
                 swiftSettings: [.treatAllWarnings(as: .error)]),
         // Transferable and its representations, below SwiftUI as on Apple's platforms (SwiftUIWebCore
         // re-exports it), so a model file can import it on its own.
@@ -421,7 +426,7 @@ let package = Package(
         // to load it. Disable overlay lookup for those test builds.
         .testTarget(
             name: "CoreRuntimeTests",
-            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
+            dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
             swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
