@@ -323,7 +323,7 @@ public final class CNContactProperty: NSObject, @unchecked Sendable {
     public let value: Any?
     public let identifier: String?
     public let label: String?
-    init(contact: CNContact, key: String, value: Any?, identifier: String?, label: String?) {
+    package init(contact: CNContact, key: String, value: Any?, identifier: String?, label: String?) {
         self.contact = contact
         self.key = key
         self.value = value
