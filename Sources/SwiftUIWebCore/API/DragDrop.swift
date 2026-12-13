@@ -389,7 +389,9 @@ public struct _DropDestinationModifier<T: Transferable> {
     /// A disabled destination accepts nothing, so drags pass over it untargeted.
     package var isEnabled = true
     /// The iOS 26 form's action, which also gets the destination's size.
-    package var sessionAction: (([T], CGPoint, CGSize) -> Void)?
+    /// The session form's action: the values, the point and size, the drop's id and, for a
+    /// drag that started in this app, its local session.
+    package var sessionAction: (([T], CGPoint, CGSize, DropSession.ID, DropSession.LocalSession?) -> Void)?
 }
 
 extension _DropDestinationModifier: ViewModifier {
@@ -432,8 +434,9 @@ extension View {
                                                              action: @escaping ([T], DropSession) -> Void) -> some View {
         var destination = _DropDestinationModifier<T>(action: { _, _ in false }, isTargeted: { _ in })
         destination.isEnabled = isEnabled
-        destination.sessionAction = { values, point, size in
-            action(values, DropSession(location: point, size: size, itemsCount: values.count, phase: .ended(.copy)))
+        destination.sessionAction = { values, point, size, id, localSession in
+            action(values, DropSession(id: id, location: point, size: size, itemsCount: values.count, phase: .ended(.copy),
+                                       localSession: localSession))
         }
         return modifier(destination)
     }
