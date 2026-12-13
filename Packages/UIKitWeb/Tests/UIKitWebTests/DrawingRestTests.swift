@@ -184,6 +184,10 @@ import WebGraphicsHeadless
         let joinedBounds = UIBezierPath(cgPath: joined).bounds
         #expect(abs(joinedBounds.minX) < 0.01 && abs(joinedBounds.maxX - 35) < 0.01 && abs(joinedBounds.maxY - 20) < 0.01)
         #expect(joined.contains(CGPoint(x: 32, y: 10)) && !joined.contains(CGPoint(x: 32, y: 2)))
+        // A path's cgPath has its elements, for a context that takes CoreGraphics paths.
+        let square = UIBezierPath(rect: CGRect(x: 2, y: 3, width: 10, height: 10)).cgPath.cgPath
+        #expect(square.boundingBox == CGRect(x: 2, y: 3, width: 10, height: 10))
+        #expect(square.contains(CGPoint(x: 7, y: 8)) && !square.contains(CGPoint(x: 13, y: 8)))
         let (scene, root) = scene()
         final class PathView: UIView {
             /// No archive to decode on the web: nil, as for an archive this class cannot read.

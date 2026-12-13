@@ -108,6 +108,9 @@ public final class CGMutablePath: CGPath, @unchecked Sendable {
 extension Path {
     /// The path a CoreGraphics path holds (`Path(_:)` in SwiftUI).
     public init(_ cgPath: CGPath) { self = cgPath.path }
+    /// A CoreGraphics path with this path's elements (`Path.cgPath` in SwiftUI), for a Canvas's
+    /// `withCGContext` drawing (`cgContext.addPath(path.cgPath)`, as EhPanda's Live Text does).
+    public var cgPath: CGPath { CGPath(path: self) }
 }
 
 extension UIBezierPath {
