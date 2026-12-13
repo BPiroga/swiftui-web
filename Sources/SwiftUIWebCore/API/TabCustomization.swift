@@ -274,6 +274,43 @@ extension Optional: TabContent where Wrapped: TabContent {
     public typealias TabValue = Wrapped.TabValue
 }
 
+/// An `if`/`else` of tabs (or of loops of them) is tab content when both branches carry the
+/// same value, so a section of conditional tabs takes tab modifiers such as `tabPlacement`.
+extension _ConditionalContent: TabContent where TrueContent: TabContent, FalseContent: TabContent,
+                                                 TrueContent.TabValue == FalseContent.TabValue {
+    public typealias TabValue = TrueContent.TabValue
+}
+
+extension TabSection {
+    // A section that lists several tabs side by side is a view of a tuple, not tab content;
+    // its tab modifiers still apply, as on Apple's `TabSection`. A section of tab content
+    // takes the tab versions above these.
+
+    /// Sets where the section's tabs show when the tab view adapts to a sidebar.
+    @_disfavoredOverload
+    public func tabPlacement(_ placement: TabPlacement) -> some View { self }
+
+    /// Names the section for a customization (kept: the page's bar customizes its tabs).
+    @_disfavoredOverload
+    public func customizationID(_ id: String) -> some View { self }
+
+    /// Sets the section's visibility: hidden in the tab bar (`.tabBar`, or no placement or
+    /// `.automatic`) takes its tabs out of the bar.
+    @_disfavoredOverload
+    public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> some View {
+        let tabBar = placements.isEmpty || placements.contains(.automatic) || placements.contains(.tabBar)
+        return _TabHiddenView(base: self, isHidden: tabBar && visibility == .hidden)
+    }
+
+    /// Sets whether a person can reorder or hide the section (kept: the page's bar has no editor).
+    @_disfavoredOverload
+    public func customizationBehavior(_ behavior: TabCustomizationBehavior, for placements: AdaptableTabBarPlacement...) -> some View { self }
+
+    /// Adds actions to the section's header in a sidebar (kept: the page's bar has no sidebar).
+    @_disfavoredOverload
+    public func sectionActions<Actions: View>(@ViewBuilder content: () -> Actions) -> some View { self }
+}
+
 // MARK: - Search activation, sidebar and bottom accessory
 
 /// How a search tab starts its search when selected.
