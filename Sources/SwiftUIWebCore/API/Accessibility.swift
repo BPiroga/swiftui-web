@@ -264,7 +264,7 @@ extension View {
     /// Accepted: the browser has no Large Content Viewer to show the view in.
     nonisolated public func accessibilityShowsLargeContentViewer() -> some View { self }
     /// Accepted: the browser has no Large Content Viewer to show the content in.
-    nonisolated public func accessibilityShowsLargeContentViewer<V: View>(_ largeContentView: () -> V) -> some View { self }
+    nonisolated public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ largeContentView: () -> V) -> some View { self }
     /// Accepted: whether the element responds to interaction is read from its controls.
     nonisolated public func accessibilityRespondsToUserInteraction(_ respondsToUserInteraction: Bool = true) -> ModifiedContent<Self, AccessibilityAttachmentModifier> { _accessibilityChange { _ in } }
     /// Accepted: the browser has no Voice Control to take the alternative labels.

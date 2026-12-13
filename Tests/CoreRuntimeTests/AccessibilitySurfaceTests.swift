@@ -145,9 +145,17 @@ import SwiftUIWebHeadless
                 .accessibilityTextContentType(.sourceCode)
                 .accessibilityIdentifier("pad", isEnabled: true)
             Text("Name").accessibilityLabel { label in Text("Full name") }
+            // The large content is built like any view: a statement, then the label it shows.
+            Image(systemName: "bubble.left")
+                .accessibilityShowsLargeContentViewer {
+                    let unread = 2
+                    Label("Chat " + String(unread), systemImage: "bubble.left")
+                }
+                .accessibilityLabel("Chat")
         })
         #expect(element(r, "Pad")?.accessibilityIdentifier == "pad")
         #expect(element(r, "Full name") != nil)
+        #expect(element(r, "Chat") != nil)
     }
 
     @Test func typeErasedTabs() {
