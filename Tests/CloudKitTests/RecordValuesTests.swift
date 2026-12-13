@@ -70,7 +70,7 @@ import WebFoundation
         #expect(CKRecord(coder: WebFoundation.NSCoder()) == nil)
         #expect(CKShare(coder: WebFoundation.NSCoder()) == nil)
         #expect(CKShare.Metadata(coder: WebFoundation.NSCoder()) == nil)
-        func requiresSecureCoding<T: NSSecureCoding>(_: T.Type) -> Bool { T.supportsSecureCoding }
+        func requiresSecureCoding<T: WebFoundation.NSSecureCoding>(_: T.Type) -> Bool { T.supportsSecureCoding }
         #expect(requiresSecureCoding(CKShare.Metadata.self))
     }
     #else

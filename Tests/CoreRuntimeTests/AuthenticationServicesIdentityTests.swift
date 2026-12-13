@@ -53,7 +53,11 @@ import AuthenticationServices
     }
 
     @Test func passkeysAndSaveRequestsArchiveSecurely() throws {
+        #if os(WASI)
+        func acceptsSecureCoding<T: WebFoundation.NSSecureCoding>(_ value: T) -> Bool { T.supportsSecureCoding }
+        #else
         func acceptsSecureCoding<T: NSSecureCoding>(_ value: T) -> Bool { T.supportsSecureCoding }
+        #endif
         let passkey = ASPasskeyCredentialIdentity(relyingPartyIdentifier: "example.com", userName: "corey",
                                                   credentialID: Data([1, 2, 250]), userHandle: Data([3]), recordIdentifier: "r9")
         passkey.rank = 2
@@ -62,8 +66,8 @@ import AuthenticationServices
                                          title: "Example", sessionID: "s1", event: .generatedPasswordFilled, passwordKind: .passphrase)
         #expect(acceptsSecureCoding(passkey) && acceptsSecureCoding(save))
         #if os(WASI)
-        #expect(ASPasskeyCredentialIdentity(coder: NSCoder()) == nil)
-        #expect(ASSavePasswordRequest(coder: NSCoder()) == nil)
+        #expect(ASPasskeyCredentialIdentity(coder: WebFoundation.NSCoder()) == nil)
+        #expect(ASSavePasswordRequest(coder: WebFoundation.NSCoder()) == nil)
         #else
         func roundTrip<T: NSSecureCoding>(_ value: T) throws -> T? {
             let archiver = NSKeyedArchiver(requiringSecureCoding: true)
