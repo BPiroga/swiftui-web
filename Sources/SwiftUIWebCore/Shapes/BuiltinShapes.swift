@@ -348,6 +348,13 @@ package struct _ContainerResolution {
     /// How far the view sits from each of the container's corners (top leading, top trailing,
     /// bottom leading, bottom trailing): the larger of its two edges' gaps there.
     package var cornerInsets: [CGFloat] = [0, 0, 0, 0]
+
+    package init(path: @escaping (CGRect, CGFloat) -> Path, inset: CGFloat, radii: RectangleCornerRadii?, cornerInsets: [CGFloat] = [0, 0, 0, 0]) {
+        self.path = path
+        self.inset = inset
+        self.radii = radii
+        self.cornerInsets = cornerInsets
+    }
 }
 
 extension ContainerRelativeShape: InsettableShape, _InsetPathProviding {
