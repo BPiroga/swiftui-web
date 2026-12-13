@@ -26,6 +26,7 @@ public final class CanvasHost {
         GeolocationHost.install()
         MotionHost.install()
         TranslationHost.install()
+        NowPlayingHost.install()
         CaptureHost.install()
         NetworkHost.install()
         DataHost.install()

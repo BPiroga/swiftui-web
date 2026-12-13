@@ -4,15 +4,19 @@
 // answer no items or collections, authorization is denied, and the system player has nothing to
 // play. An app's own items and collections (`MPMediaItemCollection(items:)`) keep what they are
 // given, a player keeps the queue it is set to and its modes, and play leaves it stopped, as an
-// item here has no asset to play. Remote commands keep their handlers and the Now Playing
-// centre its information; nothing outside the page sends a command yet. A Now Playing session
-// keeps its players and its own information centre.
+// item here has no asset to play. The default Now Playing centre shows its title, artist,
+// album, duration and elapsed time in the browser's media controls (the Media Session API: a
+// phone's lock screen, a computer's media keys), and the shared remote command centre answers
+// those controls' play, pause, stop, next and previous track, skip and seek with the commands
+// that have handlers (MediaPlayerHost). A Now Playing session keeps its players and its own
+// information centre and commands, which stay off the browser's controls.
 #if os(WASI)
 @_exported import WebFoundation
 #else
 import Foundation
 #endif
 import UIKit
+import MediaPlayerHost
 // Apple's MediaPlayer imports AVFoundation for `MPNowPlayingSession`'s players, so an app that
 // imports only MediaPlayer reaches AVFoundation's names (OldOS's `AVAudioSession.sharedInstance()`).
 @_exported import AVFoundation
@@ -674,10 +678,55 @@ public enum MPNowPlayingPlaybackState: UInt, Sendable {
 
 /// What the app says is playing, for the system's Now Playing controls.
 open class MPNowPlayingInfoCenter: NSObject, @unchecked Sendable {
-    private static let shared = MPNowPlayingInfoCenter()
+    private static let shared: MPNowPlayingInfoCenter = {
+        let center = MPNowPlayingInfoCenter()
+        center.publishes = true
+        return center
+    }()
     open class func `default`() -> MPNowPlayingInfoCenter { shared }
-    open var nowPlayingInfo: [String: Any]?
-    open var playbackState: MPNowPlayingPlaybackState = .unknown
+    /// Whether the centre shows in the browser's media controls (only the default one does).
+    var publishes = false
+    open var nowPlayingInfo: [String: Any]? { didSet { publishInfo() } }
+    open var playbackState: MPNowPlayingPlaybackState = .unknown { didSet { publishState() } }
+
+    /// The title, artist and album, and the duration, time played and rate, to the browser.
+    private func publishInfo() {
+        guard publishes else { return }
+        let info = nowPlayingInfo
+        _MediaPlayerHost.setMetadata?(info?[MPMediaItemPropertyTitle] as? String,
+                                      info?[MPMediaItemPropertyArtist] as? String,
+                                      info?[MPMediaItemPropertyAlbumTitle] as? String)
+        let duration = info?[MPMediaItemPropertyPlaybackDuration].flatMap(Self.seconds)
+        let elapsed = info?[MPNowPlayingInfoPropertyElapsedPlaybackTime].flatMap(Self.seconds) ?? 0
+        _MediaPlayerHost.setPosition?(duration, elapsed, rate ?? 1)
+        publishState()
+    }
+
+    private var rate: Double? { nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate].flatMap(Self.seconds) }
+
+    /// Playing or paused: the state the app set, else (as on iOS, which reads the rate) playing
+    /// unless the rate is 0, and nothing once the information is cleared.
+    private func publishState() {
+        guard publishes else { return }
+        let state: String
+        switch playbackState {
+        case .playing: state = "playing"
+        case .paused, .stopped, .interrupted: state = "paused"
+        case .unknown: state = nowPlayingInfo == nil ? "none" : (rate == 0 ? "paused" : "playing")
+        }
+        _MediaPlayerHost.setPlaybackState?(state)
+    }
+
+    /// A number of seconds, as an app stores it in the information (a Double, Float, Int or NSNumber).
+    static func seconds(_ value: Any) -> Double? {
+        switch value {
+        case let value as Double: value
+        case let value as Float: Double(value)
+        case let value as Int: Double(value)
+        case let value as NSNumber: value.doubleValue
+        default: nil
+        }
+    }
 }
 
 /// A Now Playing session for an app that plays through AVFoundation players (iOS 16): the
@@ -757,7 +806,9 @@ open class MPSeekCommandEvent: MPRemoteCommandEvent, @unchecked Sendable {
 
 /// A command the system's controls send; an app adds handlers to answer it.
 open class MPRemoteCommand: NSObject, @unchecked Sendable {
-    open var isEnabled = true
+    open var isEnabled = true { didSet { changed?() } }
+    /// Tells the command centre the command gained or lost its handlers, or was turned on or off.
+    var changed: (() -> Void)?
     private var handlers: [(token: NSObject, handler: (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus)] = []
     private var actions: [(target: AnyObject, action: Selector)] = []
 
@@ -768,14 +819,17 @@ open class MPRemoteCommand: NSObject, @unchecked Sendable {
     open func addTarget(handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) -> Any {
         let token = NSObject()
         handlers.append((token, handler))
+        changed?()
         return token
     }
 
     open func addTarget(_ target: Any, action: Selector) {
         actions.append((target as AnyObject, action))
+        changed?()
     }
 
     open func removeTarget(_ target: Any?) {
+        defer { changed?() }
         guard let target = target as AnyObject? else {
             handlers.removeAll()
             actions.removeAll()
@@ -788,6 +842,7 @@ open class MPRemoteCommand: NSObject, @unchecked Sendable {
     open func removeTarget(_ target: Any?, action: Selector?) {
         guard let target = target as AnyObject? else { return removeTarget(nil) }
         actions.removeAll { $0.target === target && (action == nil || $0.action == action) }
+        changed?()
     }
 
     /// Whether any handler or target answers the command.
@@ -852,7 +907,11 @@ open class MPChangeShuffleModeCommand: MPRemoteCommand, @unchecked Sendable {
 
 /// The commands the system's playback controls send to the app.
 open class MPRemoteCommandCenter: NSObject, @unchecked Sendable {
-    private static let center = MPRemoteCommandCenter()
+    private static let center: MPRemoteCommandCenter = {
+        let center = MPRemoteCommandCenter()
+        for command in center.browserCommands { command.changed = { [unowned center] in center.publish() } }
+        return center
+    }()
     open class func shared() -> MPRemoteCommandCenter { center }
 
     public let pauseCommand = MPRemoteCommand()
@@ -877,4 +936,40 @@ open class MPRemoteCommandCenter: NSObject, @unchecked Sendable {
     public let bookmarkCommand = MPFeedbackCommand()
 
     override init() { super.init() }
+
+    /// The commands the browser's media controls can send.
+    private var browserCommands: [MPRemoteCommand] {
+        [playCommand, pauseCommand, togglePlayPauseCommand, stopCommand, nextTrackCommand, previousTrackCommand,
+         skipForwardCommand, skipBackwardCommand, changePlaybackPositionCommand]
+    }
+
+    /// Answers each of the browser's actions that an enabled command with handlers can take,
+    /// and leaves the rest to the browser. Play and pause fall back on toggling.
+    func publish() {
+        guard let bind = _MediaPlayerHost.setAction else { return }
+        func answers(_ command: MPRemoteCommand) -> Bool { command.isEnabled && command._hasTargets }
+        func set(_ action: String, _ on: Bool, _ handler: @escaping (_ offset: Double?, _ time: Double?) -> Void) {
+            bind(action, on ? handler : nil)
+        }
+        let play = playCommand, pause = pauseCommand, toggle = togglePlayPauseCommand
+        set("play", answers(play) || answers(toggle)) { _, _ in
+            _ = answers(play) ? play._send() : toggle._send()
+        }
+        set("pause", answers(pause) || answers(toggle)) { _, _ in
+            _ = answers(pause) ? pause._send() : toggle._send()
+        }
+        let stop = stopCommand, next = nextTrackCommand, previous = previousTrackCommand
+        set("stop", answers(stop)) { _, _ in _ = stop._send() }
+        set("nexttrack", answers(next)) { _, _ in _ = next._send() }
+        set("previoustrack", answers(previous)) { _, _ in _ = previous._send() }
+        for (action, skip) in [("seekforward", skipForwardCommand), ("seekbackward", skipBackwardCommand)] {
+            set(action, answers(skip)) { offset, _ in
+                _ = skip._send(interval: offset ?? skip.preferredIntervals.first?.doubleValue ?? 15)
+            }
+        }
+        let position = changePlaybackPositionCommand
+        set("seekto", answers(position)) { _, time in
+            if let time { _ = position._send(positionTime: time) }
+        }
+    }
 }
