@@ -33,6 +33,12 @@ CGFloat may also live in a module named `WebCGFloat`, which converts to and from
 implicitly (SE-0307), bridges trivially, and is what a C `typedef double CGFloat` imports as
 when no CoreGraphics module is loaded (decision 0027: WebGraphics' CGFloat struct, for GRDB and
 PureSwiftUI, which overload on both).
+Since 2026-12-13 every workflow pins
+[v0.1.8](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.8) (sha256
+`3153d13547fdf675871a548447fa15512b10df3fe0bed568c9cd1d89991d8aa2`), the first release that
+swiftui-web's objc-sdk-build workflow published itself. It adds libxml2 with its HTML parser and
+Apple's `libxml2` module, linked only into an app that imports it (EhPanda's Kanna); the sweep
+builds Kanna's system `libxml2` target against that module.
 
 ## The requirement
 

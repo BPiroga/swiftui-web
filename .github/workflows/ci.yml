@@ -398,15 +398,15 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node simpletodo-probe.mjs "http://127.0.0.1:${PORT_8785}/index.html?platform=ios" --out ../.build/apps/simpletodo)
       # SwiftUI-2048 needs `@objc`/`#selector`, which the stock wasm SDK cannot compile: it is
-      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.7
+      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.8
       # release, pinned by URL and checksum; its own patched compilers over the same swiftly
       # 6.3.3 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
       # the other apps keep building with the stock SDK.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.7, decision 0023)
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.8, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.7/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 1b70143f12e239998f8940d4fae9c12943f1d848f2f5c6e7514ca38894db3653
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.8/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 3153d13547fdf675871a548447fa15512b10df3fe0bed568c9cd1d89991d8aa2
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
