@@ -81,6 +81,9 @@ import SwiftUIWebHeadless
         #expect(AnyTransition(OffsetTransition(CGSize(width: 3, height: 4))).effects(insertion: true).points == CGSize(width: 3, height: 4))
         #expect(AnyTransition(IdentityTransition()).effects(insertion: true).isIdentity)
         #expect(AnyTransition(SymbolEffectTransition.symbolEffect).effects(insertion: true).symbols)
+        let drawn = AnyTransition(SymbolEffectTransition(effect: .drawOn, options: .speed(0.25))).effects(insertion: true)
+        #expect(drawn.symbols && drawn.symbolStyle.draws && drawn.symbolStyle.speed == 0.25)
+        #expect(!AnyTransition(SymbolEffectTransition.symbolEffect).effects(insertion: false).symbolStyle.draws)
         // An app's own transition is the identity here; combined with a built-in, it keeps the
         // built-in's effects and the animation it was given.
         #expect(AnyTransition(HalfFade()).effects(insertion: true).isIdentity)

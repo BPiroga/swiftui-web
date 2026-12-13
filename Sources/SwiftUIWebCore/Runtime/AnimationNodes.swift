@@ -34,6 +34,13 @@ package struct TransitionState {
     }
 
     package func isFinished(at time: Double) -> Bool { animation.isFinished(at: time - start) }
+
+    /// `factor(at:)` for the symbols inside a symbol effect transition: the effect's progress at
+    /// its own speed.
+    package func symbolFactor(at time: Double) -> Double {
+        let progress = effects.symbolStyle.progress(min(max(animation.value(at: time - start), 0), 1))
+        return insertion ? 1 - progress : progress
+    }
 }
 
 /// What a node currently shows while animating.
@@ -350,21 +357,27 @@ extension ViewNode {
         return 1 - transition.factor(at: runtime.animationClock)
     }
 
-    /// The opacity and scale that symbol effect transitions on this node and its ancestors give
-    /// a symbol image inside them now (1 and 1 when none).
-    package var presentedSymbolTransition: (opacity: Double, scale: CGFloat) {
+    /// The opacity, scale and drawn fraction of its width that symbol effect transitions on this
+    /// node and its ancestors give a symbol image inside them now (1, 1 and 1 when none): appear
+    /// and disappear scale and fade it, draw on and draw off draw it from the leading edge.
+    package var presentedSymbolTransition: (opacity: Double, scale: CGFloat, drawn: CGFloat) {
         var opacity = 1.0
         var scale: CGFloat = 1
+        var drawn: CGFloat = 1
         var current: ViewNode? = self
         while let node = current {
             if let transition = node.presentation?.transition, transition.effects.symbols {
-                let remaining = 1 - transition.factor(at: runtime.animationClock)
-                opacity *= remaining
-                scale *= CGFloat(remaining)
+                let remaining = 1 - transition.symbolFactor(at: runtime.animationClock)
+                if transition.effects.symbolStyle.draws {
+                    drawn *= CGFloat(remaining)
+                } else {
+                    opacity *= remaining
+                    scale *= CGFloat(remaining)
+                }
             }
             current = node.parent
         }
-        return (opacity, scale)
+        return (opacity, scale, drawn)
     }
 
     /// The scale a transition applies while painting this node (1 when none).

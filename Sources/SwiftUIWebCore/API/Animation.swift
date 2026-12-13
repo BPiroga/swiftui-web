@@ -303,8 +303,9 @@ public struct AnyTransition: Sendable {
         case scale(CGFloat, UnitPoint)
         case combined(Kind, Kind)
         case asymmetric(insertion: Kind, removal: Kind)
-        /// Symbol images inside the view scale and fade; the other views are not changed.
-        case symbolEffect
+        /// Symbol images inside the view scale and fade (or draw along their strokes); the other
+        /// views are not changed.
+        case symbolEffect(_SymbolTransitionStyle)
     }
 
     package let kind: Kind
@@ -376,11 +377,14 @@ public struct AnyTransition: Sendable {
     /// The symbol images inside the view appear and disappear with the appear and disappear
     /// symbol effects (iOS 17); the other views in it are not changed by the transition. A
     /// symbol is drawn as one layer here, so it scales up from nothing about its centre as it
-    /// fades in, and down as it fades out, whichever transition effect is named.
-    public static var symbolEffect: AnyTransition { AnyTransition(kind: .symbolEffect) }
-    /// The symbol effect transition with an appear or disappear effect and its options.
+    /// fades in, and down as it fades out.
+    public static var symbolEffect: AnyTransition { AnyTransition(kind: .symbolEffect(_SymbolTransitionStyle())) }
+    /// The symbol effect transition with an appear, disappear, draw on or draw off effect and its
+    /// options: appear and disappear scale and fade the symbol; draw on and draw off reveal it
+    /// along its width, leading edge first, at full opacity; the options' speed runs the effect
+    /// faster or slower within the transition's animation.
     public static func symbolEffect<T: TransitionSymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default) -> AnyTransition {
-        symbolEffect
+        AnyTransition(kind: .symbolEffect(_SymbolTransitionStyle(effect, options: options)))
     }
 
     /// Returns a transition defined between an active modifier and an identity modifier
@@ -400,6 +404,8 @@ public struct AnyTransition: Sendable {
         /// Whether the symbol images inside the view scale to nothing and fade at the removed end
         /// (`symbolEffect`), each about its own centre; the view itself is not changed by it.
         package var symbols = false
+        /// How the symbols go: scaling and fading, or drawn along their strokes, and how fast.
+        package var symbolStyle = _SymbolTransitionStyle()
         package var isIdentity: Bool { !fades && fraction == .zero && points == .zero && scale == 1 && !symbols }
     }
 
@@ -426,12 +432,34 @@ public struct AnyTransition: Sendable {
                 add(a); add(b)
             case .asymmetric(let insertionKind, let removalKind):
                 add(insertion ? insertionKind : removalKind)
-            case .symbolEffect:
+            case .symbolEffect(let style):
                 effects.symbols = true
+                effects.symbolStyle = style
             }
         }
         add(kind)
         return effects
+    }
+}
+
+/// How a symbol effect transition plays: by drawing the symbol along its strokes (draw on and
+/// draw off) or by scaling and fading it (appear and disappear), at the effect's speed.
+package struct _SymbolTransitionStyle: Sendable, Equatable {
+    package var draws = false
+    package var speed: Double = 1
+
+    package init() {}
+
+    package init<T: TransitionSymbolEffect>(_ effect: T, options: SymbolEffectOptions) {
+        draws = effect is DrawOnSymbolEffect || effect is DrawOffSymbolEffect
+        speed = options.speed
+    }
+
+    /// The effect's own progress at the transition's progress `progress` (both 0 to 1): a faster
+    /// effect gets ahead of the animation and a slower one lags it, both finishing with it.
+    package func progress(_ progress: Double) -> Double {
+        guard speed != 1, progress > 0, progress < 1 else { return progress }
+        return _exp(_log(progress) / speed)
     }
 }
 

@@ -196,6 +196,51 @@ import SwiftUIWebHeadless
         }
     }
 
+    struct InsertedSymbol: View {
+        let model: Model
+        let transition: AnyTransition
+        var body: some View {
+            VStack {
+                if model.show { Image(systemName: "star").transition(transition) }
+            }
+        }
+    }
+
+    // The typed transition keeps its effect and options: draw on reveals the symbol from its
+    // leading edge at full opacity, appear scales and fades it, and a slower speed lags the
+    // animation (a quarter speed is a sixteenth drawn halfway through).
+    @Test func symbolEffectTransitionsKeepTheirEffectAndSpeed() {
+        func halfway(_ transition: AnyTransition) -> [String] {
+            let model = Model()
+            model.show = false
+            let r = Runtime()
+            r.mount(InsertedSymbol(model: model, transition: transition))
+            relayout(r)
+            withAnimation(.linear(duration: 1)) { model.show = true }
+            relayout(r)
+            r.advanceAnimations(elapsed: 0.5)
+            return commands(r)
+        }
+        func clips(_ painted: [String]) -> Int { painted.filter { $0.hasPrefix("clipRect(") }.count }
+        func clipWidth(_ painted: [String]) -> Double? {
+            guard let clip = painted.last(where: { $0.hasPrefix("clipRect(") }) else { return nil }
+            let numbers = clip.dropFirst("clipRect(".count).dropLast().split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+            return numbers.count == 4 ? numbers[2] : nil
+        }
+        let appear = halfway(AnyTransition(SymbolEffectTransition(effect: .appear)))
+        #expect(appear.contains("beginGroup(opacity: 0.5)") && appear.contains { $0.hasPrefix("concat(0.5, 0, 0, 0.5") }, "\(appear)")
+        let drawOn = halfway(AnyTransition(SymbolEffectTransition(effect: .drawOn)))
+        #expect(!drawOn.contains { $0.hasPrefix("beginGroup(") || $0.hasPrefix("concat(") }, "\(drawOn)")
+        #expect(clips(drawOn) == clips(appear) + 1, "\(appear)\n\(drawOn)")
+        let slow = halfway(.symbolEffect(.drawOn, options: .speed(0.25)))
+        let half = clipWidth(drawOn), sixteenth = clipWidth(slow)
+        #expect(half != nil && sixteenth != nil, "\(drawOn)\n\(slow)")
+        if let half, let sixteenth { #expect(abs(sixteenth * 8 - half) < 0.05, "\(half) \(sixteenth)") }
+        let fast = halfway(.symbolEffect(.appear, options: .speed(2)))
+        // Twice as fast: about 71 % of the way in at the halfway point.
+        #expect(fast.contains { $0.hasPrefix("beginGroup(opacity: 0.70") }, "\(fast)")
+    }
+
     // `symbolEffect` scales and fades the symbol images in the view, each about its own centre;
     // the text beside the symbol (and a view with no symbol) stays as it is until it leaves.
     @Test func symbolEffectTransitionsMoveOnlyTheSymbols() {

@@ -268,16 +268,18 @@ extension BlurReplaceTransition: Transition, _AnyTransitionConvertible {
 /// the view; the other views in it are left as they are.
 public struct SymbolEffectTransition: Sendable {
     package let options: SymbolEffectOptions
+    package let style: _SymbolTransitionStyle
 
     public init<T: TransitionSymbolEffect>(effect: T, options: SymbolEffectOptions = .default) {
         self.options = options
+        style = _SymbolTransitionStyle(effect, options: options)
     }
 }
 
 extension SymbolEffectTransition: Transition, _AnyTransitionConvertible {
-    /// The view as it is: the runtime scales and fades the symbols inside it.
+    /// The view as it is: the runtime scales and fades, or draws, the symbols inside it.
     public func body(content: Content, phase: TransitionPhase) -> some View { content }
-    nonisolated package var _anyTransition: AnyTransition { .symbolEffect }
+    nonisolated package var _anyTransition: AnyTransition { AnyTransition(kind: .symbolEffect(style)) }
 }
 
 // MARK: - Static members
