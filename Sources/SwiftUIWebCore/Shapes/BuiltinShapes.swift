@@ -1,11 +1,5 @@
 #if !os(WASI)
-#if canImport(Darwin)
-import Darwin
-#elseif canImport(Glibc)
-import Glibc
-#elseif canImport(Musl)
-import Musl
-#endif
+import Foundation   // Thread's dictionary keeps the container shape per thread off the browser
 #endif
 
 // The built-in shapes and their insets. Path element order matches SwiftUI's (measured in
@@ -318,27 +312,39 @@ public struct ContainerRelativeShape: Sendable {
     /// or capsule rectangle), which concentric corners follow.
     /// A struct rather than a tuple: the objc SDK's assertions build crashes in LoadableByAddress
     /// on the setter of an optional tuple holding a closure and an optional `RectangleCornerRadii`.
-    /// Off the browser, paths resolve on many threads at once (the native test suite), so only
-    /// the thread that set the resolution sees it; the browser has a single thread (issue 829).
+    /// Off the browser, paths resolve on many threads at once (the native test suite), so each
+    /// thread keeps its own resolution in its thread dictionary; the browser has a single thread
+    /// and keeps one stored value (issue 829).
     package static var _resolution: _ContainerResolution? {
         get {
-            #if !os(WASI)
-            guard let owner = _resolutionThread, pthread_equal(owner, pthread_self()) != 0 else { return nil }
-            #endif
+            #if os(WASI)
             return _resolutionStorage
+            #else
+            return (Thread.current.threadDictionary[_resolutionKey] as? _ContainerResolutionBox)?.resolution
+            #endif
         }
         set {
+            #if os(WASI)
             _resolutionStorage = newValue
-            #if !os(WASI)
-            _resolutionThread = newValue == nil ? nil : pthread_self()
+            #else
+            Thread.current.threadDictionary[_resolutionKey] = newValue.map(_ContainerResolutionBox.init)
             #endif
         }
     }
+    #if os(WASI)
     nonisolated(unsafe) private static var _resolutionStorage: _ContainerResolution?
-    #if !os(WASI)
-    nonisolated(unsafe) private static var _resolutionThread: pthread_t?
+    #else
+    private static let _resolutionKey = "SwiftUIWeb.ContainerRelativeShape.resolution"
     #endif
 }
+
+#if !os(WASI)
+/// A thread dictionary holds objects.
+private final class _ContainerResolutionBox {
+    let resolution: _ContainerResolution
+    init(_ resolution: _ContainerResolution) { self.resolution = resolution }
+}
+#endif
 
 /// The container shape in force while a node resolves its paths.
 package struct _ContainerResolution {
