@@ -45,6 +45,24 @@ import SwiftUIWebHeadless
         #expect(stepped.ticks == [0, 50, 100])
         #expect(stepped.step == 10)
         #expect(stepped.neutralValue == nil)
+        // Apple's tick closure defaults to none (#771), and leaving out the step means steps of 1.
+        let untickedSteps = Slider(value: .constant(4.0), in: 0...10, step: 1, enabledBounds: 2...8,
+                                   label: { Text("Level") }, currentValueLabel: { Text("4") },
+                                   minimumValueLabel: { Text("0") }, maximumValueLabel: { Text("10") })
+        #expect(untickedSteps.ticks == [])
+        #expect(untickedSteps.step == 1)
+        #expect(untickedSteps.enabledBounds == 2...8)
+        let unitSteps = Slider(value: .constant(1.0), in: 0...4,
+                               label: { EmptyView() }, currentValueLabel: { EmptyView() },
+                               minimumValueLabel: { EmptyView() }, maximumValueLabel: { EmptyView() },
+                               tick: { $0 == 2 ? SliderTick($0) : nil })
+        #expect(unitSteps.ticks == [2])
+        #expect(unitSteps.step == 1)
+        // Leaving out both still means the unstepped slider.
+        let plain = Slider(value: .constant(0.5), in: 0...1,
+                           label: { EmptyView() }, currentValueLabel: { EmptyView() },
+                           minimumValueLabel: { EmptyView() }, maximumValueLabel: { EmptyView() })
+        #expect(plain.step == nil)
     }
 }
 

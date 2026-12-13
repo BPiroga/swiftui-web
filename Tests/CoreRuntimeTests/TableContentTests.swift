@@ -133,6 +133,29 @@ import SwiftUIWebHeadless
         #expect(box.selection == 2)
     }
 
+    /// Keys step over a row whose selection is disabled to the nearest enabled row, in both
+    /// directions and for Home and End (#798).
+    @Test func keysStepOverSelectionDisabledRows() {
+        let box = _DisclosureBox()
+        let r = Runtime()
+        r.mount(Table(of: TableTests.Fruit.self, selection: Binding(get: { box.selection }, set: { box.selection = $0 })) {
+            TableColumn("Name") { Text($0.name) }
+        } rows: {
+            TableRow(TableTests.fruits[0])
+            TableRow(TableTests.fruits[1]).selectionDisabled()
+            TableRow(TableTests.fruits[2])
+        })
+        r.layout(in: CGSize(width: 360, height: 220))
+        r.pointerDown(at: CGPoint(x: 200, y: 45)); r.pointerUp(at: CGPoint(x: 200, y: 45))
+        #expect(box.selection == 1)
+        #expect(r.keyDown(KeyEvent(key: .downArrow)) && box.selection == 3)
+        #expect(r.keyDown(KeyEvent(key: .downArrow)) && box.selection == 3)
+        #expect(r.keyDown(KeyEvent(key: .upArrow)) && box.selection == 1)
+        #expect(r.keyDown(KeyEvent(key: .upArrow)) && box.selection == 1)
+        #expect(r.keyDown(KeyEvent(key: .end)) && box.selection == 3)
+        #expect(r.keyDown(KeyEvent(key: .home)) && box.selection == 1)
+    }
+
     /// The column builder makes a tuple of its pieces; an unsortable column takes a sorting
     /// table's comparator type, and a key-path column in a table that doesn't sort is unsortable.
     @Test func columnBuilderMakesTuplesOfItsPieces() {

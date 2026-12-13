@@ -50,7 +50,7 @@ import SwiftUIWebHeadless
         #expect(last.index(after: last.startIndex) == last.endIndex)
     }
 
-    @Test func eachPressIsANewContact() {
+    @Test func eachPressIsANewContact() throws {
         let log = SpatialLog()
         let runtime = runtime(box(SpatialEventGesture(), log))
         runtime.pointerDown(at: CGPoint(x: 90, y: 50), time: 1)
@@ -59,6 +59,10 @@ import SwiftUIWebHeadless
         runtime.pointerUp(at: CGPoint(x: 95, y: 50), time: 2.1)
         #expect(log.ended.count == 2)
         #expect(log.ended[0].first?.id != log.ended[1].first?.id)
+        // An ID saved from one callback finds that contact in a later collection (#774).
+        let saved = try #require(log.ended[1].first?.id)
+        #expect(log.ended[1][saved]?.location == log.ended[1].first?.location)
+        #expect(log.ended[0][saved] == nil)
     }
 
     @Test func globalSpaceReportsWindowPointsAndModifiers() {

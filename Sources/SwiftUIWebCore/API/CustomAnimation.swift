@@ -93,6 +93,14 @@ public final class _CustomAnimationBox: Hashable, Sendable {
         logicalDuration = max(min(logical ?? time, time), 0.0001)
     }
 
+    /// A custom animation whose end and logical completion are already known, so nothing is
+    /// probed (and nothing is cut off at ten seconds).
+    package init(_ base: some CustomAnimation, duration: Double, logicalDuration: Double) {
+        self.base = base
+        self.duration = max(duration, 0.0001)
+        self.logicalDuration = max(min(logicalDuration, duration), 0.0001)
+    }
+
     /// The progress over a unit change `time` seconds in (1 once it has finished). Each frame
     /// starts from a fresh context, so an animation's state does not carry between frames.
     package func progress(at time: Double) -> Double {
@@ -130,7 +138,15 @@ extension Animation {
     /// The animation, logically complete `duration` seconds after it starts (when completions
     /// waiting for `.logicallyComplete` run), though it keeps running to its end.
     public func logicallyComplete(after duration: TimeInterval) -> Animation {
-        Animation(_LogicallyCompleteAnimation(base: self, after: max(duration, 0)))
+        let wrapped = _LogicallyCompleteAnimation(base: self, after: max(duration, 0))
+        // The base's own end is known: a built-in animation, or a custom one already probed.
+        // Only an animation that repeats forever is probed again.
+        let end = totalDuration
+        guard end.isFinite else { return Animation(wrapped) }
+        var baseLogical = end
+        if case .custom(let base) = curve { baseLogical = delay + base.logicalDuration / max(speed, 0.0001) }
+        let box = _CustomAnimationBox(wrapped, duration: end, logicalDuration: min(max(duration, 0), baseLogical))
+        return Animation(curve: .custom(box), duration: box.duration)
     }
 
     /// Seconds from the start of a cycle until the animation is logically complete.

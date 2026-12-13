@@ -94,6 +94,11 @@ public struct SpatialEventCollection: Collection, Equatable, Sendable {
     public var endIndex: Index { Index(offset: events.count) }
     public func index(after i: Index) -> Index { Index(offset: i.offset + 1) }
     public subscript(position: Index) -> Event { events[position.offset] }
+    /// The event with this ID, or nil when no event in the collection has it.
+    public subscript(index: Event.ID) -> Event? {
+        for event in events where event.id == index { return event }
+        return nil
+    }
     public func makeIterator() -> Iterator { Iterator(events) }
 }
 
