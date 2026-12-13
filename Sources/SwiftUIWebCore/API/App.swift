@@ -139,22 +139,22 @@ public struct WindowGroup<Content: View> {
 
     /// A group whose windows show a value, `defaultValue` while a window opens with none.
     public init<D: Hashable & Codable>(for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping () -> D) {
+                                       defaultValue: @escaping @MainActor () -> D) {
         descriptor = Self.valued(id: nil, title: nil, type: type, content: content, defaultValue: defaultValue)
     }
 
     public init<D: Hashable & Codable>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping () -> D) {
+                                       defaultValue: @escaping @MainActor () -> D) {
         descriptor = Self.valued(id: id, title: nil, type: type, content: content, defaultValue: defaultValue)
     }
 
     public init<D: Hashable & Codable>(_ title: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
-                                       defaultValue: @escaping () -> D) {
+                                       defaultValue: @escaping @MainActor () -> D) {
         descriptor = Self.valued(id: nil, title: title, type: type, content: content, defaultValue: defaultValue)
     }
 
     public init<D: Hashable & Codable>(_ title: String, id: String, for type: D.Type = D.self,
-                                       @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content, defaultValue: @escaping () -> D) {
+                                       @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content, defaultValue: @escaping @MainActor () -> D) {
         descriptor = Self.valued(id: id, title: title, type: type, content: content, defaultValue: defaultValue)
     }
 
@@ -181,13 +181,12 @@ public struct WindowGroup<Content: View> {
 
     private static func valued<D: Hashable & Codable>(id: String?, title: String?, type: D.Type,
                                                        content: @escaping @MainActor (Binding<D>) -> Content,
-                                                       defaultValue: @escaping () -> D) -> _WindowDescriptor {
+                                                       defaultValue: @escaping @MainActor () -> D) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
             let box = box ?? _WindowValueBox(nil)
-            nonisolated(unsafe) let fallback = defaultValue
             let binding = Binding<D>(get: {
                 if let value = box.value as? D { return value }
-                return fallback()
+                return defaultValue()
             }, set: { box.value = $0; box.onChange?() })
             return AnyView(content(binding))
         }
