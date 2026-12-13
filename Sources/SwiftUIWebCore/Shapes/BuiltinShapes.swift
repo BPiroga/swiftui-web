@@ -1,3 +1,7 @@
+#if !os(WASI)
+import Foundation   // Thread's dictionary keeps the container shape per thread off the browser
+#endif
+
 // The built-in shapes and their insets. Path element order matches SwiftUI's (measured in
 // `Docs/elements/Shape.md`) so `trim` and `description` agree with it.
 
@@ -308,8 +312,39 @@ public struct ContainerRelativeShape: Sendable {
     /// or capsule rectangle), which concentric corners follow.
     /// A struct rather than a tuple: the objc SDK's assertions build crashes in LoadableByAddress
     /// on the setter of an optional tuple holding a closure and an optional `RectangleCornerRadii`.
-    nonisolated(unsafe) package static var _resolution: _ContainerResolution?
+    /// Off the browser, paths resolve on many threads at once (the native test suite), so each
+    /// thread keeps its own resolution in its thread dictionary; the browser has a single thread
+    /// and keeps one stored value (issue 829).
+    package static var _resolution: _ContainerResolution? {
+        get {
+            #if os(WASI)
+            return _resolutionStorage
+            #else
+            return (Thread.current.threadDictionary[_resolutionKey] as? _ContainerResolutionBox)?.resolution
+            #endif
+        }
+        set {
+            #if os(WASI)
+            _resolutionStorage = newValue
+            #else
+            Thread.current.threadDictionary[_resolutionKey] = newValue.map(_ContainerResolutionBox.init)
+            #endif
+        }
+    }
+    #if os(WASI)
+    nonisolated(unsafe) private static var _resolutionStorage: _ContainerResolution?
+    #else
+    private static let _resolutionKey = "SwiftUIWeb.ContainerRelativeShape.resolution"
+    #endif
 }
+
+#if !os(WASI)
+/// A thread dictionary holds objects.
+private final class _ContainerResolutionBox {
+    let resolution: _ContainerResolution
+    init(_ resolution: _ContainerResolution) { self.resolution = resolution }
+}
+#endif
 
 /// The container shape in force while a node resolves its paths.
 package struct _ContainerResolution {
@@ -319,6 +354,13 @@ package struct _ContainerResolution {
     /// How far the view sits from each of the container's corners (top leading, top trailing,
     /// bottom leading, bottom trailing): the larger of its two edges' gaps there.
     package var cornerInsets: [CGFloat] = [0, 0, 0, 0]
+
+    package init(path: @escaping (CGRect, CGFloat) -> Path, inset: CGFloat, radii: RectangleCornerRadii?, cornerInsets: [CGFloat] = [0, 0, 0, 0]) {
+        self.path = path
+        self.inset = inset
+        self.radii = radii
+        self.cornerInsets = cornerInsets
+    }
 }
 
 extension ContainerRelativeShape: InsettableShape, _InsetPathProviding {

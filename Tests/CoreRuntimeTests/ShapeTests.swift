@@ -6,6 +6,9 @@ import Testing
 import SwiftUI
 import SwiftUIWebHeadless
 import SwiftUIWebCore
+#if !os(WASI)
+import Foundation   // Thread and DispatchSemaphore for the container shape thread test
+#endif
 
 /// Compares two path descriptions number by number (Apple's carry 1e-16 noise from CGPath).
 func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -431,6 +434,49 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
         #expect(clipped.hasPrefix("clipPath") && uniform.hasPrefix("fillPath " + clipped.dropFirst(9)), "\(clipped)")
         // Outside any node the shape is a plain rectangle.
         #expect(ContainerRelativeShape().path(in: CGRect(x: 0, y: 0, width: 10, height: 10)).description == "0 0 m 10 0 l 10 10 l 0 10 l h")
+    }
+
+    /// A container shape in force on this thread leaves the paths other threads resolve at the
+    /// same time rectangular, and threads that set their own keep them apart: the native suite
+    /// resolves shapes in parallel (issue 829).
+    @Test func containerResolutionStaysOnItsThread() {
+        final class Box: @unchecked Sendable { var description = ""; var mismatches = 0 }
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 60)
+        ContainerRelativeShape._resolution = _ContainerResolution(path: { r, _ in Path(ellipseIn: r) }, inset: 0, radii: nil)
+        defer { ContainerRelativeShape._resolution = nil }
+        #expect(ContainerRelativeShape().path(in: rect) == Path(ellipseIn: rect))
+        let elsewhere = Box(), done = DispatchSemaphore(value: 0)
+        Thread {
+            elsewhere.description = ContainerRelativeShape().path(in: rect).description
+            done.signal()
+        }.start()
+        done.wait()
+        #expect(elsewhere.description == Path(rect).description)
+
+        // Three threads at once: two enter and leave their own container scopes over and over
+        // while the third never has one; each must only ever see its own.
+        let expected = [Path(roundedRect: rect, cornerRadius: 12).description, Path(ellipseIn: rect).description, Path(rect).description]
+        let boxes = [Box(), Box(), Box()]
+        for index in 0..<3 {
+            let box = boxes[index], want = expected[index]
+            Thread {
+                for _ in 0..<2_000 {
+                    if index == 0 {
+                        ContainerRelativeShape._resolution = _ContainerResolution(path: { r, _ in Path(roundedRect: r, cornerRadius: 12) }, inset: 0, radii: nil)
+                    } else if index == 1 {
+                        ContainerRelativeShape._resolution = _ContainerResolution(path: { r, _ in Path(ellipseIn: r) }, inset: 0, radii: nil)
+                    }
+                    if ContainerRelativeShape().path(in: rect).description != want { box.mismatches += 1 }
+                    ContainerRelativeShape._resolution = nil
+                    if ContainerRelativeShape().path(in: rect).description != expected[2] { box.mismatches += 1 }
+                }
+                done.signal()
+            }.start()
+        }
+        for _ in 0..<3 { done.wait() }
+        #expect(boxes.map(\.mismatches) == [0, 0, 0])
+        // The main thread's own scope is untouched by the others.
+        #expect(ContainerRelativeShape().path(in: rect) == Path(ellipseIn: rect))
     }
 
     /// A concentric corner takes the container's radius at that corner less the view's distance
