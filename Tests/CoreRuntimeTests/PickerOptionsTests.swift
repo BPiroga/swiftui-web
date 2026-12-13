@@ -105,7 +105,8 @@ private struct FruitPicker: View {
     }
 
     private func texts(_ node: ViewNode?) -> [String] {
-        (node.map { [$0] + $0.descendants(where: { _ in true }) } ?? []).compactMap { ($0 as? TextNode)?.view.resolvedString }
+        // `descendants` includes the node itself.
+        (node?.descendants(where: { $0 is TextNode }) ?? []).compactMap { ($0 as? TextNode)?.view.resolvedString }
     }
 
     @Test func currentValueLabelsStandInForTheSelectedOption() {
