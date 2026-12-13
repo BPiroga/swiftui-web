@@ -227,9 +227,9 @@ import SwiftUIWebHeadless
             let numbers = clip.dropFirst("clipRect(".count).dropLast().split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
             return numbers.count == 4 ? numbers[2] : nil
         }
-        let appear = halfway(AnyTransition(SymbolEffectTransition(effect: AppearSymbolEffect())))
+        let appear = halfway(AnyTransition(SymbolEffectTransition(effect: .appear)))
         #expect(appear.contains("beginGroup(opacity: 0.5)") && appear.contains { $0.hasPrefix("concat(0.5, 0, 0, 0.5") }, "\(appear)")
-        let drawOn = halfway(AnyTransition(SymbolEffectTransition(effect: DrawOnSymbolEffect())))
+        let drawOn = halfway(AnyTransition(SymbolEffectTransition(effect: .drawOn)))
         #expect(!drawOn.contains { $0.hasPrefix("beginGroup(") || $0.hasPrefix("concat(") }, "\(drawOn)")
         #expect(clips(drawOn) == clips(appear) + 1, "\(appear)\n\(drawOn)")
         let slow = halfway(.symbolEffect(.drawOn, options: .speed(0.25)))
