@@ -82,7 +82,8 @@ private actor EventLog: CKSyncEngineDelegate {
         }
         #expect(updates.count == ids.count)
         // Whatever order the callers ran in, the update saved last restores all forty.
-        let next = CKSyncEngine(.init(database: engine.database, stateSerialization: try #require(updates.last), delegate: log))
+        let last: CKSyncEngine.State.Serialization = try #require(updates.last)
+        let next = CKSyncEngine(.init(database: engine.database, stateSerialization: last, delegate: log))
         #expect(Set(next.state.pendingRecordZoneChanges) == Set(ids.map { .saveRecord($0) }))
     }
 
