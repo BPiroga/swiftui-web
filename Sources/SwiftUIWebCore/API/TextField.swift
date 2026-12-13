@@ -8,17 +8,31 @@ import WebFoundation
 /// browser host keeps over the field (typing, IME, caret and selection are the browser's); the
 /// runtime paints text, placeholder and bullets.
 public struct TextField<Label: View>: View {
-    package let text: Binding<String>
+    /// The field's settings, kept in one box so the field copies as two references.
+    package let storage: _TextFieldStorage
     package let label: Label
-    package let prompt: Text?
-    package let isSecure: Bool
+    package var text: Binding<String> { storage.text }
+    package var prompt: Text? { storage.prompt }
+    package var isSecure: Bool { storage.isSecure }
     /// `axis: .vertical`: the field wraps and grows with its text.
-    package var axis: Axis? = nil
+    package var axis: Axis? {
+        get { storage.axis }
+        nonmutating set { storage.axis = newValue }
+    }
     /// A value field (`format:` or `formatter:`): the text goes into the binding on submit or
     /// when focus leaves, not on every keystroke.
-    package var commitsOnSubmit = false
-    package var onEditingChanged: ((Bool) -> Void)? = nil
-    package var onCommit: (() -> Void)? = nil
+    package var commitsOnSubmit: Bool {
+        get { storage.commitsOnSubmit }
+        nonmutating set { storage.commitsOnSubmit = newValue }
+    }
+    package var onEditingChanged: ((Bool) -> Void)? {
+        get { storage.onEditingChanged }
+        nonmutating set { storage.onEditingChanged = newValue }
+    }
+    package var onCommit: (() -> Void)? {
+        get { storage.onCommit }
+        nonmutating set { storage.onCommit = newValue }
+    }
 
     /// Creates a text field with a text label generated from a localized title string.
     public init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) where Label == Text {
@@ -168,9 +182,7 @@ public struct TextField<Label: View>: View {
     }
 
     package init(text: Binding<String>, prompt: Text?, isSecure: Bool, @ViewBuilder label: () -> Label) {
-        self.text = text
-        self.prompt = prompt
-        self.isSecure = isSecure
+        self.storage = _TextFieldStorage(text: text, prompt: prompt, isSecure: isSecure)
         self.label = label()
     }
 
@@ -180,7 +192,10 @@ public struct TextField<Label: View>: View {
     @Environment(\.labelsHidden) private var labelsHidden
 
     /// The field an app's style is handed: it draws with the system style.
-    package var isStyleConfiguration = false
+    package var isStyleConfiguration: Bool {
+        get { storage.isStyleConfiguration }
+        nonmutating set { storage.isStyleConfiguration = newValue }
+    }
 
     public var body: some View {
         if style._hasBody && !isStyleConfiguration {
@@ -192,7 +207,7 @@ public struct TextField<Label: View>: View {
 
     /// This field as an app's style is handed it.
     private var _styleConfiguration: TextField<_TextFieldStyleLabel> {
-        var configuration = TextField<_TextFieldStyleLabel>(text: text, prompt: prompt, isSecure: isSecure) {
+        let configuration = TextField<_TextFieldStyleLabel>(text: text, prompt: prompt, isSecure: isSecure) {
             _TextFieldStyleLabel(content: AnyView(label), text: _labelString)
         }
         configuration.axis = axis
@@ -224,6 +239,25 @@ public struct TextField<Label: View>: View {
         if let text = label as? Text { return text.resolvedString }
         if let label = label as? _TextFieldStyleLabel { return label.text }
         return ""
+    }
+}
+
+/// A text field's settings. Each field makes its own when it is created and sets them only
+/// while it is being created, so copies of a field never see a change.
+package final class _TextFieldStorage {
+    package let text: Binding<String>
+    package let prompt: Text?
+    package let isSecure: Bool
+    package var axis: Axis?
+    package var commitsOnSubmit = false
+    package var onEditingChanged: ((Bool) -> Void)?
+    package var onCommit: (() -> Void)?
+    package var isStyleConfiguration = false
+
+    package init(text: Binding<String>, prompt: Text?, isSecure: Bool) {
+        self.text = text
+        self.prompt = prompt
+        self.isSecure = isSecure
     }
 }
 
