@@ -324,23 +324,24 @@ struct _ReferenceDocumentWindow<Document: ReferenceFileDocument, Content: View>:
 
     var body: some View {
         if let document = state.document {
-            _ReferenceDocumentEditor(document: document, fileURL: state.url, isEditable: isEditable, content: content)
+            _ReferenceDocumentEditor(document: document, state: state, isEditable: isEditable, content: content)
         } else {
             Text("No Document").foregroundStyle(.secondary)
         }
     }
 }
 
-/// The editor of a reference document: it observes the document, so a change redraws it.
+/// The editor of a reference document: it observes the document, so a change redraws it. It
+/// keeps the window's state (a reference) rather than its file URL, so it copies in a word.
 struct _ReferenceDocumentEditor<Document: ReferenceFileDocument, Content: View>: View {
     @ObservedObject var document: Document
-    let fileURL: URL?
+    let state: _ReferenceDocumentState<Document>
     let isEditable: Bool
     let content: (ReferenceFileDocumentConfiguration<Document>) -> Content
 
     var body: some View {
-        content(ReferenceFileDocumentConfiguration(document: document, fileURL: fileURL, isEditable: isEditable))
-            .environment(\.documentConfiguration, DocumentConfiguration(fileURL: fileURL, isEditable: isEditable))
+        content(ReferenceFileDocumentConfiguration(document: document, fileURL: state.url, isEditable: isEditable))
+            .environment(\.documentConfiguration, DocumentConfiguration(fileURL: state.url, isEditable: isEditable))
     }
 }
 

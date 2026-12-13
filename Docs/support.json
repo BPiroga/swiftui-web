@@ -445,8 +445,8 @@
         {
           "api": "MultiDatePicker (selection: Set<DateComponents>, in: Range, PartialRangeFrom, PartialRangeUpTo; title and label forms)",
           "status": "partial",
-          "notes": "A month calendar composed of views: a month and year header with chevrons to page, weekday initials, and the month's days as buttons that toggle year, month and day components (era and calendar included) in the environment's time zone; chosen days sit in an accent circle and carry the selected trait, days outside the bounds are dimmed and inert; en_US Gregorian only (2026-12-13)",
-          "noFixture": "A composed view; ReferenceDocumentTests exercises paging, toggling and the bounds."
+          "notes": "The graphical date picker's month calendar, opening on today's month inside the bounds: its arrows page, and a pressed day toggles year, month and day components (era and calendar included) in the environment's time zone instead of setting one date; chosen days are highlighted, days outside the bounds are dimmed and inert; VoiceOver reads the count of chosen dates, not each day; en_US Gregorian only (2026-12-13)",
+          "noFixture": "Draws the graphical DatePicker's calendar, which has fixtures; ReferenceDocumentTests exercises paging, toggling and the bounds."
         },
         {
           "api": "TextEditor(text:) / TextEditorStyle (automatic, plain) / textEditorStyle / scrollContentBackground",

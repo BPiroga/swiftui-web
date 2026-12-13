@@ -1,5 +1,5 @@
 // MultiDatePicker: a month calendar whose days toggle in and out of a set of date components
-// (year, month and day in the environment's time zone, as iOS gives them). Chevrons move
+// (year, month and day in the environment's time zone, as iOS gives them). The arrows move
 // between months; days outside the picker's bounds are dimmed and can't be chosen.
 #if os(WASI)
 import WebFoundation   // never full Foundation on wasm: it links ICU (decisions 0006, 0017)
@@ -8,14 +8,15 @@ import Foundation
 #endif
 
 /// A control for picking multiple dates.
+///
+/// It draws the graphical date picker's month calendar (`CalendarNode`), whose days toggle in
+/// and out of the selection instead of replacing it, rather than a calendar of its own.
 public struct MultiDatePicker<Label: View>: View {
     @Binding private var selection: Set<DateComponents>
     nonisolated(unsafe) private let label: Label
     private let lower: Date?
     /// The first moment past the bounds (exclusive).
     private let upper: Date?
-    @State private var monthOffset = 0
-    @Environment(\._gregorian) private var calendar
 
     nonisolated private init(selection: Binding<Set<DateComponents>>, lower: Date?, upper: Date?, label: Label) {
         _selection = selection
@@ -45,116 +46,47 @@ public struct MultiDatePicker<Label: View>: View {
     }
 
     public var body: some View {
-        let month = shownMonth
-        let title = _DateMath.monthNames[month.month - 1]
-        VStack(spacing: 8) {
-            HStack {
-                Text("\(title) \(String(month.year))").font(.headline)
-                Spacer()
-                Button { monthOffset -= 1 } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel(Text("Previous Month"))
-                    .buttonStyle(.borderless)
-                Button { monthOffset += 1 } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel(Text("Next Month"))
-                    .buttonStyle(.borderless)
-            }
-            HStack(spacing: 0) {
-                ForEach(_DateMath.weekdayAbbreviations, id: \.self) { name in
-                    Text(name.uppercased()).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                }
-            }
-            ForEach(Self.weeks(year: month.year, month: month.month, calendar: calendar)) { week in
-                HStack(spacing: 0) {
-                    ForEach(week.days) { cell in
-                        dayView(cell, monthTitle: title, year: month.year, month: month.month)
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
+        _CalendarHost(date: anchor, binding: _DateBinding(days: _DaySelection($selection), anchor: anchor, minimum: lower, maximum: maximum))
     }
 
-    @ViewBuilder
-    private func dayView(_ cell: _MultiDateCell, monthTitle: String, year: Int, month: Int) -> some View {
-        if cell.day > 0 {
-            let chosen = isSelected(year: year, month: month, day: cell.day)
-            let allowed = isAllowed(year: year, month: month, day: cell.day)
-            Button { toggle(year: year, month: month, day: cell.day) } label: {
-                Text("\(cell.day)")
-                    .font(.body.weight(chosen ? .semibold : .regular))
-                    .foregroundStyle(chosen ? Color.white : (allowed ? Color.primary : Color.secondary))
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(chosen ? Color.accentColor : Color.clear))
-            }
-            .accessibilityLabel(Text("\(monthTitle) \(cell.day)"))
-            .accessibilityAddTraits(chosen ? .isSelected : [])
-            .buttonStyle(.plain)
-            .disabled(!allowed)
-            .frame(maxWidth: .infinity)
-        } else {
-            Color.clear.frame(height: 32).frame(maxWidth: .infinity)
-        }
-    }
+    /// The last moment inside the bounds.
+    private var maximum: Date? { upper?.addingTimeInterval(-1) }
 
-    /// The month shown: today's (kept inside the bounds), moved by the chevrons.
-    private var shownMonth: (year: Int, month: Int) {
+    /// The day the calendar opens on: today, kept inside the bounds.
+    private var anchor: Date {
         var anchor = Date()
-        if let upper, anchor >= upper { anchor = upper.addingTimeInterval(-1) }
+        if let maximum, anchor > maximum { anchor = maximum }
         if let lower, anchor < lower { anchor = lower }
-        let moved = _DateMath.adding(.month, monthOffset, to: anchor, calendar: calendar)
-        let parts = _DateMath.parts(of: moved, calendar: calendar)
-        return (parts.year, parts.month)
+        return anchor
+    }
+}
+
+/// The days a `MultiDatePicker` has chosen, which its calendar toggles.
+package final class _DaySelection {
+    private let selection: Binding<Set<DateComponents>>
+
+    package init(_ selection: Binding<Set<DateComponents>>) { self.selection = selection }
+
+    package var count: Int { selection.wrappedValue.count }
+
+    package func contains(year: Int, month: Int, day: Int) -> Bool {
+        selection.wrappedValue.contains { $0.year == year && $0.month == month && $0.day == day }
     }
 
-    private func isSelected(year: Int, month: Int, day: Int) -> Bool {
-        selection.contains { $0.year == year && $0.month == month && $0.day == day }
-    }
-
-    private func isAllowed(year: Int, month: Int, day: Int) -> Bool {
-        guard let start = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return false }
-        let end = _DateMath.adding(.day, 1, to: start, calendar: calendar)
-        if let lower, end <= lower { return false }
-        if let upper, start >= upper { return false }
-        return true
-    }
-
-    private func toggle(year: Int, month: Int, day: Int) {
-        let matching = selection.filter { $0.year == year && $0.month == month && $0.day == day }
-        if matching.isEmpty {
+    /// Adds the day (with its calendar and era, as iOS does), or removes it when it's chosen.
+    package func toggle(year: Int, month: Int, day: Int, calendar: Calendar) {
+        var chosen = selection.wrappedValue
+        let before = chosen.count
+        for components in chosen where components.year == year && components.month == month && components.day == day {
+            chosen.remove(components)
+        }
+        if chosen.count == before {
             var components = DateComponents(calendar: calendar, year: year, month: month, day: day)
             if let start = calendar.date(from: components) { components.era = calendar.component(.era, from: start) }
-            selection.insert(components)
-        } else {
-            selection.subtract(matching)
+            chosen.insert(components)
         }
+        selection.wrappedValue = chosen
     }
-
-    /// The month's weeks, Sunday first, with blanks (day 0) before the first day and after the last.
-    private static func weeks(year: Int, month: Int, calendar: Calendar) -> [_MultiDateWeek] {
-        let grid = _DateMath.grid(year: year, month: month, calendar: calendar)
-        var weeks: [_MultiDateWeek] = []
-        var index = 0
-        for row in grid {
-            var days: [_MultiDateCell] = []
-            for cell in row {
-                days.append(_MultiDateCell(id: index, day: cell.inMonth ? cell.day : 0))
-                index += 1
-            }
-            // A last row of only the next month's days is left out.
-            if days.contains(where: { $0.day > 0 }) { weeks.append(_MultiDateWeek(id: weeks.count, days: days)) }
-        }
-        return weeks
-    }
-}
-
-struct _MultiDateCell: Identifiable {
-    let id: Int
-    let day: Int
-}
-
-struct _MultiDateWeek: Identifiable {
-    let id: Int
-    let days: [_MultiDateCell]
 }
 
 extension MultiDatePicker where Label == Text {

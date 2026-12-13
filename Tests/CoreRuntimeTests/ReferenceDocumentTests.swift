@@ -99,27 +99,29 @@ private struct Viewer: App {
         r.mount(MultiDatePicker("Days", selection: binding, in: march..<april)
             .environment(\.timeZone, TimeZone(secondsFromGMT: 0)!))
         relayout(r)
-        // The bounds are in the past, so the calendar opens on their last month.
-        #expect(element(r, "March 2024") != nil)
-        let fifteenth = try #require(element(r, "March 15"))
-        r.activate(semanticsIdentifier: fifteenth.identifier)
-        relayout(r)
+        // The graphical picker's calendar, opening on the bounds' last month (they're past).
+        let calendar = try #require(r.root.descendants(where: { $0 is CalendarNode }).first as? CalendarNode)
+        #expect(calendar.visibleMonth.year == 2024 && calendar.visibleMonth.month == 3)
+        func press(_ rect: CGRect) {
+            let origin = calendar.frameInRoot.origin
+            let point = CGPoint(x: origin.x + rect.midX, y: origin.y + rect.midY)
+            r.pointerDown(at: point); r.pointerUp(at: point)
+            relayout(r)
+        }
+        // March 2024 starts on a Friday: the 15th is row 2, column 5; the 20th row 3, column 3.
+        press(calendar.cell(row: 2, column: 5))
         #expect(days.chosen.count == 1)
         #expect(days.chosen.first.map { [$0.year, $0.month, $0.day] } == [2024, 3, 15])
-        let twentieth = try #require(element(r, "March 20"))
-        r.activate(semanticsIdentifier: twentieth.identifier)
-        relayout(r)
+        press(calendar.cell(row: 3, column: 3))
         #expect(days.chosen.count == 2)
+        #expect(calendar.semantics.label == "2 dates selected")
         // A chosen day toggles back out.
-        r.activate(semanticsIdentifier: try #require(element(r, "March 15")).identifier)
-        relayout(r)
+        press(calendar.cell(row: 2, column: 5))
         #expect(days.chosen.count == 1 && days.chosen.first?.day == 20)
         // The next month is past the bounds: its days can't be chosen.
-        r.activate(semanticsIdentifier: try #require(element(r, "Next Month")).identifier)
-        relayout(r)
-        #expect(element(r, "April 2024") != nil)
-        if let first = element(r, "April 1") { r.activate(semanticsIdentifier: first.identifier) }
-        relayout(r)
+        press(calendar.controls.next)
+        #expect(calendar.visibleMonth.year == 2024 && calendar.visibleMonth.month == 4)
+        press(calendar.cell(row: 0, column: 1))    // April 1, a Monday
         #expect(days.chosen.count == 1)
     }
 }
