@@ -6,6 +6,7 @@ import Testing
 import SwiftUI
 import MapKit
 import MediaPlayer
+import MediaPlayerHost
 
 private final class Song: MPMediaItem, @unchecked Sendable {
     let name: String
@@ -134,5 +135,84 @@ private final class Song: MPMediaItem, @unchecked Sendable {
         } catch {
             #expect((error as? MKError)?.code == .directionsNotFound)
         }
+    }
+}
+
+/// The browser's media controls (MediaPlayerHost): what the default Now Playing centre shows and
+/// which actions the shared command centre answers.
+@Suite(.serialized) @MainActor struct MediaSessionTests {
+    @Test func nowPlayingInfoAndCommandsReachTheBrowser() {
+        var metadata: [String?] = []
+        var position: (Double?, Double, Double)?
+        var states: [String] = []
+        var actions: [String: (Double?, Double?) -> Void] = [:]
+        _MediaPlayerHost.setMetadata = { metadata = [$0, $1, $2] }
+        _MediaPlayerHost.setPosition = { position = ($0, $1, $2) }
+        _MediaPlayerHost.setPlaybackState = { states.append($0) }
+        _MediaPlayerHost.setAction = { name, handler in actions[name] = handler }
+        defer {
+            _MediaPlayerHost.setMetadata = nil
+            _MediaPlayerHost.setPosition = nil
+            _MediaPlayerHost.setPlaybackState = nil
+            _MediaPlayerHost.setAction = nil
+        }
+
+        let info = MPNowPlayingInfoCenter.default()
+        info.nowPlayingInfo = [MPMediaItemPropertyTitle: "Song", MPMediaItemPropertyArtist: "Band",
+                               MPMediaItemPropertyAlbumTitle: "Record", MPMediaItemPropertyPlaybackDuration: 200.0,
+                               MPNowPlayingInfoPropertyElapsedPlaybackTime: 12, MPNowPlayingInfoPropertyPlaybackRate: 0.0]
+        #expect(metadata == ["Song", "Band", "Record"])
+        #expect(position?.0 == 200 && position?.1 == 12 && position?.2 == 0)
+        #expect(states.last == "paused")
+        info.playbackState = .playing
+        #expect(states.last == "playing")
+        info.playbackState = .unknown
+        info.nowPlayingInfo = nil
+        #expect(metadata == [nil, nil, nil])
+        #expect(states.last == "none")
+
+        // A session's own centre stays off the browser's controls.
+        let before = states.count
+        MPNowPlayingSession(players: []).nowPlayingInfoCenter.nowPlayingInfo = [MPMediaItemPropertyTitle: "Other"]
+        #expect(states.count == before)
+
+        let center = MPRemoteCommandCenter.shared()
+        var toggles = 0, nexts = 0
+        var skipped: TimeInterval?, sought: TimeInterval?
+        let toggle = center.togglePlayPauseCommand.addTarget { _ in toggles += 1; return .success }
+        let next = center.nextTrackCommand.addTarget { _ in nexts += 1; return .success }
+        let skip = center.skipForwardCommand.addTarget { event in
+            skipped = (event as? MPSkipIntervalCommandEvent)?.interval
+            return .success
+        }
+        let seek = center.changePlaybackPositionCommand.addTarget { event in
+            sought = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
+            return .success
+        }
+        defer {
+            center.togglePlayPauseCommand.removeTarget(toggle)
+            center.nextTrackCommand.removeTarget(next)
+            center.skipForwardCommand.removeTarget(skip)
+            center.changePlaybackPositionCommand.removeTarget(seek)
+        }
+        actions["play"]?(nil, nil)
+        actions["pause"]?(nil, nil)
+        #expect(toggles == 2)
+        actions["nexttrack"]?(nil, nil)
+        #expect(nexts == 1)
+        let previous = actions["previoustrack"] != nil
+        #expect(!previous)
+        actions["seekforward"]?(nil, nil)
+        #expect(skipped == 15)
+        actions["seekforward"]?(30, nil)
+        #expect(skipped == 30)
+        actions["seekto"]?(nil, 42)
+        #expect(sought == 42)
+        center.nextTrackCommand.isEnabled = false
+        let disabled = actions["nexttrack"] != nil
+        #expect(!disabled)
+        center.nextTrackCommand.isEnabled = true
+        let enabled = actions["nexttrack"] != nil
+        #expect(enabled)
     }
 }
