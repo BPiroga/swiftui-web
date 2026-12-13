@@ -67,7 +67,7 @@ public struct FileDocumentConfiguration<Document: FileDocument> {
 /// A type that you use to serialize reference type documents to and from file: an observable
 /// object the editor changes in place, written out through a snapshot of its contents.
 @preconcurrency
-public protocol ReferenceFileDocument: ObservableObject, Sendable {
+public protocol ReferenceFileDocument: WebCombine.ObservableObject, Sendable {
     /// A type that represents the document's stored content.
     associatedtype Snapshot
     static var readableContentTypes: [UTType] { get }
