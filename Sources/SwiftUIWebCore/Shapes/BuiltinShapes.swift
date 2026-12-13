@@ -1,3 +1,13 @@
+#if !os(WASI)
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
+#endif
+
 // The built-in shapes and their insets. Path element order matches SwiftUI's (measured in
 // `Docs/elements/Shape.md`) so `trim` and `description` agree with it.
 
@@ -308,7 +318,26 @@ public struct ContainerRelativeShape: Sendable {
     /// or capsule rectangle), which concentric corners follow.
     /// A struct rather than a tuple: the objc SDK's assertions build crashes in LoadableByAddress
     /// on the setter of an optional tuple holding a closure and an optional `RectangleCornerRadii`.
-    nonisolated(unsafe) package static var _resolution: _ContainerResolution?
+    /// Off the browser, paths resolve on many threads at once (the native test suite), so only
+    /// the thread that set the resolution sees it; the browser has a single thread (issue 829).
+    package static var _resolution: _ContainerResolution? {
+        get {
+            #if !os(WASI)
+            guard let owner = _resolutionThread, pthread_equal(owner, pthread_self()) != 0 else { return nil }
+            #endif
+            return _resolutionStorage
+        }
+        set {
+            _resolutionStorage = newValue
+            #if !os(WASI)
+            _resolutionThread = newValue == nil ? nil : pthread_self()
+            #endif
+        }
+    }
+    nonisolated(unsafe) private static var _resolutionStorage: _ContainerResolution?
+    #if !os(WASI)
+    nonisolated(unsafe) private static var _resolutionThread: pthread_t?
+    #endif
 }
 
 /// The container shape in force while a node resolves its paths.

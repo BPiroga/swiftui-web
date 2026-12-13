@@ -6,6 +6,9 @@ import Testing
 import SwiftUI
 import SwiftUIWebHeadless
 import SwiftUIWebCore
+#if !os(WASI)
+import Foundation   // Thread and DispatchSemaphore for the container shape thread test
+#endif
 
 /// Compares two path descriptions number by number (Apple's carry 1e-16 noise from CGPath).
 func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -431,6 +434,23 @@ func pathsMatch(_ ours: String, _ apple: String, tolerance: Double = 1e-3, sourc
         #expect(clipped.hasPrefix("clipPath") && uniform.hasPrefix("fillPath " + clipped.dropFirst(9)), "\(clipped)")
         // Outside any node the shape is a plain rectangle.
         #expect(ContainerRelativeShape().path(in: CGRect(x: 0, y: 0, width: 10, height: 10)).description == "0 0 m 10 0 l 10 10 l 0 10 l h")
+    }
+
+    /// A container shape in force on this thread leaves the paths other threads resolve at the
+    /// same time rectangular: the native suite resolves shapes in parallel (issue 829).
+    @Test func containerResolutionStaysOnItsThread() {
+        final class Box: @unchecked Sendable { var description = "" }
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 60)
+        ContainerRelativeShape._resolution = _ContainerResolution(path: { r, _ in Path(ellipseIn: r) }, inset: 0, radii: nil)
+        defer { ContainerRelativeShape._resolution = nil }
+        #expect(ContainerRelativeShape().path(in: rect) == Path(ellipseIn: rect))
+        let elsewhere = Box(), done = DispatchSemaphore(value: 0)
+        Thread {
+            elsewhere.description = ContainerRelativeShape().path(in: rect).description
+            done.signal()
+        }.start()
+        done.wait()
+        #expect(elsewhere.description == Path(rect).description)
     }
 
     /// A concentric corner takes the container's radius at that corner less the view's distance
