@@ -56,6 +56,14 @@ import WebFoundation
         #expect(place.proximity == .leave && place.structuredLocation?.title == "Home")
     }
 
+    @Test func anOffsetMakesAnAbsoluteAlarmRelative() {
+        let alarm = EKAlarm(absoluteDate: Date(timeIntervalSince1970: 1_800_000_000))
+        alarm.relativeOffset = -600
+        #expect(alarm.relativeOffset == -600 && alarm.absoluteDate == nil)
+        alarm.absoluteDate = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(alarm.relativeOffset == 0 && alarm.absoluteDate == Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
     @Test func eventDetailsAndOrdering() {
         let store = EKEventStore()
         let early = EKEvent(eventStore: store), late = EKEvent(eventStore: store)

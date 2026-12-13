@@ -98,6 +98,27 @@ import SwiftUIWebHeadless
         #expect(painted.filter { $0.hasPrefix("fillPath(") && $0.hasSuffix("#000000") }.count == 1, "\(painted)")
     }
 
+    private struct LayerFailed: Error {}
+
+    @Test func aLayerThatThrowsLeavesNothingBehind() {
+        var caught = false
+        let painted = commands { context, _ in
+            do {
+                try context.clipToLayer { layer in
+                    layer.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 40)), with: .color(Color(red: 1, green: 0, blue: 0)))
+                    throw LayerFailed()
+                }
+            } catch {
+                caught = error is LayerFailed
+            }
+            context.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 40)), with: .color(Color(red: 0, green: 0, blue: 1)))
+        }
+        #expect(caught)
+        #expect(!painted.contains { $0.hasSuffix("#FF0000") }, "\(painted)")
+        #expect(!painted.contains { $0.hasPrefix("beginMask") }, "\(painted)")
+        #expect(painted.contains { $0.hasPrefix("fillPath(") && $0.hasSuffix("#0000FF") }, "\(painted)")
+    }
+
     @Test func colorMatrixNamedEntries() {
         var matrix = ColorMatrix()
         #expect(matrix.r1 == 1 && matrix.g2 == 1 && matrix.b3 == 1 && matrix.a4 == 1 && matrix.r5 == 0)
