@@ -1563,6 +1563,12 @@
           "status": "partial",
           "notes": "pf-everyday-apis (2026-11-28, OscarWeather): a posted notification joins the queue the host drains each frame (an announcement or a page scrolled speaks through the live region; a layout or screen change as UIAccessibility.post's). An announcement's accessibilitySpeechAnnouncementPriority, from an AttributedString or UIKit's NSAttributedString key, reaches the host (2026-11-30, issue 490): high speaks through an assertive live region, low only when nothing else was announced that frame; whether an assertive region cuts off speech already under way is the screen reader's choice. listSectionMargins honors the top edge on iOS grouped lists (the gap above the section or its header); other edges are accepted without effect. Font.scaled(by:) multiplies the resolved size and stops following Dynamic Type. Bare keyframes written one after another join into one track over the value itself.",
           "noFixture": "OscarWeatherAPIsTests, AnimatorTests, ListTests"
+        },
+        {
+          "api": "GestureStateGesture / AsymmetricTransition / AnyScrollTargetBehavior / ScrollTargetBehaviorProperties / ScrollPosition(idType:x:y:) / scrollInputBehavior / FocusedObject / focusedObject / focusedSceneObject / SubscriptionView / dialogSeverity / buttonSizing / paletteSelectionEffect / indexViewStyle",
+          "status": "partial",
+          "notes": "pf-everyday (2026-12-13): updating(_:body:) returns GestureStateGesture (base, state, body); AsymmetricTransition inserts with one transition and removes with the other; AnyScrollTargetBehavior erases a behavior, and behaviors report properties (paging limits scrolls); ScrollPosition takes an identity type with offsets and reads its x and y; @FocusedObject reads the ObservableObject that focusedObject or focusedSceneObject published and updates with it; SubscriptionView is content with onReceive; DialogSeverity, ButtonSizing, PaletteSelectionEffect and PageIndexViewStyle reach the environment. Open: the page's dialogs, bordered buttons, palettes and page dots draw the same whatever these say, and scroll input kinds (look, hand gesture) never reach a page.",
+          "noFixture": "API shapes and environment values with no drawing of their own; EverydayGapsTests checks each."
         }
       ]
     },
