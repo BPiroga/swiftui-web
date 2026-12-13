@@ -192,11 +192,15 @@ extension Slider {
         self.ticks = _sliderTicks(ticks()).map { Double($0.value) }
     }
 
-    /// Creates a stepped slider that marks the steps `tick` returns a tick for.
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
+    /// Creates a stepped slider that marks the steps `tick` returns a tick for (none by default).
+    ///
+    /// Apple gives both `step` and `tick` defaults. Here this form takes a `step` and the next
+    /// one takes a `tick` with steps of 1, so a call that leaves out both still means the
+    /// unstepped slider above and every call Apple accepts matches exactly one form.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
                                         @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> some View,
                                         @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
-                                        tick: (V) -> SliderTick<V>?,
+                                        tick: (V) -> SliderTick<V>? = { _ in nil },
                                         onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: _SliderValue(value), range: Double(bounds.lowerBound)...Double(bounds.upperBound), step: Double(step),
                   label: label(), minimumValueLabel: minimumValueLabel(), maximumValueLabel: maximumValueLabel(), onEditingChanged: onEditingChanged)
@@ -215,6 +219,17 @@ extension Slider {
             }
         }
         self.ticks = marks
+    }
+
+    /// Creates a slider with steps of 1 that marks the steps `tick` returns a tick for.
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>, neutralValue: V? = nil, enabledBounds: ClosedRange<V>? = nil,
+                                        @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> some View,
+                                        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+                                        tick: (V) -> SliderTick<V>?,
+                                        onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value: value, in: bounds, step: 1, neutralValue: neutralValue, enabledBounds: enabledBounds, label: label,
+                  currentValueLabel: currentValueLabel, minimumValueLabel: minimumValueLabel, maximumValueLabel: maximumValueLabel,
+                  tick: tick, onEditingChanged: onEditingChanged)
     }
 }
 

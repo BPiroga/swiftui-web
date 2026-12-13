@@ -40,6 +40,9 @@ public struct Font: Hashable, Sendable {
         package var pointSize: CGFloat?
         /// `scaled(by:)`'s factor on the point size.
         package var scale: CGFloat = 1
+        /// `Font.default`: resolving against a context uses the environment's font when one is
+        /// set (drawing still falls back to the body style it is built on).
+        package var followsEnvironment = false
     }
 
     /// Line spacing adjustment.

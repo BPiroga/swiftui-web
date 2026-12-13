@@ -135,6 +135,17 @@ private struct Bar: View {
         #expect(completed == 1 && runtime.isAnimating)
         let animation = Animation.linear(duration: 1).logicallyComplete(after: 0.3)
         #expect(close(animation.value(at: 0.5), 0.5, 1e-9) && animation.logicalDuration < 0.35 && animation.duration >= 1)
+        // A 20-second animation keeps all 20 seconds (#743): only its completion comes early.
+        let long = Animation.linear(duration: 20).logicallyComplete(after: 1)
+        let plain = Animation.linear(duration: 20)
+        #expect(!long.isFinished(at: 12) && !plain.isFinished(at: 12))
+        #expect(close(long.value(at: 12), 0.6, 1e-9))
+        #expect(long.isFinished(at: 20) && close(long.logicalDuration, 1, 1e-9))
+        // A delay and a slower speed stretch the end the same way the plain animation's is.
+        let slow = Animation.easeIn(duration: 8).delay(2).speed(0.5).logicallyComplete(after: 3)
+        #expect(!slow.isFinished(at: 17) && slow.isFinished(at: 18) && close(slow.logicalDuration, 3, 1e-9))
+        // Completing after the animation ends is the same as completing at its end.
+        #expect(close(Animation.linear(duration: 2).logicallyComplete(after: 5).logicalDuration, 2, 1e-9))
     }
 
     @Test func keyframeBlocksJoinPairwise() {

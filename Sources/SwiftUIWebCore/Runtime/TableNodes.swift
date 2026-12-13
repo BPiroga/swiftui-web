@@ -499,15 +499,25 @@ package final class TableNode: LayoutNode<_TableHost>, _Interactive, _KeyHandlin
             runtime.setNeedsDisplay()
             return true
         }
-        let target: Int
+        // Rows whose selection is disabled are left out of what the keys select: a key goes on
+        // to the nearest selectable row in its direction, and stays put when there is none.
+        func selectable(from start: Int, by step: Int) -> Int? {
+            var index = start
+            while index >= 0, index < ids.count {
+                if view.rows[index].selectable { return index }
+                index += step
+            }
+            return nil
+        }
+        let found: Int?
         switch press.key {
-        case .downArrow: target = current.map { min($0 + 1, ids.count - 1) } ?? 0
-        case .upArrow: target = current.map { max($0 - 1, 0) } ?? ids.count - 1
-        case .home: target = 0
-        case .end: target = ids.count - 1
+        case .downArrow: found = selectable(from: current.map { $0 + 1 } ?? 0, by: 1)
+        case .upArrow: found = selectable(from: current.map { $0 - 1 } ?? ids.count - 1, by: -1)
+        case .home: found = selectable(from: 0, by: 1)
+        case .end: found = selectable(from: ids.count - 1, by: -1)
         default: return false
         }
-        // Rows whose selection is disabled are left out of what the keys select.
+        guard let target = found ?? current else { return true }
         if press.modifiers.contains(.shift), let anchor = selectionAnchor ?? current {
             selectionAnchor = anchor
             let span = view.rows[min(anchor, target)...max(anchor, target)]

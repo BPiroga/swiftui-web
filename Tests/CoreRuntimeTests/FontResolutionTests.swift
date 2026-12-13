@@ -27,7 +27,27 @@ import SwiftUIWebCore
         #expect(body.width == .standard && body.leading == .standard)
         #expect(Font.body.resolve(in: context(.xxxLarge)).pointSize == Font.body.resolve(profile: .iOS, dynamicTypeSize: .xxxLarge).size)
         #expect(Font.headline.resolve(in: context()).isBold)
-        #expect(Font.default == Font.body)
+        #expect(Font.default.resolve(in: context()) == Font.body.resolve(in: context()))
+    }
+
+    @Test func theDefaultFontFollowsTheEnvironmentsFont() {
+        // Under `.font(.system(size: 32))`, `Font.default` resolves to 32 points (#749), and
+        // to the body style when no view sets a font.
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        #expect(Font.default.resolve(in: environment.fontResolutionContext).pointSize == 17)
+        environment.font = .system(size: 32)
+        let context = environment.fontResolutionContext
+        #expect(Font.default.resolve(in: context).pointSize == 32)
+        #expect(Font.default.bold().resolve(in: context).isBold)
+        #expect(Font.default.bold().resolve(in: context).pointSize == 32)
+        environment.font = .system(size: 20)
+        #expect(Font.default.resolve(in: environment.fontResolutionContext).pointSize == 20)
+        #expect(environment.fontResolutionContext != context)
+        // Other fonts ignore it, and an environment font of `.default` falls back to body.
+        #expect(Font.title.resolve(in: context).pointSize == Font.title.resolve(in: self.context()).pointSize)
+        environment.font = .default
+        #expect(Font.default.resolve(in: environment.fontResolutionContext).pointSize == 17)
     }
 
     @Test func traitsSwitchOnAndOff() {
