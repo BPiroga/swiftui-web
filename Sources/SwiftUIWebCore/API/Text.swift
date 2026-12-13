@@ -87,7 +87,7 @@ public struct Text: Equatable, Sendable {
         case localized(LocalizedStringKey)
         case concatenated([Text])
         /// An image laid out like a glyph (`Text(Image)`).
-        indirect case image(Image)
+        case image(Image)
         /// A date shown by a style, the live ones against the current instant.
         case date(Date, DateStyle)
     }
@@ -175,23 +175,11 @@ public struct Text: Equatable, Sendable {
     package static let objectReplacement = "\u{FFFC}"
 
     package let storage: Storage
-    /// The modifiers and accessibility settings, boxed so a text copies as two words; `nil`
-    /// while every one is unset.
-    private var extras: _TextExtras?
     /// What assistive technology reads instead of the text, and its heading level (0: a
     /// heading of no level): `Text.accessibilityLabel` and `Text.accessibilityHeading`.
-    package var accessibilityLabelOverride: String? {
-        get { extras?.accessibilityLabelOverride }
-        set { extras = _TextExtras.make(modifiers, newValue, accessibilityHeadingLevel) }
-    }
-    package var accessibilityHeadingLevel: Int? {
-        get { extras?.accessibilityHeadingLevel }
-        set { extras = _TextExtras.make(modifiers, accessibilityLabelOverride, newValue) }
-    }
-    package var modifiers: Modifiers {
-        get { extras?.modifiers ?? _TextExtras.none }
-        set { extras = _TextExtras.make(newValue, accessibilityLabelOverride, accessibilityHeadingLevel) }
-    }
+    package var accessibilityLabelOverride: String?
+    package var accessibilityHeadingLevel: Int?
+    package var modifiers = Modifiers()
 
     /// Creates a text view that displays a string literal without localization.
     public init(verbatim content: String) {
@@ -346,30 +334,6 @@ public struct Text: Equatable, Sendable {
 
     package init(storage: Storage) {
         self.storage = storage
-    }
-}
-
-/// A text's modifiers and accessibility settings. Immutable: a change makes a new box.
-package final class _TextExtras: Equatable, Sendable {
-    static let none = Text.Modifiers()
-    let modifiers: Text.Modifiers
-    let accessibilityLabelOverride: String?
-    let accessibilityHeadingLevel: Int?
-
-    private init(_ modifiers: Text.Modifiers, _ label: String?, _ level: Int?) {
-        self.modifiers = modifiers
-        accessibilityLabelOverride = label
-        accessibilityHeadingLevel = level
-    }
-
-    /// The box for these settings, or `nil` when every one is unset.
-    static func make(_ modifiers: Text.Modifiers, _ label: String?, _ level: Int?) -> _TextExtras? {
-        label == nil && level == nil && modifiers == none ? nil : _TextExtras(modifiers, label, level)
-    }
-
-    package static func == (lhs: _TextExtras, rhs: _TextExtras) -> Bool {
-        lhs === rhs || (lhs.modifiers == rhs.modifiers && lhs.accessibilityLabelOverride == rhs.accessibilityLabelOverride
-                        && lhs.accessibilityHeadingLevel == rhs.accessibilityHeadingLevel)
     }
 }
 
