@@ -186,7 +186,10 @@ public struct WindowGroup<Content: View> {
             let box = box ?? _WindowValueBox(nil)
             let binding = Binding<D>(get: {
                 if let value = box.value as? D { return value }
-                return defaultValue()
+                // The window keeps the value it was made with, so the factory runs once per window.
+                let made = defaultValue()
+                box.value = made
+                return made
             }, set: { box.value = $0; box.onChange?() })
             return AnyView(content(binding))
         }

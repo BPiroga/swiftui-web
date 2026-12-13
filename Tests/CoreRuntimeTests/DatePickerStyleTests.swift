@@ -73,5 +73,22 @@ private struct FramedDateStyle: DatePickerStyle {
         let reopened = mount(descriptor.make(box))
         #expect(reopened.semanticsTree().contains { $0.label == "Note 3" })
     }
+
+    @Test func aWindowsDefaultValueIsMadeOncePerWindow() {
+        final class Counter { var made = 0 }
+        let counter = Counter()
+        let group = WindowGroup(for: Int.self) { value in
+            Text(verbatim: "First \(value.wrappedValue) second \(value.wrappedValue)")
+        } defaultValue: { counter.made += 1; return counter.made }
+        let descriptor = WindowGroup<Text>._windows(of: group)[0]
+        let first = _WindowValueBox(nil)
+        #expect(mount(descriptor.make(first)).semanticsTree().contains { $0.label == "First 1 second 1" })
+        #expect(counter.made == 1 && first.value as? Int == 1)
+        let second = _WindowValueBox(nil)
+        #expect(mount(descriptor.make(second)).semanticsTree().contains { $0.label == "First 2 second 2" })
+        #expect(counter.made == 2)
+        #expect(mount(descriptor.make(first)).semanticsTree().contains { $0.label == "First 1 second 1" })
+        #expect(counter.made == 2)
+    }
 }
 #endif
