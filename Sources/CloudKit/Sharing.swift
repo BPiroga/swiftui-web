@@ -115,7 +115,7 @@ extension CKShare {
     }
 
     /// What an invitation to a share holds: the share, its root record and the invitee's place.
-    open class Metadata: Hashable, @unchecked Sendable {
+    open class Metadata: NSObject, NSSecureCoding, @unchecked Sendable {
         public let containerIdentifier: String
         public let share: CKShare
         /// The record (or zone-wide share) the invitation is for.
@@ -140,10 +140,47 @@ extension CKShare {
             self.participantPermission = participantPermission
             self.ownerIdentity = ownerIdentity
             self.rootRecord = rootRecord
+            super.init()
         }
 
-        public static func == (lhs: Metadata, rhs: Metadata) -> Bool { lhs === rhs }
-        public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+        public static var supportsSecureCoding: Bool { true }
+
+        /// Archives the invitation: its container, the share's system fields, the root record's
+        /// ID, the invitee's role, status and permission, and the owner's user record. The root
+        /// record itself and the owner's name are not archived.
+        open func encode(with coder: NSCoder) {
+            share.encodeSystemFields(with: coder)
+            coder.encode(containerIdentifier, forKey: _CKSystemFieldsKey.metadataContainer.rawValue)
+            _CKSystemFieldsKey.encode(hierarchicalRootRecordID, coder, name: .metadataRootName,
+                                      zone: .metadataRootZoneName, owner: .metadataRootOwnerName)
+            coder.encode(participantRole.rawValue, forKey: _CKSystemFieldsKey.metadataRole.rawValue)
+            coder.encode(participantStatus.rawValue, forKey: _CKSystemFieldsKey.metadataStatus.rawValue)
+            coder.encode(participantPermission.rawValue, forKey: _CKSystemFieldsKey.metadataPermission.rawValue)
+            _CKSystemFieldsKey.encode(ownerIdentity.userRecordID, coder, name: .metadataOwnerName,
+                                      zone: .metadataOwnerZoneName, owner: .metadataOwnerOwnerName)
+        }
+
+        /// An invitation rebuilt from what `encode(with:)` archived (nil when the archive holds
+        /// no share or container).
+        public required init?(coder: NSCoder) {
+            guard let containerIdentifier = _CKSystemFieldsKey.string(coder, .metadataContainer),
+                  let share = CKShare(coder: coder) else { return nil }
+            func value<T: RawRepresentable<Int>>(_ key: _CKSystemFieldsKey, _ fallback: T) -> T {
+                coder.containsValue(forKey: key.rawValue) ? T(rawValue: coder.decodeInteger(forKey: key.rawValue)) ?? fallback : fallback
+            }
+            self.containerIdentifier = containerIdentifier
+            self.share = share
+            hierarchicalRootRecordID = _CKSystemFieldsKey.recordID(coder, name: .metadataRootName,
+                                                                   zone: .metadataRootZoneName, owner: .metadataRootOwnerName)
+            participantRole = value(.metadataRole, .unknown)
+            participantStatus = value(.metadataStatus, .unknown)
+            participantPermission = value(.metadataPermission, .unknown)
+            let owner = _CKSystemFieldsKey.recordID(coder, name: .metadataOwnerName,
+                                                    zone: .metadataOwnerZoneName, owner: .metadataOwnerOwnerName)
+            ownerIdentity = CKUserIdentity(lookupInfo: owner.map { CKUserIdentity.LookupInfo(userRecordID: $0) }, userRecordID: owner)
+            rootRecord = nil
+            super.init()
+        }
     }
 }
 

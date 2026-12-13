@@ -117,6 +117,9 @@ open class PHAsset: PHObject, @unchecked Sendable {
     package private(set) var _resource: (data: Data, type: String, name: String)?
     /// How the asset's last edit was made, for the app that reopens it.
     package var _adjustmentData: PHAdjustmentData?
+    /// The photo as it was before its adjustments were applied, kept so an editor that reads
+    /// the adjustment data can reapply it to the original (nil: the asset was never edited).
+    package var _originalResource: (data: Data, type: String, name: String)?
 
     public override init() { super.init() }
 
@@ -433,6 +436,8 @@ open class PHAssetChangeRequest: NSObject, @unchecked Sendable {
             let edited = PHAsset(localIdentifier: old.localIdentifier, mediaType: old.mediaType, resource: resource,
                                  creationDate: creationDate, location: location, isFavorite: isFavorite, isHidden: isHidden)
             edited._adjustmentData = adjustment
+            // The first edit keeps the photo it started from; later ones keep that same original.
+            edited._originalResource = contentEditingOutput != nil ? (old._originalResource ?? old._resource) : old._originalResource
             _PhotoLibraryStore.saved[index] = edited
             if contentEditingOutput != nil, let resource { _PhotoLibraryStore.save(resource) }
             return

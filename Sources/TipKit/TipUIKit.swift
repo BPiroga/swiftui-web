@@ -14,7 +14,8 @@ struct _TipUIAppearance {
     var backgroundColor: UIColor?
     var cornerRadius: CGFloat = 13
     var imageSize: CGSize = .zero
-    var imageStyle: UIColor?
+    var imageStyle: (any ShapeStyle)?
+    var imageColor: UIColor?
 
     /// The SwiftUI appearance: a background style wins over a background colour; a zero image
     /// size keeps the image's own size.
@@ -28,7 +29,11 @@ struct _TipUIAppearance {
         }
         appearance.cornerRadius = cornerRadius
         if imageSize != .zero { appearance.imageSize = imageSize }
-        if let imageStyle { appearance.imageStyle = AnyShapeStyle(Color(uiColor: imageStyle)) }
+        if let imageStyle {
+            appearance.imageStyle = Self.eraseShapeStyle(imageStyle)
+        } else if let imageColor {
+            appearance.imageStyle = AnyShapeStyle(Color(uiColor: imageColor))
+        }
         return appearance
     }
 
@@ -136,8 +141,8 @@ open class TipUIView: UIView {
         get { host.appearance.imageSize }
         set { host.appearance.imageSize = newValue }
     }
-    /// The colour of the tip's image (nil: the tint).
-    open var imageStyle: UIColor? {
+    /// The style of the tip's image, a colour or a gradient (nil: the tint).
+    open var imageStyle: (any ShapeStyle)? {
         get { host.appearance.imageStyle }
         set { host.appearance.imageStyle = newValue }
     }
@@ -202,8 +207,8 @@ open class TipUICollectionViewCell: UICollectionViewCell {
         get { host.appearance.imageSize }
         set { host.appearance.imageSize = newValue }
     }
-    /// The colour of the tip's image (nil: the tint).
-    open var imageStyle: UIColor? {
+    /// The style of the tip's image, a colour or a gradient (nil: the tint).
+    open var imageStyle: (any ShapeStyle)? {
         get { host.appearance.imageStyle }
         set { host.appearance.imageStyle = newValue }
     }
@@ -261,8 +266,8 @@ open class TipUICollectionReusableView: UICollectionReusableView {
     }
     /// The colour of the tip's image (nil: the tint).
     open var imageStyle: UIColor? {
-        get { host.appearance.imageStyle }
-        set { host.appearance.imageStyle = newValue }
+        get { host.appearance.imageColor }
+        set { host.appearance.imageColor = newValue }
     }
 
     open override func sizeThatFits(_ size: CGSize) -> CGSize { host.size(fitting: size) }
@@ -337,8 +342,8 @@ open class TipUIPopoverViewController: UIViewController {
     }
     /// The colour of the tip's image (nil: the tint).
     open var imageStyle: UIColor? {
-        get { host.appearance.imageStyle }
-        set { host.appearance.imageStyle = newValue }
+        get { host.appearance.imageColor }
+        set { host.appearance.imageColor = newValue }
     }
 
     private func applySource() {
