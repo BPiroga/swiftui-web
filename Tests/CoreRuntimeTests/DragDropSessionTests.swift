@@ -96,7 +96,31 @@ import SwiftUIWebHeadless
         #expect(session.location == CGPoint(x: 30, y: 20))
         #expect(session.size == CGSize(width: 80, height: 80))
         #expect(session.itemsCount == 1 && session.phase == .ended(.copy))
-        #expect(session.suggestedOperations == .copy && session.localSession == nil)
+        // The drag started on the board, so the session knows it is the app's own.
+        #expect(session.suggestedOperations == .copy && session.localSession != nil)
+    }
+
+    @Test func eachDropIsASessionOfItsOwn() {
+        // Two drags from the board, then one from outside the page: three ids, and only the
+        // board's drags have a local session.
+        let log = Log()
+        let r = Runtime()
+        r.mount(Board(log: log, enabled: true))
+        r.layout(in: CGSize(width: 320, height: 200))
+        let source = r.probeFrames["source"]!, target = r.probeFrames["target"]!
+        for _ in 0..<2 {
+            r.pointerDown(at: CGPoint(x: source.midX, y: source.midY))
+            r.pointerMoved(to: CGPoint(x: source.midX + 10, y: source.midY + 10))
+            r.pointerMoved(to: CGPoint(x: target.minX + 30, y: target.minY + 20))
+            r.pointerUp(at: CGPoint(x: target.minX + 30, y: target.minY + 20))
+        }
+        #expect(r.externalDrop(items: [ExternalDragItem(type: "text/plain", text: "outside")], at: CGPoint(x: target.midX, y: target.midY)))
+        #expect(log.dropped.map(\.0) == ["hello", "hello", "outside"])
+        guard log.dropped.count == 3 else { return }
+        let ids = log.dropped.map(\.1.id)
+        #expect(Set(ids).count == 3)
+        #expect(log.dropped[0].1.localSession != nil && log.dropped[1].1.localSession != nil)
+        #expect(log.dropped[2].1.localSession == nil)
     }
 
     @Test func disabledDestinationTakesNothing() {

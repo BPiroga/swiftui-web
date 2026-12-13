@@ -426,6 +426,7 @@ public struct _TabViewHost {
     package let content: AnyView
     @Environment(\._tabViewStyle) private var style
     @Environment(\._tabViewCustomization) private var customization
+    @Environment(\.platformProfile) private var profile
 
     package init(selection: _TabSelection, content: AnyView) {
         self.selection = selection
@@ -442,7 +443,9 @@ extension _TabViewHost: View {
         if style._isPaged {
             return AnyView(_PagedTabViewPrimitive(selection: selection, content: content, showsIndex: style._indexDisplayMode.shows))
         }
-        return AnyView(_TabViewPrimitive(selection: selection, content: content))
+        // The tabs' content reads where the bar is, as the layout node draws it.
+        let placement: TabBarPlacement = profile.metrics.tabBarAtBottom ? .bottomBar : .topBar
+        return AnyView(_TabViewPrimitive(selection: selection, content: content).environment(\._tabBarPlacement, placement))
     }
 }
 
@@ -611,8 +614,18 @@ public struct TabBarPlacement: Hashable, Sendable {
     public static let pageIndicator = TabBarPlacement(value: 4)
 }
 
+package struct _TabBarPlacementKey: EnvironmentKey {
+    package static let defaultValue: TabBarPlacement? = nil
+}
+
 extension EnvironmentValues {
-    /// Where the enclosing tab view shows its tabs, when the system has placed them. The runtime
-    /// does not report it, so it is nil (decision 0021).
-    public var tabBarPlacement: TabBarPlacement? { nil }
+    /// Where the enclosing tab view shows its tabs: the iOS profile's bar along the bottom, the
+    /// macOS profile's segmented bar along the top. Nil outside a tab view, and in a paged one,
+    /// whose dots are no bar.
+    public var tabBarPlacement: TabBarPlacement? { self[_TabBarPlacementKey.self] }
+
+    package var _tabBarPlacement: TabBarPlacement? {
+        get { self[_TabBarPlacementKey.self] }
+        set { self[_TabBarPlacementKey.self] = newValue }
+    }
 }

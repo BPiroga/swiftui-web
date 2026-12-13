@@ -90,6 +90,22 @@ import SwiftUIWebHeadless
         #expect(log.events == ["copy"])
     }
 
+    @Test func keyedCustomContentReplacesAndClears() {
+        // A later entry under a key's id replaces the earlier one in place, and nil removes it;
+        // two labels under one id are one entry.
+        let status = AccessibilityCustomContentKey("Status", id: "status")
+        let r = runtime(VStack {
+            Text("Post").accessibilityCustomContent(status, Text("Draft")).accessibilityCustomContent("Words", "120")
+                .accessibilityCustomContent(status, Text("Published"))
+            Text("Memo").accessibilityCustomContent(status, Text("Draft")).accessibilityCustomContent(status, nil as Text?)
+            Text("Card").accessibilityCustomContent(AccessibilityCustomContentKey("State", id: "status"), Text("Open"))
+                .accessibilityCustomContent(status, Text("Closed"))
+        })
+        #expect(element(r, "Post")?.hint == "Status: Published; Words: 120")
+        #expect(element(r, "Memo")?.hint == nil)
+        #expect(element(r, "Card")?.hint == "Status: Closed")
+    }
+
     struct Keyed: View {
         @Namespace private var namespace
         struct Item { let key: String; let name: String }

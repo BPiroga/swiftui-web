@@ -67,6 +67,17 @@ package final class DraggableNode<Content: View, Payload: Transferable, Preview:
     override package var nodeDescription: String { "Draggable" }
 }
 
+/// The drops delivered so far, which number the drop sessions.
+@MainActor private var _dropSessionCount = 0
+
+/// The id of an identifiable dragged value.
+private func _identity(of value: Any) -> AnyHashable? {
+    guard let identifiable = value as? any Identifiable else { return nil }
+    return _hashableID(identifiable)
+}
+
+private func _hashableID<V: Identifiable>(_ value: V) -> AnyHashable { AnyHashable(value.id) }
+
 @MainActor
 package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLayoutModifierNode<Content, _DropDestinationModifier<T>>, _DropTarget {
     private var targeted = false
@@ -83,7 +94,11 @@ package final class DropDestinationNode<Content: View, T: Transferable>: UnaryLa
     package func perform(_ item: _TransferItem, at point: CGPoint) -> Bool {
         guard let value = item.load(as: T.self) else { return false }
         if let sessionAction = modifier.sessionAction {
-            sessionAction([value], point, frame.size)
+            // Each drop is a session of its own; a drag from this app's own views has a local
+            // session (with the dragged value's id when it is identifiable), one from outside none.
+            _dropSessionCount += 1
+            let local = item.isExternal ? nil : DropSession.LocalSession(itemIDs: _identity(of: item.value).map { [$0] } ?? [])
+            sessionAction([value], point, frame.size, DropSession.ID(rawValue: _dropSessionCount), local)
             return true
         }
         return modifier.action([value], point)

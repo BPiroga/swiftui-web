@@ -37,12 +37,21 @@ public struct TableColumnAlignment: Hashable, Sendable {
         TableColumnAlignment(.numeric, numberingSystem: numberingSystem.identifier)
     }
 
+    /// Numbering systems whose digits are written in a right-to-left script (Arabic-Indic,
+    /// Extended Arabic-Indic, Adlam, N'Ko, Hanifi Rohingya): their numbers line up at the left.
+    package static let rightToLeftNumberingSystems: Set<String> = ["arab", "arabext", "adlm", "nkoo", "rohg"]
+
     /// Where content sits across the room it is given: 0 at the leading edge, 1 at the trailing.
+    /// The table lays out left to right, so a numeric column's physical edge is its numbering
+    /// system's: the right for left-to-right digits, the left for right-to-left ones.
     package var fraction: CGFloat {
         switch kind {
         case .automatic, .leading: return 0
         case .center: return 0.5
-        case .trailing, .numeric: return 1
+        case .trailing: return 1
+        case .numeric:
+            guard let numberingSystem, Self.rightToLeftNumberingSystems.contains(numberingSystem) else { return 1 }
+            return 0
         }
     }
 }

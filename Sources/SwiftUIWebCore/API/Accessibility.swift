@@ -176,7 +176,9 @@ package struct AccessibilityAttributes: Equatable, Sendable {
     package var rotors: [_AccessibilityRotor] = []
     /// `accessibilityRotorEntry(id:in:)`: the key rotor entries resolve to this element by.
     package var rotorEntry: _RotorEntryKey?
-    package var customContent: [String] = []
+    /// Custom content in declaration order; an entry replaces an earlier one with its id, and
+    /// an entry without text removes it (`resolvedCustomContent`).
+    package var customContent: [_AccessibilityCustomContent] = []
 
     package init() {}
 
@@ -205,6 +207,36 @@ package struct AccessibilityAttributes: Equatable, Sendable {
         if let rotorEntry { result.rotorEntry = rotorEntry }
         result.customContent = customContent + inner.customContent
         return result
+    }
+}
+
+/// One custom content entry: its id (a key's id, or the label for the unkeyed forms) and the
+/// text read, or nil where a keyed modifier clears the entry.
+package struct _AccessibilityCustomContent: Hashable, Sendable {
+    package let id: String
+    package let text: String?
+
+    package init(id: String, text: String?) {
+        self.id = id
+        self.text = text
+    }
+
+    package init(label: String, value: String, id: String? = nil) {
+        self.init(id: id ?? label, text: label + ": " + value)
+    }
+}
+
+extension AccessibilityAttributes {
+    /// The custom content read: each id once, at its first place, with the text of its last
+    /// entry; an id whose last entry has no text is left out.
+    package var resolvedCustomContent: [String] {
+        var order: [String] = []
+        var texts: [String: String?] = [:]
+        for entry in customContent {
+            if texts[entry.id] == nil { order.append(entry.id) }
+            texts[entry.id] = .some(entry.text)
+        }
+        return order.compactMap { texts[$0] ?? nil }
     }
 }
 
@@ -349,17 +381,17 @@ extension View {
 
     /// Adds custom content assistive technology can read on request.
     nonisolated public func accessibilityCustomContent(_ label: Text, _ value: Text, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { $0.customContent = ["\(label.resolvedString): \(value.resolvedString)"] }
+        _accessibilityChange { $0.customContent = [.init(label: label.resolvedString, value: value.resolvedString)] }
     }
     nonisolated public func accessibilityCustomContent(_ labelKey: LocalizedStringKey, _ value: Text, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { $0.customContent = ["\(Text(labelKey).resolvedString): \(value.resolvedString)"] }
+        _accessibilityChange { $0.customContent = [.init(label: Text(labelKey).resolvedString, value: value.resolvedString)] }
     }
     nonisolated public func accessibilityCustomContent<V: StringProtocol>(_ labelKey: LocalizedStringKey, _ value: V, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { $0.customContent = ["\(Text(labelKey).resolvedString): \(value)"] }
+        _accessibilityChange { $0.customContent = [.init(label: Text(labelKey).resolvedString, value: String(value))] }
     }
     @_disfavoredOverload
     nonisolated public func accessibilityCustomContent<L: StringProtocol, V: StringProtocol>(_ label: L, _ value: V, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { $0.customContent = ["\(label): \(value)"] }
+        _accessibilityChange { $0.customContent = [.init(label: String(label), value: String(value))] }
     }
 
     // MARK: Rotors

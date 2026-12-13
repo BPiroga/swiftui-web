@@ -113,6 +113,23 @@ import SwiftUIWebHeadless
         #expect((titleX(r, "Count") ?? 0) > (titleX(r, "Color") ?? 0) - frames[1].minX + frames[2].minX)
     }
 
+    @Test func rightToLeftDigitsLineUpOnTheLeft() {
+        // A numeric column of Arabic-Indic digits lines its cells up at the left edge; Latin
+        // digits at the right, as a plain numeric column does.
+        func countFrame(_ system: String) -> (cell: CGRect?, column: CGRect) {
+            let r = runtime(Table(TableTests.fruits) {
+                TableColumn("Name", value: \.name)
+                TableColumn("Count") { Text("\($0.count)")._probe("count\($0.id)") }.alignment(.numeric(Locale.NumberingSystem(system)))
+            })
+            return (r.probeFrames["count1"], table(r).columnFrames[1])
+        }
+        let latin = countFrame("latn"), arabic = countFrame("arab")
+        #expect(abs((latin.cell?.maxX ?? 0) - (latin.column.maxX - PlatformMetrics.tableCellTrailingInset)) <= 0.5)
+        #expect(abs((arabic.cell?.minX ?? 0) - (arabic.column.minX + PlatformMetrics.tableCellInset)) <= 0.5)
+        #expect(TableColumnAlignment.numeric(Locale.NumberingSystem("nkoo")).fraction == 0)
+        #expect(TableColumnAlignment.numeric(Locale.NumberingSystem("latn")).fraction == 1)
+    }
+
     @Test func aColumnWithoutResizeHasNoDivider() {
         func dragged(_ r: Runtime) -> [CGFloat] {
             let before = table(r).columnFrames.map(\.minX)
