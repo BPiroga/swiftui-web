@@ -67,6 +67,23 @@ enum _CKSystemFieldsKey: String {
     case changeTag = "CKRecordChangeTag"
     case creationDate = "CKRecordCreationDate"
     case modificationDate = "CKRecordModificationDate"
+    case creatorName = "CKRecordCreatorRecordName"
+    case creatorZoneName = "CKRecordCreatorZoneName"
+    case creatorOwnerName = "CKRecordCreatorZoneOwnerName"
+    case modifierName = "CKRecordLastModifierRecordName"
+    case modifierZoneName = "CKRecordLastModifierZoneName"
+    case modifierOwnerName = "CKRecordLastModifierZoneOwnerName"
+    // A share invitation's metadata, archived beside its share's system fields.
+    case metadataContainer = "CKShareMetadataContainerIdentifier"
+    case metadataRootName = "CKShareMetadataRootRecordName"
+    case metadataRootZoneName = "CKShareMetadataRootZoneName"
+    case metadataRootOwnerName = "CKShareMetadataRootZoneOwnerName"
+    case metadataRole = "CKShareMetadataParticipantRole"
+    case metadataStatus = "CKShareMetadataParticipantStatus"
+    case metadataPermission = "CKShareMetadataParticipantPermission"
+    case metadataOwnerName = "CKShareMetadataOwnerRecordName"
+    case metadataOwnerZoneName = "CKShareMetadataOwnerZoneName"
+    case metadataOwnerOwnerName = "CKShareMetadataOwnerZoneOwnerName"
 
     static func string(_ coder: NSCoder, _ key: Self) -> String? {
         guard coder.containsValue(forKey: key.rawValue) else { return nil }
@@ -75,6 +92,19 @@ enum _CKSystemFieldsKey: String {
         if let string = value as? NSString { return String(describing: string) }
         return nil
     }
+    /// A user record ID archived as its record name, zone name and zone owner.
+    static func encode(_ id: CKRecord.ID?, _ coder: NSCoder, name: Self, zone: Self, owner: Self) {
+        guard let id else { return }
+        coder.encode(id.recordName, forKey: name.rawValue)
+        coder.encode(id.zoneID.zoneName, forKey: zone.rawValue)
+        coder.encode(id.zoneID.ownerName, forKey: owner.rawValue)
+    }
+    static func recordID(_ coder: NSCoder, name: Self, zone: Self, owner: Self) -> CKRecord.ID? {
+        guard let recordName = string(coder, name) else { return nil }
+        return CKRecord.ID(recordName: recordName,
+                           zoneID: CKRecordZone.ID(zoneName: string(coder, zone) ?? CKRecordZone.ID.defaultZoneName,
+                                                   ownerName: string(coder, owner) ?? CKCurrentUserDefaultName))
+    }
     static func date(_ coder: NSCoder, _ key: Self) -> Date? {
         guard coder.containsValue(forKey: key.rawValue) else { return nil }
         return Date(timeIntervalSinceReferenceDate: coder.decodeDouble(forKey: key.rawValue))
@@ -82,8 +112,9 @@ enum _CKSystemFieldsKey: String {
 }
 
 extension CKRecord {
-    /// Archives the record's system fields (its type, identity, change tag and dates) and none of
-    /// its values, so an app can keep a record's server state and rebuild it with `init?(coder:)`.
+    /// Archives the record's system fields (its type, identity, change tag, dates and the users who
+    /// created and last changed it) and none of its values, so an app can keep a record's server
+    /// state and rebuild it with `init?(coder:)`.
     public func encodeSystemFields(with coder: NSCoder) {
         coder.encode(recordType, forKey: _CKSystemFieldsKey.recordType.rawValue)
         coder.encode(recordID.recordName, forKey: _CKSystemFieldsKey.recordName.rawValue)
@@ -96,6 +127,8 @@ extension CKRecord {
         if let modificationDate {
             coder.encode(modificationDate.timeIntervalSinceReferenceDate, forKey: _CKSystemFieldsKey.modificationDate.rawValue)
         }
+        _CKSystemFieldsKey.encode(creatorUserRecordID, coder, name: .creatorName, zone: .creatorZoneName, owner: .creatorOwnerName)
+        _CKSystemFieldsKey.encode(lastModifiedUserRecordID, coder, name: .modifierName, zone: .modifierZoneName, owner: .modifierOwnerName)
     }
 }
 

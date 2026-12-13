@@ -141,12 +141,23 @@ public final class CKSyncEngine: CustomStringConvertible, @unchecked Sendable {
 
     /// Hands an event to the delegate, after the events posted before it.
     func post(_ event: Event) {
+        post { _ in event }
+    }
+
+    /// Hands the delegate the state as it is when the update is delivered, not when it was
+    /// posted, so that however callers on different threads interleave, the last update the
+    /// delegate saves holds every change made before it.
+    func postStateUpdate() {
+        post { engine in .stateUpdate(Event.StateUpdate(stateSerialization: engine.state.serialization)) }
+    }
+
+    private func post(_ makeEvent: @escaping @Sendable (CKSyncEngine) -> Event) {
         lock.withLock {
             let previous = lastDelivery
             lastDelivery = Task { [weak self] in
                 await previous?.value
                 guard let self, let delegate = self.delegate else { return }
-                await delegate.handleEvent(event, syncEngine: self)
+                await delegate.handleEvent(makeEvent(self), syncEngine: self)
             }
         }
     }
@@ -303,7 +314,7 @@ extension CKSyncEngine {
         }
 
         private func changed() {
-            engine?.post(.stateUpdate(Event.StateUpdate(stateSerialization: serialization)))
+            engine?.postStateUpdate()
         }
 
         public var description: String {

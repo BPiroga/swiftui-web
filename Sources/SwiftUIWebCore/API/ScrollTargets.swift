@@ -180,6 +180,18 @@ public struct ScrollPosition: Equatable, @unchecked Sendable {
     /// Creates a new scroll position to be scrolled to the given point, the identity type named.
     public init<ID: Hashable>(idType: ID.Type, point: CGPoint) { request = .point(x: point.x, y: point.y) }
 
+    /// Creates a new scroll position with no target, the identity type named.
+    public init<ID: Hashable>(idType: ID.Type) {}
+
+    /// Creates a new scroll position to be scrolled to the given x offset, the identity type named.
+    public init<ID: Hashable>(idType: ID.Type, x: CGFloat) { request = .point(x: x, y: nil) }
+
+    /// Creates a new scroll position to be scrolled to the given y offset, the identity type named.
+    public init<ID: Hashable>(idType: ID.Type, y: CGFloat) { request = .point(x: nil, y: y) }
+
+    /// Creates a new scroll position to be scrolled to the given offsets, the identity type named.
+    public init<ID: Hashable>(idType: ID.Type, x: CGFloat, y: CGFloat) { request = .point(x: x, y: y) }
+
     package init(user id: AnyHashable?) {
         request = id.map { .id($0, nil) } ?? .none
         positionedByUser = true
@@ -206,6 +218,18 @@ public struct ScrollPosition: Equatable, @unchecked Sendable {
     /// The point the scroll view was scrolled to, if any (nil after the user scrolls).
     public var point: CGPoint? {
         if case .point(let x, let y) = request, let x, let y { return CGPoint(x: x, y: y) }
+        return nil
+    }
+
+    /// The x offset the scroll view was scrolled to, if any (nil after the user scrolls).
+    public var x: CGFloat? {
+        if case .point(let x, _) = request { return x }
+        return nil
+    }
+
+    /// The y offset the scroll view was scrolled to, if any (nil after the user scrolls).
+    public var y: CGFloat? {
+        if case .point(_, let y) = request { return y }
         return nil
     }
 
@@ -359,17 +383,74 @@ public struct ScrollTargetBehaviorContext {
 public protocol ScrollTargetBehavior {
     /// Updates the proposed target that a scrollable view should scroll to.
     func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext)
+
+    /// The properties of the behavior for a scrollable view.
+    func properties(context: ScrollTargetBehaviorPropertiesContext) -> ScrollTargetBehaviorProperties
 }
 
 extension ScrollTargetBehavior {
     /// The context in which a scroll target behavior updates its target.
     public typealias TargetContext = ScrollTargetBehaviorContext
+    /// The properties of a scroll target behavior.
+    public typealias Properties = ScrollTargetBehaviorProperties
+    /// The context in which a scroll target behavior reports its properties.
+    public typealias PropertiesContext = ScrollTargetBehaviorPropertiesContext
+
+    /// A behavior leaves each scroll free to go as far as it is thrown.
+    public func properties(context: ScrollTargetBehaviorPropertiesContext) -> ScrollTargetBehaviorProperties {
+        ScrollTargetBehaviorProperties()
+    }
+}
+
+/// The properties of a scroll target behavior.
+public struct ScrollTargetBehaviorProperties: Equatable, Sendable {
+    /// Whether the behavior limits a scroll gesture to a nearby target (a page or a view).
+    public var limitsScrolls: Bool = false
+
+    public init() {}
+}
+
+/// The context in which a scroll target behavior reports its properties.
+public struct ScrollTargetBehaviorPropertiesContext {
+    /// The axes in which the scrollable view is scrollable.
+    public var axes: Axis.Set
+    /// The environment of the scrollable view.
+    public var environment: EnvironmentValues
+
+    package init(axes: Axis.Set, environment: EnvironmentValues) {
+        self.axes = axes
+        self.environment = environment
+    }
+}
+
+/// A type-erased scroll target behavior.
+@frozen
+public struct AnyScrollTargetBehavior: ScrollTargetBehavior {
+    /// The behavior this one stands for.
+    public var base: any ScrollTargetBehavior
+
+    public init(_ base: some ScrollTargetBehavior) { self.base = base }
+
+    public func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext) {
+        base.updateTarget(&target, context: context)
+    }
+
+    public func properties(context: ScrollTargetBehaviorPropertiesContext) -> ScrollTargetBehaviorProperties {
+        base.properties(context: context)
+    }
 }
 
 /// The scroll behavior that aligns scroll targets to container-based geometry: the content
 /// settles on a page the size of the container, at most one page from where the gesture began.
 public struct PagingScrollTargetBehavior: ScrollTargetBehavior {
     public init() {}
+
+    /// Paging settles at most one page from where the gesture began.
+    public func properties(context: ScrollTargetBehaviorPropertiesContext) -> ScrollTargetBehaviorProperties {
+        var properties = ScrollTargetBehaviorProperties()
+        properties.limitsScrolls = true
+        return properties
+    }
 
     public func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext) {
         for axis in Axis.allCases where context.axes.contains(Axis.Set(axis)) {
@@ -658,4 +739,39 @@ extension View {
     nonisolated public func scrollDismissesKeyboard(_ mode: ScrollDismissesKeyboardMode) -> some View {
         environment(\.scrollDismissesKeyboardMode, mode)
     }
+}
+
+// MARK: - Scroll input
+
+/// Whether a scroll view responds to a kind of scroll input.
+public struct ScrollInputBehavior: Hashable, Sendable {
+    package let tag: UInt8
+    /// The platform's default for the input.
+    public static let automatic = ScrollInputBehavior(tag: 0)
+    /// The scroll view scrolls with the input.
+    public static let enabled = ScrollInputBehavior(tag: 1)
+    /// The scroll view ignores the input.
+    public static let disabled = ScrollInputBehavior(tag: 2)
+}
+
+/// A kind of input that scrolls a scroll view: inputs of visionOS and watchOS, which a page
+/// never receives.
+public struct ScrollInputKind: Hashable, Sendable {
+    package let tag: UInt8
+    /// The axes' raw value (`Axis.Set` is not hashable).
+    package let axesRaw: Int8
+    package var axes: Axis.Set { Axis.Set(rawValue: axesRaw) }
+    /// Scrolling by a hand gesture shortcut (watchOS).
+    public static let handGestureShortcut = ScrollInputKind(tag: 0, axesRaw: 0)
+    /// Scrolling by looking at the scroll view's edge (visionOS).
+    public static let look = ScrollInputKind(tag: 1, axesRaw: Axis.Set([.horizontal, .vertical]).rawValue)
+    /// Scrolling by looking, along the given axes.
+    public static func look(axes: Axis.Set) -> ScrollInputKind { ScrollInputKind(tag: 1, axesRaw: axes.rawValue) }
+}
+
+extension View {
+    /// Sets whether the scroll views inside respond to a kind of scroll input. The page's scroll
+    /// views scroll by pointer, touch and keyboard, which no input kind names, so this is kept.
+    @MainActor @preconcurrency
+    public func scrollInputBehavior(_ behavior: ScrollInputBehavior, for input: ScrollInputKind) -> some View { self }
 }

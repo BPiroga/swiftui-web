@@ -169,9 +169,12 @@ open class PHContentEditingInput: NSObject, @unchecked Sendable {
         location = asset.location
         uniformTypeIdentifier = asset._resource.map { _PhotoLibraryStore.typeIdentifier(forMIME: $0.type) }
         self.adjustmentData = adjustmentData
-        let image = asset.mediaType == .image ? asset._resource.flatMap { UIImage(data: $0.data) } : nil
+        // An editor that takes the adjustment data reapplies it to the original photo; any other
+        // starts from the rendered one.
+        let resource = adjustmentData != nil ? (asset._originalResource ?? asset._resource) : asset._resource
+        let image = asset.mediaType == .image ? resource.flatMap { UIImage(data: $0.data) } : nil
         displaySizeImage = image
-        fullSizeImageURL = asset.mediaType == .image ? asset._resource.map { _TransferItem.storeFile($0.data, name: $0.name) } : nil
+        fullSizeImageURL = asset.mediaType == .image ? resource.map { _TransferItem.storeFile($0.data, name: $0.name) } : nil
         fullSizeImageOrientation = 1
         audiovisualAsset = _PhotoLibraryStore.videoURL(of: asset).map { AVURLAsset(url: $0) }
         livePhoto = asset.playbackStyle == .livePhoto ? PHLivePhoto(_image: image) : nil
@@ -226,8 +229,9 @@ open class PHContentEditingOutput: NSObject, @unchecked Sendable {
 }
 
 extension PHAsset {
-    /// The asset's editing input, delivered before the call returns: its photo, and its last
-    /// adjustment data when the options say the app reads it.
+    /// The asset's editing input, delivered before the call returns. When the options say the app
+    /// reads the last adjustment data, the input carries that data and the photo from before it
+    /// was applied; otherwise it carries the rendered photo alone.
     @discardableResult
     public func requestContentEditingInput(with options: PHContentEditingInputRequestOptions?,
                                            completionHandler: @escaping (PHContentEditingInput?, [AnyHashable: Any]) -> Void) -> PHContentEditingInputRequestID {

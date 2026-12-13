@@ -197,6 +197,11 @@ open class ASAuthorizationProviderExtensionAuthorizationRequest: NSObject, @unch
         super.init()
     }
 
+    /// The Platform SSO login manager for this request. The browser has no device or user
+    /// registration with an identity provider, so there is none and callers take their
+    /// unsupported branch.
+    public var loginManager: ASAuthorizationProviderExtensionLoginManager? { nil }
+
     /// How the extension answered, if it has.
     package var answer: Answer? { lock.withLock { _answer } }
 
@@ -224,6 +229,19 @@ open class ASAuthorizationProviderExtensionAuthorizationRequest: NSObject, @unch
     open func presentAuthorizationViewController() async throws -> Bool {
         throw ASAuthorizationError(.notHandled)
     }
+}
+
+/// Platform SSO's view of the device's and user's registration with an identity provider. The
+/// system hands one out only where Platform SSO is set up, which a browser never is.
+open class ASAuthorizationProviderExtensionLoginManager: NSObject, @unchecked Sendable {
+    /// Whether the device has registered with the identity provider.
+    open var isDeviceRegistered: Bool { false }
+    /// Whether the current user has registered with the identity provider.
+    open var isUserRegistered: Bool { false }
+    /// The token the identity provider issued for registration, if any.
+    open var registrationToken: String? { nil }
+    /// The extension's own data, set by its configuration profile.
+    open var extensionData: [AnyHashable: Any] { [:] }
 }
 
 /// What a single sign-on extension's principal class does with the requests it is handed.

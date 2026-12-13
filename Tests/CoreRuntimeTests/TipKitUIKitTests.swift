@@ -25,7 +25,7 @@ struct TipKitUIKitTests {
         #expect(!(view.viewStyle is MiniTipViewStyle))
         view.cornerRadius = 20
         view.imageSize = CGSize(width: 32, height: 32)
-        view.imageStyle = .systemOrange
+        view.imageStyle = Color.orange   // any ShapeStyle, as on Apple's TipUIView
         view.backgroundColor = .systemGray6
         view.backgroundStyle = Color.blue
         view.viewStyle = MiniTipViewStyle()
@@ -44,6 +44,8 @@ struct TipKitUIKitTests {
         cell.configureTip(BookmarkTip(), arrowEdge: .bottom) { _ in }
         cell.cornerRadius = 8
         cell.backgroundColor = .white
+        cell.imageStyle = LinearGradient(colors: [.orange, .red], startPoint: .top, endPoint: .bottom)
+        #expect(cell.imageStyle is LinearGradient)
         #expect(cell.cornerRadius == 8)
         #expect(cell.backgroundColor != nil)
         #expect(!cell.contentView.subviews.isEmpty)

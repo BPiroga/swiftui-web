@@ -90,6 +90,23 @@ import WebFoundation
         #expect(contacts.first?.note == "Caf\u{E9} on the corner=2")
     }
 
+    @Test func readsWindows1252QuotedPrintableNames() throws {
+        for label in ["WINDOWS-1252", "cp1252"] {
+            let card = """
+            BEGIN:VCARD\r
+            VERSION:2.1\r
+            N;CHARSET=\(label);ENCODING=QUOTED-PRINTABLE:=8Aimek;Ana;;;\r
+            FN;CHARSET=\(label);ENCODING=QUOTED-PRINTABLE:Ana =8Aimek\r
+            NOTE;CHARSET=\(label);ENCODING=QUOTED-PRINTABLE:=93Ani=94 paid =80=E9 =8D\r
+            END:VCARD\r
+            """
+            let contacts = try CNContactVCardSerialization.contacts(with: Data(card.utf8))
+            #expect(contacts.first?.familyName == "\u{160}imek")
+            #expect(contacts.first?.givenName == "Ana")
+            #expect(contacts.first?.note == "\u{201C}Ani\u{201D} paid \u{20AC}\u{E9} \u{8D}")
+        }
+    }
+
     @Test func malformedDataThrows() {
         #expect(throws: CNError.self) { try CNContactVCardSerialization.contacts(with: Data("hello".utf8)) }
         #expect(CNError(.vCardMalformed).code.rawValue == 700)

@@ -64,6 +64,29 @@ private actor EventLog: CKSyncEngineDelegate {
         #expect(next.state.pendingDatabaseChanges.map(\.description) == ["saveZone(Notes)"])
     }
 
+    @Test func theLastStateUpdateHoldsChangesMadeAtOnce() async throws {
+        let log = EventLog()
+        let engine = CKSyncEngine(.init(database: CKContainer(identifier: "iCloud.test").privateCloudDatabase,
+                                        stateSerialization: nil, delegate: log))
+        let zone = self.zone
+        let ids = (0..<40).map { CKRecord.ID(recordName: "note\($0)", zoneID: zone) }
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { engine.state.add(pendingRecordZoneChanges: [.saveRecord(id)]) }
+            }
+        }
+        await engine._waitForEvents()
+        let updates = await log.recorded.compactMap { event -> CKSyncEngine.State.Serialization? in
+            if case .stateUpdate(let update) = event { return update.stateSerialization }
+            return nil
+        }
+        #expect(updates.count == ids.count)
+        // Whatever order the callers ran in, the update saved last restores all forty.
+        let last: CKSyncEngine.State.Serialization = try #require(updates.last)
+        let next = CKSyncEngine(.init(database: engine.database, stateSerialization: last, delegate: log))
+        #expect(Set(next.state.pendingRecordZoneChanges) == Set(ids.map { .saveRecord($0) }))
+    }
+
     @Test func fetchingAndSendingNeedAnAccount() async {
         let log = EventLog()
         let engine = CKSyncEngine(.init(database: CKContainer(identifier: "iCloud.test").privateCloudDatabase,
