@@ -137,6 +137,58 @@ public struct WindowGroup<Content: View> {
         descriptor = Self.valued(id: id, title: title, type: type, content: content)
     }
 
+    /// A group whose windows show a value, `defaultValue` while a window opens with none.
+    public init<D: Hashable & Codable>(for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
+                                       defaultValue: @escaping () -> D) {
+        descriptor = Self.valued(id: nil, title: nil, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<D: Hashable & Codable>(id: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
+                                       defaultValue: @escaping () -> D) {
+        descriptor = Self.valued(id: id, title: nil, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<D: Hashable & Codable>(_ title: String, for type: D.Type = D.self, @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content,
+                                       defaultValue: @escaping () -> D) {
+        descriptor = Self.valued(id: nil, title: title, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    public init<D: Hashable & Codable>(_ title: String, id: String, for type: D.Type = D.self,
+                                       @ViewBuilder content: @escaping @MainActor (Binding<D>) -> Content, defaultValue: @escaping () -> D) {
+        descriptor = Self.valued(id: id, title: title, type: type, content: content, defaultValue: defaultValue)
+    }
+
+    /// A group that makes its content afresh for each window it opens.
+    @_disfavoredOverload
+    public init(@ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: nil) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init(id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: nil) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init(_ title: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: nil, title: title) { _ in AnyView(makeContent()) }
+    }
+
+    @_disfavoredOverload
+    public init(_ title: String, id: String, @ViewBuilder makeContent: @escaping @MainActor () -> Content) {
+        descriptor = _WindowDescriptor(kind: .windowGroup, id: id, title: title) { _ in AnyView(makeContent()) }
+    }
+
+    private static func valued<D: Hashable & Codable>(id: String?, title: String?, type: D.Type,
+                                                       content: @escaping @MainActor (Binding<D>) -> Content,
+                                                       defaultValue: @escaping () -> D) -> _WindowDescriptor {
+        _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
+            let box = box ?? _WindowValueBox(nil)
+            let binding = Binding<D>(get: { box.value as? D ?? defaultValue() }, set: { box.value = $0; box.onChange?() })
+            return AnyView(content(binding))
+        }
+    }
+
     private static func valued<D: Hashable & Codable>(id: String?, title: String?, type: D.Type,
                                                        content: @escaping @MainActor (Binding<D?>) -> Content) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in

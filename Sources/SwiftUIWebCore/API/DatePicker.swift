@@ -59,6 +59,18 @@ public struct DatePicker<Label: View>: View {
     }
 
     public var body: some View {
+        if style._hasBody {
+            // An app's style draws the picker from its configuration; a picker inside it draws
+            // with the system style.
+            style._bodyErased(DatePickerStyleConfiguration(label: .init(content: AnyView(label)), selection: selection,
+                                                           minimumDate: minimum, maximumDate: maximum, displayedComponents: components))
+                .environment(\.datePickerStyle, DefaultDatePickerStyle())
+        } else {
+            systemBody
+        }
+    }
+
+    private var systemBody: some View {
         // Read the selection here so observation tracks the model it comes from.
         let date = selection.wrappedValue
         let binding = _DateBinding(selection, minimum: minimum, maximum: maximum)
@@ -176,7 +188,53 @@ public enum _DatePickerStyleKind: Sendable { case automatic, compact, field, ste
 /// A specification for the appearance and interaction of a date picker.
 @MainActor @preconcurrency
 public protocol DatePickerStyle {
+    /// The system style this is; an app's style draws its own body instead.
     var _kind: _DatePickerStyleKind { get }
+    /// The view that represents the body of a date picker.
+    associatedtype Body: View = Never
+    /// The properties of a date picker.
+    typealias Configuration = DatePickerStyleConfiguration
+    /// Creates a view that represents the body of a date picker.
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+
+extension DatePickerStyle {
+    public var _kind: _DatePickerStyleKind { .automatic }
+    /// Whether the style gives a body of its own.
+    package var _hasBody: Bool { Body.self != Never.self }
+    package func _bodyErased(_ configuration: Configuration) -> AnyView { AnyView(makeBody(configuration: configuration)) }
+}
+
+extension DatePickerStyle where Body == Never {
+    public func makeBody(configuration: Configuration) -> Never { fatalError("A system date picker style draws through its kind.") }
+}
+
+/// The properties of a date picker, as a date picker style's `makeBody` is handed them.
+public struct DatePickerStyleConfiguration {
+    /// A type-erased label of a date picker.
+    public struct Label: View {
+        package let content: AnyView
+        public var body: some View { content }
+    }
+
+    /// A description of the date picker.
+    public let label: Label
+    /// The date value being displayed and selected.
+    @Binding public var selection: Date
+    /// The oldest selectable date.
+    public var minimumDate: Date?
+    /// The most recent selectable date.
+    public var maximumDate: Date?
+    /// The date components that the user is able to view and edit.
+    public var displayedComponents: DatePickerComponents
+
+    package init(label: Label, selection: Binding<Date>, minimumDate: Date?, maximumDate: Date?, displayedComponents: DatePickerComponents) {
+        self.label = label
+        _selection = selection
+        self.minimumDate = minimumDate
+        self.maximumDate = maximumDate
+        self.displayedComponents = displayedComponents
+    }
 }
 
 /// The default style for date pickers (the textual field with a stepper on macOS).
