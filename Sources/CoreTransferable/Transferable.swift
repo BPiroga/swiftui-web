@@ -59,6 +59,8 @@ public struct _TransferExporter<Item> {
     package var visibility: TransferRepresentationVisibility = .all
     /// False for a representation that only imports (its `export` always answers nil).
     package var canExport = true
+    /// Whether this item passes the representation's `exportingCondition` (true without one).
+    package var isExportable: (Item) -> Bool = { _ in true }
 
     package init(contentType: UTType?, exportedType: Any.Type, export: @escaping (Item) -> Any?,
                  importer: ((Any) -> Item?)?, asyncExport: ((Item) async -> Any?)? = nil) {
@@ -372,6 +374,8 @@ extension TransferRepresentation {
             gated.suggestedFileName = exporter.suggestedFileName
             gated.visibility = exporter.visibility
             gated.canExport = exporter.canExport
+            let earlier = exporter.isExportable
+            gated.isExportable = { earlier($0) && condition($0) }
             return gated
         })
     }
@@ -395,6 +399,28 @@ private func _exportedContentTypes<T: Transferable>(of type: T.Type, visibility:
     }
     var seen: Set<String> = []
     return types.filter { seen.insert($0.identifier).inserted }
+}
+
+/// The content types this value exports: the type's list less the representations whose
+/// `exportingCondition` turns this value away, with a proxy's types read from the proxy it makes.
+private func _exportedContentTypes<T: Transferable>(of value: T, visibility: TransferRepresentationVisibility) -> [UTType] {
+    var types: [UTType] = []
+    for exporter in T._representationExporters
+    where exporter.canExport && exporter.visibility.includes(visibility) && exporter.isExportable(value) {
+        if let contentType = exporter.contentType {
+            types.append(contentType)
+        } else if let proxy = exporter.export(value) as? any Transferable {
+            types += _proxyContentTypes(proxy, visibility: visibility)
+        } else if exporter.asyncExport != nil, let proxyType = exporter.exportedType as? any Transferable.Type {
+            types += _exportedContentTypes(of: proxyType, visibility: visibility)
+        }
+    }
+    var seen: Set<String> = []
+    return types.filter { seen.insert($0.identifier).inserted }
+}
+
+private func _proxyContentTypes<P: Transferable>(_ proxy: P, visibility: TransferRepresentationVisibility) -> [UTType] {
+    _exportedContentTypes(of: proxy, visibility: visibility)
 }
 
 private func _importedContentTypes<T: Transferable>(of type: T.Type) -> [UTType] {
@@ -479,7 +505,7 @@ extension Transferable {
     /// The content types this value exports, through its proxies, in the order its
     /// representations declare them.
     public func exportedContentTypes(_ visibility: TransferRepresentationVisibility = .all) -> [UTType] {
-        _exportedContentTypes(of: Self.self, visibility: visibility)
+        _exportedContentTypes(of: self, visibility: visibility)
     }
 
     /// The content types values of this type export.

@@ -170,7 +170,9 @@ extension CNContactViewControllerDelegate {
 /// A tap on a row asks the delegate, then calls, mails or opens it with the host. A new contact's
 /// card is a form (first and last name, company, phone and email) with Cancel and Done: Done saves
 /// to the contact store when there is one, which on a page refuses, so an alert says so and the
-/// form stays; with no store it hands the contact to the delegate unsaved.
+/// form stays; with no store it hands the contact to the delegate unsaved. A card for a stored
+/// contact that allows editing has Edit, which turns it into the same form, saved the same way,
+/// with Cancel back to the card.
 open class CNContactViewController: UIViewController {
     public let contact: CNContact
     open weak var delegate: (any CNContactViewControllerDelegate)?
@@ -182,12 +184,16 @@ open class CNContactViewController: UIViewController {
     open var alternateName: String? { didSet { if isViewLoaded { _reload() } } }
     /// A line shown under the name.
     open var message: String? { didSet { if isViewLoaded { _reload() } } }
-    open var allowsEditing = true
+    open var allowsEditing = true { didSet { if isViewLoaded { _installEditButton() } } }
     open var allowsActions = true
     open var shouldShowLinkedContacts = false
     let isNew: Bool
     let isUnknown: Bool
     private(set) var highlighted: (key: String, identifier: String?)?
+    /// Whether a stored contact's card is showing its edit form.
+    private(set) var isEditingCard = false
+    /// The contact as last saved from the edit form, which the card shows from then on.
+    private(set) var edited: CNContact?
 
     let nameLabel = UILabel(), organizationLabel = UILabel(), messageLabel = UILabel()
     let rows = _ContactRows(style: .insetGrouped)
@@ -265,13 +271,56 @@ open class CNContactViewController: UIViewController {
         addChild(rows)
         view.addSubview(rows.view)
         rows.didMove(toParent: self)
+        _installEditButton()
+        _reload()
+    }
+
+    func _installEditButton() {
+        guard !isNew, !isEditingCard else { return }
+        navigationItem.rightBarButtonItem = allowsEditing
+            ? UIBarButtonItem(systemItem: .edit, primaryAction: UIAction { [weak self] _ in self?._beginEditing() })
+            : nil
+    }
+
+    /// Edit: the card becomes a form filled from the contact, with Cancel and Done.
+    func _beginEditing() {
+        guard !isNew, allowsEditing, !isEditingCard else { return }
+        isEditingCard = true
+        if form.parent == nil {
+            addChild(form)
+            view.addSubview(form.view)
+            form.didMove(toParent: self)
+        }
+        form.view.isHidden = false
+        form.load(edited ?? contact)
+        let card: [UIView] = [nameLabel, organizationLabel, messageLabel, rows.view]
+        for subview in card { subview.isHidden = true }
+        navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+            self?._endEditing(saved: nil)
+        })
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
+            self?._save()
+        })
+        view.setNeedsLayout()
+    }
+
+    /// Back to the card, showing what was saved, if anything.
+    func _endEditing(saved: CNContact?) {
+        guard isEditingCard else { return }
+        isEditingCard = false
+        if let saved { edited = saved }
+        form.view.isHidden = true
+        nameLabel.isHidden = false
+        rows.view.isHidden = false
+        navigationItem.leftBarButtonItem = nil
+        _installEditButton()
         _reload()
     }
 
     open override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let area = view.bounds.inset(by: view.safeAreaInsets)
-        if isNew {
+        if isNew || isEditingCard {
             form.view.frame = area
             return
         }
@@ -285,6 +334,7 @@ open class CNContactViewController: UIViewController {
     }
 
     func _reload() {
+        let contact = edited ?? self.contact
         let name = _ContactText.name(contact)
         nameLabel.text = name.isEmpty ? (alternateName ?? "No Name") : name
         let company = [contact.jobTitle, contact.departmentName, contact.organizationName].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -304,7 +354,7 @@ open class CNContactViewController: UIViewController {
 
     /// A tap on a row: the delegate decides, then the host opens the row's link, if it has one.
     func _tap(_ item: _ContactItem) {
-        let property = CNContactProperty(contact: contact, key: item.key, value: item.value, identifier: item.identifier, label: item.label)
+        let property = CNContactProperty(contact: edited ?? contact, key: item.key, value: item.value, identifier: item.identifier, label: item.label)
         let proceed = delegate?.contactViewController(self, shouldPerformDefaultActionFor: property) ?? true
         guard proceed, allowsActions, let url = item.url else { return }
         UIApplication.shared.open(url)
@@ -315,10 +365,11 @@ open class CNContactViewController: UIViewController {
     }
 
     func _save() {
-        let draft = (contact.mutableCopy() as? CNMutableContact) ?? CNMutableContact()
+        let draft = ((edited ?? contact).mutableCopy() as? CNMutableContact) ?? CNMutableContact()
         form.write(into: draft)
         guard let store = contactStore else {
             delegate?.contactViewController(self, didCompleteWith: draft)
+            _endEditing(saved: draft)
             return
         }
         let request = CNSaveRequest()
@@ -326,6 +377,7 @@ open class CNContactViewController: UIViewController {
         do {
             try store.execute(request)
             delegate?.contactViewController(self, didCompleteWith: draft)
+            _endEditing(saved: draft)
         } catch {
             let alert = UIAlertController(title: "Can't Save Contact", message: "This page can't reach your contacts.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))

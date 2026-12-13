@@ -75,9 +75,14 @@ public enum EKAlarmType: Int, Sendable {
 /// A reminder of an item: at a date, at an offset from its start, or on reaching or leaving a place.
 public final class EKAlarm: NSObject, @unchecked Sendable {
     /// The date the alarm fires; setting it clears the offset.
-    public var absoluteDate: Date? { didSet { if absoluteDate != nil { relativeOffset = 0 } } }
-    /// Seconds from the item's start the alarm fires at (negative before it).
-    public var relativeOffset: TimeInterval = 0
+    public var absoluteDate: Date? { didSet { if absoluteDate != nil { offset = 0 } } }
+    private var offset: TimeInterval = 0
+    /// Seconds from the item's start the alarm fires at (negative before it); setting it makes the
+    /// alarm relative, so an absolute alarm drops its date.
+    public var relativeOffset: TimeInterval {
+        get { offset }
+        set { offset = newValue; absoluteDate = nil }
+    }
     /// The place a proximity alarm watches.
     public var structuredLocation: EKStructuredLocation?
     public var proximity: EKAlarmProximity = .none
@@ -88,8 +93,8 @@ public final class EKAlarm: NSObject, @unchecked Sendable {
         absoluteDate = date
         super.init()
     }
-    public init(relativeOffset offset: TimeInterval) {
-        relativeOffset = offset
+    public init(relativeOffset seconds: TimeInterval) {
+        offset = seconds
         super.init()
     }
     public convenience override init() { self.init(relativeOffset: 0) }

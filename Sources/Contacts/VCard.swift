@@ -136,11 +136,24 @@ public final class CNContactVCardSerialization: NSObject, @unchecked Sendable {
         for raw in text.split(omittingEmptySubsequences: true, whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
             if let first = raw.first, first == " " || first == "\t", !lines.isEmpty {
                 lines[lines.count - 1] += raw.dropFirst()
+            } else if let last = lines.last, last.hasSuffix("="), isQuotedPrintable(last) {
+                // A vCard 2.1 quoted-printable value ends a line with = where it carries on.
+                lines[lines.count - 1] = String(last.dropLast()) + raw
             } else {
                 lines.append(String(raw))
             }
         }
         return lines
+    }
+
+    /// Whether a line's parameters say its value is quoted-printable (ENCODING=QUOTED-PRINTABLE,
+    /// or vCard 2.1's bare QUOTED-PRINTABLE).
+    static func isQuotedPrintable(_ line: String) -> Bool {
+        guard let colon = _VCardLine.firstUnquotedColon(line) else { return false }
+        return line[..<colon].split(separator: ";").dropFirst().contains { piece in
+            let parameter = piece.uppercased()
+            return parameter == "QUOTED-PRINTABLE" || parameter == "ENCODING=QUOTED-PRINTABLE"
+        }
     }
 
     /// Splits a structured value at unescaped semicolons and unescapes each part.
@@ -267,7 +280,7 @@ struct _VCardLine {
     let name: String
     let parameters: [String: String]
     let types: Set<String>
-    let value: String
+    var value: String
 
     init?(_ line: String) {
         guard let colon = Self.firstUnquotedColon(line) else { return nil }
@@ -290,6 +303,43 @@ struct _VCardLine {
         }
         self.parameters = parameters
         self.types = types
+        if parameters["ENCODING"]?.uppercased() == "QUOTED-PRINTABLE" || types.contains("QUOTED-PRINTABLE") {
+            value = Self.quotedPrintable(value, charset: parameters["CHARSET"])
+        }
+    }
+
+    /// A quoted-printable value's text: each =XX is a byte, read in the card's charset (UTF-8 when it
+    /// names none, or when its bytes aren't valid in the one it names).
+    static func quotedPrintable(_ text: String, charset: String?) -> String {
+        var bytes: [UInt8] = []
+        let utf8 = Array(text.utf8)
+        var index = 0
+        while index < utf8.count {
+            if utf8[index] == UInt8(ascii: "="), index + 2 < utf8.count,
+               let high = hexDigit(utf8[index + 1]), let low = hexDigit(utf8[index + 2]) {
+                bytes.append(high << 4 | low)
+                index += 3
+            } else {
+                bytes.append(utf8[index])
+                index += 1
+            }
+        }
+        let latin1 = ["ISO-8859-1", "LATIN1", "WINDOWS-1252", "CP1252", "US-ASCII"]
+        if let charset, latin1.contains(charset.uppercased()) {
+            return String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
+        }
+        let decoded = String(decoding: bytes, as: UTF8.self)
+        if decoded.utf8.elementsEqual(bytes) { return decoded }
+        return String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))
+    }
+
+    static func hexDigit(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case UInt8(ascii: "0")...UInt8(ascii: "9"): return byte - UInt8(ascii: "0")
+        case UInt8(ascii: "A")...UInt8(ascii: "F"): return byte - UInt8(ascii: "A") + 10
+        case UInt8(ascii: "a")...UInt8(ascii: "f"): return byte - UInt8(ascii: "a") + 10
+        default: return nil
+        }
     }
 
     static func firstUnquotedColon(_ line: String) -> String.Index? {

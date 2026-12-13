@@ -59,6 +59,10 @@ struct TransferLink: Transferable {
         #expect(note.suggestedFilename == "Groceries.txt")
         #expect(String(decoding: exported, as: UTF8.self) == "https://example.com/a")
         await #expect(throws: (any Error).self) { _ = try await none.exported(as: .utf8PlainText) }
+        // The type still offers text; a link without a URL doesn't.
+        #expect(TransferLink.exportedContentTypes().contains(.utf8PlainText))
+        #expect(some.exportedContentTypes().contains(.utf8PlainText))
+        #expect(none.exportedContentTypes().isEmpty)
     }
 
     @Test func standardTypes() async throws {

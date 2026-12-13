@@ -165,7 +165,13 @@ extension GraphicsContext {
         layer.filters = []
         layer.clips = []
         layer.layerMasks = []
-        try content(&layer)
+        do {
+            try content(&layer)
+        } catch {
+            // A layer that throws masks nothing; what it drew goes with it.
+            _runOnMainActor((recorder, mark)) { pair in pair.0.list.commands.removeSubrange(pair.1...) }
+            throw error
+        }
         let recorded: [DisplayCommand] = _runOnMainActor((recorder, mark)) { pair in
             let commands = Array(pair.0.list.commands[pair.1...])
             pair.0.list.commands.removeSubrange(pair.1...)

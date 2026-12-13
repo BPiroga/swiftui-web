@@ -94,6 +94,42 @@ import Testing
         #expect(!card._isHighlighted(phone))
     }
 
+    @Test func aStoredContactsCardEditsWhenAllowed() {
+        let recorder = Recorder()
+        let card = CNContactViewController(for: ada())
+        card.delegate = recorder
+        let navigation = UINavigationController(rootViewController: card)
+        navigation.loadViewIfNeeded()
+        card.loadViewIfNeeded()
+        #expect(card.navigationItem.rightBarButtonItem != nil && !card.isEditingCard)
+        card.allowsEditing = false
+        #expect(card.navigationItem.rightBarButtonItem == nil)
+        card._beginEditing()
+        #expect(!card.isEditingCard)
+        card.allowsEditing = true
+        #expect(card.navigationItem.rightBarButtonItem != nil)
+
+        // Edit fills the form from the contact; Cancel goes back with nothing heard.
+        card._beginEditing()
+        #expect(card.isEditingCard && card.navigationItem.leftBarButtonItem != nil && card.rows.view.isHidden)
+        #expect(card.form.givenField.text == "Ada")
+        card._endEditing(saved: nil)
+        #expect(!card.isEditingCard && !card.rows.view.isHidden && recorder.completions.isEmpty)
+
+        // Done, with no store, hands back the change and the card shows it.
+        card._beginEditing()
+        card.form.givenField.text = "Augusta"
+        card._save()
+        #expect(recorder.completions.first.flatMap { $0 }?.givenName == "Augusta")
+        #expect(!card.isEditingCard && card.nameLabel.text == "Augusta Lovelace")
+
+        // A refusing store keeps the form open.
+        card.contactStore = CNContactStore()
+        card._beginEditing()
+        card._save()
+        #expect(card.isEditingCard && recorder.completions.count == 1)
+    }
+
     @Test func aNamelessContactShowsTheAlternateName() {
         let unknown = CNContactViewController(forUnknownContact: CNContact())
         unknown.alternateName = "+1 555 0100"

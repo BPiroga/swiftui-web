@@ -178,16 +178,18 @@ public struct ConcentricRectangle: Sendable {
     nonisolated package var corners: [Edge.Corner.Style] { [topLeadingCorner, topTrailingCorner, bottomLeadingCorner, bottomTrailingCorner] }
 
     /// The corner radii, inset by `amount`: a concentric corner takes the container's radius at
-    /// that corner less the view's distance from it (`container`, the container's radii and that
-    /// distance), at least its minimum; without a container, its minimum.
-    nonisolated func radii(insetBy amount: CGFloat, container: (radii: RectangleCornerRadii, inset: CGFloat)? = nil) -> RectangleCornerRadii {
+    /// that corner less the view's distance from that corner (`container`, the container's radii
+    /// and each corner's distance: top leading, top trailing, bottom leading, bottom trailing), at
+    /// least its minimum; without a container, its minimum. A corner further from the container's
+    /// than its radius comes out square, whatever the near corners do.
+    nonisolated func radii(insetBy amount: CGFloat, container: (radii: RectangleCornerRadii, insets: [CGFloat])? = nil) -> RectangleCornerRadii {
         let outer = container.map { [$0.radii.topLeading, $0.radii.topTrailing, $0.radii.bottomLeading, $0.radii.bottomTrailing] }
         var r = corners.enumerated().map { index, style -> CGFloat in
             switch style.kind {
             case .fixed(let radius): return max(0, radius - amount)
             case .concentric(let minimum):
                 guard let outer, let container else { return max(0, minimum - amount) }
-                return max(0, max(minimum, outer[index] - container.inset) - amount)
+                return max(0, max(minimum, outer[index] - container.insets[index]) - amount)
             }
         }
         if isUniform, let largest = r.max() { r = Array(repeating: largest, count: 4) }
@@ -202,7 +204,7 @@ extension ConcentricRectangle: InsettableShape, _InsetPathProviding {
         if let resolution = ContainerRelativeShape._resolution {
             if let outer = resolution.radii {
                 return Path(roundedRect: rect.insetBy(dx: amount, dy: amount),
-                            cornerRadii: radii(insetBy: amount, container: (outer, resolution.inset)), style: .continuous)
+                            cornerRadii: radii(insetBy: amount, container: (outer, resolution.cornerInsets)), style: .continuous)
             }
             // A container shape without corner radii (a circle, a custom shape): its inset shape.
             if !isUniform, corners.allSatisfy({ $0 == .concentric }) {
@@ -314,6 +316,9 @@ package struct _ContainerResolution {
     package var path: (CGRect, CGFloat) -> Path
     package var inset: CGFloat
     package var radii: RectangleCornerRadii?
+    /// How far the view sits from each of the container's corners (top leading, top trailing,
+    /// bottom leading, bottom trailing): the larger of its two edges' gaps there.
+    package var cornerInsets: [CGFloat] = [0, 0, 0, 0]
 }
 
 extension ContainerRelativeShape: InsettableShape, _InsetPathProviding {
@@ -381,6 +386,15 @@ package final class _ContainerShapeContext {
         guard let container = node?.frameInRoot else { return 0 }
         return min(frame.minX - container.minX, frame.minY - container.minY, container.maxX - frame.maxX, container.maxY - frame.maxY)
     }
+
+    /// How far a view whose frame (in root space) is `frame` sits from each of the container's
+    /// corners: top leading, top trailing, bottom leading, bottom trailing.
+    package func cornerInsets(for frame: CGRect) -> [CGFloat] {
+        guard let container = node?.frameInRoot else { return [0, 0, 0, 0] }
+        let leading = frame.minX - container.minX, top = frame.minY - container.minY
+        let trailing = container.maxX - frame.maxX, bottom = container.maxY - frame.maxY
+        return [max(top, leading), max(top, trailing), max(bottom, leading), max(bottom, trailing)]
+    }
 }
 
 package struct ContainerShapeKey: EnvironmentKey { package static let defaultValue: _ContainerShapeContext? = nil }
@@ -397,7 +411,8 @@ extension EnvironmentValues {
 package func _withContainerShape<R>(for node: ViewNode, _ body: () -> R) -> R {
     guard let context = node.environment._containerShape else { return body() }
     let container = context.node?.frameInRoot ?? node.frameInRoot
-    ContainerRelativeShape._resolution = _ContainerResolution(path: context.path, inset: context.inset(for: node.frameInRoot), radii: context.radii(container))
+    ContainerRelativeShape._resolution = _ContainerResolution(path: context.path, inset: context.inset(for: node.frameInRoot), radii: context.radii(container),
+                                                              cornerInsets: context.cornerInsets(for: node.frameInRoot))
     defer { ContainerRelativeShape._resolution = nil }
     return body()
 }

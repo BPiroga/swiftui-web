@@ -109,5 +109,24 @@ import SwiftUIWebCore
         let builtIn = path(ConcentricRectangle().fill(Color.red).padding(10).frame(width: 80, height: 80).containerShape(RoundedRectangle(cornerRadius: 30)))
         #expect(!custom.isEmpty && custom == builtIn)
     }
+
+    /// Each corner follows its own distance from the container's: a view near the top leading
+    /// corner rounds that corner and leaves the far ones square.
+    @MainActor @Test func farCornersOfAConcentricRectangleAreSquare() {
+        func path<S: Shape>(_ shape: S, container: Bool) -> String {
+            let runtime = Runtime()
+            let placed = shape.fill(Color.red).frame(width: 70, height: 70).padding(10).frame(width: 120, height: 120, alignment: .topLeading)
+            if container { runtime.mount(placed.containerShape(Rounded30())) } else { runtime.mount(placed) }
+            runtime.layout(in: CGSize(width: 120, height: 120))
+            let list = runtime.render(scale: 1)
+            return DisplayListDecoder.decode(DisplayListEncoder.encode(list, font: DisplayListEncoder.cssFont)).first { $0.hasPrefix("fillPath") || $0.hasPrefix("fillRRect") } ?? ""
+        }
+        let concentric = path(ConcentricRectangle(), container: true)
+        let nearOnly = path(ConcentricRectangle(topLeadingCorner: .fixed(20), topTrailingCorner: .fixed(0),
+                                                bottomLeadingCorner: .fixed(0), bottomTrailingCorner: .fixed(0)), container: false)
+        let allTwenty = path(ConcentricRectangle(corners: .fixed(20)), container: false)
+        #expect(!concentric.isEmpty && concentric == nearOnly, "\(concentric)\n\(nearOnly)")
+        #expect(concentric != allTwenty)
+    }
     #endif
 }

@@ -75,6 +75,21 @@ import WebFoundation
         #expect(contacts[1].givenName == "Navy" && contacts[1].familyName == "Labs" && contacts[1].contactType == .organization)
     }
 
+    @Test func readsQuotedPrintableNamesFromOldCards() throws {
+        let card = """
+        BEGIN:VCARD\r
+        VERSION:2.1\r
+        N;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Garc=EDa;Ana;;;\r
+        FN;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Ana Garc=EDa\r
+        NOTE;CHARSET=UTF-8;QUOTED-PRINTABLE:Caf=C3=A9 on the =\r
+        corner=3D2\r
+        END:VCARD\r
+        """
+        let contacts = try CNContactVCardSerialization.contacts(with: Data(card.utf8))
+        #expect(contacts.first?.familyName == "Garc\u{ED}a" && contacts.first?.givenName == "Ana")
+        #expect(contacts.first?.note == "Caf\u{E9} on the corner=2")
+    }
+
     @Test func malformedDataThrows() {
         #expect(throws: CNError.self) { try CNContactVCardSerialization.contacts(with: Data("hello".utf8)) }
         #expect(CNError(.vCardMalformed).code.rawValue == 700)
