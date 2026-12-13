@@ -263,7 +263,7 @@ extension ImageNode {
         var effects = symbolEffectPresentation()
         // A symbol effect transition around this image scales it about its centre and fades it.
         let transition = presentedSymbolTransition
-        guard transition.opacity > 0 else { return }
+        guard transition.opacity > 0, transition.drawn > 0 else { return }
         effects.opacity *= transition.opacity
         if transition.scale != 1 { effects.transform = effects.transform.concatenating(CGAffineTransform(scaleX: transition.scale, y: transition.scale)) }
         if effects.opacity < 1 { list.append(.beginGroup(opacity: effects.opacity)) }
@@ -275,6 +275,12 @@ extension ImageNode {
             list.append(.concat(CGAffineTransform(translationX: centre.x, y: centre.y).concatenating(effects.transform).concatenating(CGAffineTransform(translationX: -centre.x, y: -centre.y))))
         }
         defer { if effects.transform != .identity { list.append(.restore) } }
+        // Drawn on or off: only the leading part of the symbol so far.
+        if transition.drawn < 1 {
+            list.append(.save)
+            list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width * transition.drawn, height: bounds.height)))
+        }
+        defer { if transition.drawn < 1 { list.append(.restore) } }
         let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
         let gradient = environment.foregroundGradient?._resolveGradient(in: bounds, environment: environment)
         let progress = symbolTransitionProgress
