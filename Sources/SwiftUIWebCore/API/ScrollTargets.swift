@@ -758,13 +758,15 @@ public struct ScrollInputBehavior: Hashable, Sendable {
 /// never receives.
 public struct ScrollInputKind: Hashable, Sendable {
     package let tag: UInt8
-    package let axes: Axis.Set
+    /// The axes' raw value (`Axis.Set` is not hashable).
+    package let axesRaw: Int8
+    package var axes: Axis.Set { Axis.Set(rawValue: axesRaw) }
     /// Scrolling by a hand gesture shortcut (watchOS).
-    public static let handGestureShortcut = ScrollInputKind(tag: 0, axes: [])
+    public static let handGestureShortcut = ScrollInputKind(tag: 0, axesRaw: 0)
     /// Scrolling by looking at the scroll view's edge (visionOS).
-    public static let look = ScrollInputKind(tag: 1, axes: [.horizontal, .vertical])
+    public static let look = ScrollInputKind(tag: 1, axesRaw: Axis.Set([.horizontal, .vertical]).rawValue)
     /// Scrolling by looking, along the given axes.
-    public static func look(axes: Axis.Set) -> ScrollInputKind { ScrollInputKind(tag: 1, axes: axes) }
+    public static func look(axes: Axis.Set) -> ScrollInputKind { ScrollInputKind(tag: 1, axesRaw: axes.rawValue) }
 }
 
 extension View {
