@@ -26,6 +26,10 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+# Modules the objc wasm SDK carries itself (swift-objc-wasm v0.1.8 on), not SwiftUIWeb: the
+# dependency build leaves them out, as the stock SDK the surface build uses has none of them.
+# libxml2 with its HTML parser, which Kanna imports.
+SDK_ONLY = {"libxml2"}
 # The modules an app can import on wasm: SwiftUIWeb's products, the shadows (Packages/Shadows)
 # and what the wasm SDK itself carries.
 OURS = {
@@ -38,9 +42,7 @@ OURS = {
     "CoreText", "QuartzCore", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
     "FoundationModels", "CoreTransferable",
     "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal",
-    # The objc SDK's own (swift-objc-wasm v0.1.8 on): libxml2 with its HTML parser, which Kanna imports.
-    "libxml2",
-}
+} | SDK_ONLY
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
 # SwiftUIWeb's Foundation, and packages import it on wasm where Apple's platforms look it up at
@@ -2625,7 +2627,7 @@ let package = Package(
     manifest = render_manifest(parts)
     deps_dir = pkg / "Sources" / "SweepDeps"
     deps_dir.mkdir(parents=True, exist_ok=True)
-    (deps_dir / "Deps.swift").write_text("".join(f"import {m}\n" for m in sorted(OURS - {"CoreLocation"})))
+    (deps_dir / "Deps.swift").write_text("".join(f"import {m}\n" for m in sorted(OURS - {"CoreLocation"} - SDK_ONLY)))
     (pkg / "Package.swift").write_text(manifest)
     (pkg / "mapping.json").write_text(json.dumps(mapping))
     (pkg / "strip.json").write_text(json.dumps(strips))
