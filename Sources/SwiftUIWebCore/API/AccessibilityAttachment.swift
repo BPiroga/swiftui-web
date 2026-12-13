@@ -295,14 +295,14 @@ extension View {
 
     /// Adds custom content under a key (the key's label names it).
     nonisolated public func accessibilityCustomContent(_ key: AccessibilityCustomContentKey, _ value: Text?, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { if let value { $0.customContent = ["\(key.label): \(value.resolvedString)"] } }
+        _accessibilityChange { $0.customContent = [value.map { _AccessibilityCustomContent(label: key.label, value: $0.resolvedString, id: key.id) } ?? _AccessibilityCustomContent(id: key.id, text: nil)] }
     }
     nonisolated public func accessibilityCustomContent(_ key: AccessibilityCustomContentKey, _ valueKey: LocalizedStringKey, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
         accessibilityCustomContent(key, Text(valueKey), importance: importance)
     }
     @_disfavoredOverload
     nonisolated public func accessibilityCustomContent<V: StringProtocol>(_ key: AccessibilityCustomContentKey, _ value: V, importance: AXCustomContentImportance = .default) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
-        _accessibilityChange { $0.customContent = ["\(key.label): \(value)"] }
+        _accessibilityChange { $0.customContent = [.init(label: key.label, value: String(value), id: key.id)] }
     }
 
     /// Adds custom actions from the buttons in `content`, in a category (the host lists every

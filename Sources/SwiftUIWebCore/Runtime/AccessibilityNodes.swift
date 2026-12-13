@@ -233,8 +233,9 @@ extension Runtime {
         if let level = attributes.headingLevel { entry.element.headingLevel = level }
         if let help = attributes.help { entry.element.description = help }
         if attributes.focusable { entry.element.isFocusable = true }
-        if !attributes.customContent.isEmpty {
-            let content = attributes.customContent.joined(separator: "; ")
+        let customContent = attributes.resolvedCustomContent
+        if !customContent.isEmpty {
+            let content = customContent.joined(separator: "; ")
             entry.element.hint = entry.element.hint.map { "\($0). \(content)" } ?? content
         }
         // Attributes apply level by level (the inner modifiers' first): accumulate, never clear.

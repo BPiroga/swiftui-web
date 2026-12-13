@@ -71,6 +71,39 @@ import SwiftUIWebHeadless
     enum Place: Hashable, Sendable { case one, two, three }
     @Observable final class PlaceModel: @unchecked Sendable { var selection = Place.one }
 
+    @MainActor final class PlacementLog { var seen: [String: TabBarPlacement?] = [:] }
+
+    struct PlacementReader: View {
+        let name: String
+        let log: PlacementLog
+        @Environment(\.tabBarPlacement) private var placement
+        var body: some View {
+            log.seen[name] = placement
+            return Text(placement == .bottomBar ? "bottom" : "undefined")
+        }
+    }
+
+    @Test func contentReadsWhereTheBarIs() {
+        // A tab's content reads the bar the tab view draws: iOS's along the bottom, macOS's
+        // segmented bar along the top. A view outside the tab view reads nil.
+        let log = PlacementLog()
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let phone = Runtime(environment: environment)
+        phone.mount(VStack {
+            PlacementReader(name: "outside", log: log)
+            TabView { PlacementReader(name: "phone", log: log).tabItem { Label("First", systemImage: "house") } }
+        })
+        phone.layout(in: CGSize(width: 390, height: 600))
+        #expect(log.seen["phone"] == .some(.bottomBar))
+        #expect(log.seen["outside"] == .some(nil))
+        let mac = Runtime()
+        mac.mount(TabView { PlacementReader(name: "mac", log: log).tabItem { Text("First") } })
+        mac.layout(in: CGSize(width: 360, height: 260))
+        #expect(log.seen["mac"] == .some(.topBar))
+        #expect(EnvironmentValues().tabBarPlacement == nil)
+    }
+
     @Test func sectionsJoinTheBar() {
         // A section's tabs join the bar in order (the page has no sidebar for its title); a
         // placed tab keeps its value, so a press selects it.

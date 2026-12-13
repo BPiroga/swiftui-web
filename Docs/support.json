@@ -557,8 +557,8 @@
         },
         {
           "api": "tabBarPlacement / TabBarPlacement",
-          "status": "partial",
-          "notes": "pf-everyday (2026-12-11): the placements compile and compare; the environment value is nil, because the runtime does not report where it put the tabs (decision 0021).",
+          "status": "approximate",
+          "notes": "pf-everyday (2026-12-13): a tab view's content reads where its bar is drawn, .bottomBar on the iOS profile and .topBar on macOS's; nil outside a tab view and in a paged one.",
           "noFixture": "A value with nothing to draw."
         },
         {
