@@ -14,30 +14,40 @@ extension Locale {
     public var groupingSeparator: String? { Locale._separators(languageCode, regionCode).grouping }
 
     static func _separators(_ language: String?, _ region: String?) -> (decimal: String, grouping: String) {
-        let nbsp = "\u{00A0}", narrow = "\u{202F}", apostrophe = "\u{2019}"
-        let region = region?.uppercased() ?? ""
-        switch (language?.lowercased() ?? "en", region) {
-        case ("de", "CH"), ("de", "LI"), ("it", "CH"), ("en", "CH"), ("rm", _): return (".", apostrophe)
-        case ("de", "AT"): return (",", nbsp)
-        case ("fr", "CA"): return (",", nbsp)
-        case ("fr", _): return (",", narrow)
-        case ("es", "MX"), ("es", "US"), ("es", "PE"), ("es", "DO"), ("es", "GT"), ("es", "HN"), ("es", "NI"),
-             ("es", "PA"), ("es", "PR"), ("es", "SV"), ("es", "419"):
-            return (".", ",")
-        case ("pt", "BR"): return (",", ".")
-        case ("pt", _): return (",", nbsp)
-        case ("en", "ZA"): return (",", nbsp)
-        case ("en", "DE"): return (",", ".")
-        case ("de", _), ("es", _), ("it", _), ("nl", _), ("da", _), ("tr", _), ("el", _), ("ro", _), ("hr", _),
-             ("sl", _), ("id", _), ("vi", _), ("ca", _), ("eu", _), ("gl", _), ("sr", _), ("mk", _), ("is", _),
-             ("az", _), ("ka", _), ("af", _), ("bs", _):
-            return (",", ".")
-        case ("ru", _), ("pl", _), ("uk", _), ("cs", _), ("sk", _), ("sv", _), ("nb", _), ("no", _), ("nn", _),
-             ("fi", _), ("hu", _), ("bg", _), ("et", _), ("lv", _), ("lt", _), ("be", _), ("kk", _), ("hy", _),
-             ("sq", _), ("uz", _), ("ky", _):
-            return (",", nbsp)
-        default: return (".", ",")
+        let language = language?.lowercased() ?? "en"
+        let regional = language + "-" + (region?.uppercased() ?? "")
+        // A locale's language and region first, then its language alone: Austrian German groups
+        // with a space, other German with a dot. Words, not a switch over string pairs, which
+        // compiles to a long run of comparisons.
+        for key in [regional, language] {
+            for (index, words) in _separatorWords.enumerated() where _separatorListed(key, in: words) {
+                return _separatorPairs[index]
+            }
         }
+        return (".", ",")
+    }
+
+    private static let _separatorPairs: [(decimal: String, grouping: String)] = [
+        (".", "\u{2019}"), (",", "\u{00A0}"), (",", "\u{202F}"), (",", "."), (".", ","),
+    ]
+
+    /// The locales writing each of `_separatorPairs`, as "language-REGION" or "language".
+    private static let _separatorWords: [String] = [
+        "de-CH de-LI it-CH en-CH rm",
+        "de-AT fr-CA en-ZA pt ru pl uk cs sk sv nb no nn fi hu bg et lv lt be kk hy sq uz ky",
+        "fr",
+        "pt-BR en-DE de es it nl da tr el ro hr sl id vi ca eu gl sr mk is az ka af bs",
+        "es-MX es-US es-PE es-DO es-GT es-HN es-NI es-PA es-PR es-SV es-419",
+    ]
+
+    private static func _separatorListed(_ key: String, in words: String) -> Bool {
+        var word: [UInt8] = []
+        for byte in words.utf8 {
+            if byte != 32 { word.append(byte); continue }
+            if word.elementsEqual(key.utf8) { return true }
+            word.removeAll(keepingCapacity: true)
+        }
+        return word.elementsEqual(key.utf8)
     }
 }
 #endif

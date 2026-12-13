@@ -8,6 +8,7 @@ import WebFoundation   // its FileWrapper: FoundationEssentials and corelibs Fou
 #else
 import Foundation
 #endif
+import WebCombine
 
 /// A type that you use to serialize documents to and from file.
 public protocol FileDocument {
@@ -63,6 +64,47 @@ public struct FileDocumentConfiguration<Document: FileDocument> {
     }
 }
 
+/// A type that you use to serialize reference type documents to and from file: an observable
+/// object the editor changes in place, written out through a snapshot of its contents.
+@preconcurrency
+public protocol ReferenceFileDocument: WebCombine.ObservableObject, Sendable {
+    /// A type that represents the document's stored content.
+    associatedtype Snapshot
+    static var readableContentTypes: [UTType] { get }
+    static var writableContentTypes: [UTType] { get }
+    init(configuration: Self.ReadConfiguration) throws
+    /// Creates a snapshot that represents the current state of the document.
+    func snapshot(contentType: UTType) throws -> Snapshot
+    /// Serializes a snapshot of the document's content to a file wrapper.
+    func fileWrapper(snapshot: Snapshot, configuration: Self.WriteConfiguration) throws -> FileWrapper
+    typealias ReadConfiguration = FileDocumentReadConfiguration
+    typealias WriteConfiguration = FileDocumentWriteConfiguration
+}
+
+extension ReferenceFileDocument {
+    public static var writableContentTypes: [UTType] { readableContentTypes }
+}
+
+/// The properties of an open reference file document: the observed document, its file and
+/// whether it can be edited.
+@MainActor @propertyWrapper
+public struct ReferenceFileDocumentConfiguration<Document: ReferenceFileDocument> {
+    /// The current document model.
+    @ObservedObject public var document: Document
+    public var wrappedValue: Document { document }
+    public var projectedValue: ObservedObject<Document>.Wrapper { $document }
+    /// The URL of the open file document, nil for a new one.
+    public var fileURL: URL?
+    /// A Boolean that indicates whether you can edit the document.
+    public var isEditable: Bool
+
+    package init(document: Document, fileURL: URL?, isEditable: Bool) {
+        _document = ObservedObject(wrappedValue: document)
+        self.fileURL = fileURL
+        self.isEditable = isEditable
+    }
+}
+
 /// A scene that enables support for opening, creating, and saving documents.
 public struct DocumentGroup<Document, Content: View>: Scene {
     package let descriptor: _WindowDescriptor
@@ -110,6 +152,43 @@ extension DocumentGroup where Document: FileDocument {
     }
 }
 
+extension DocumentGroup where Document: ReferenceFileDocument {
+    /// Creates a document group for creating and editing reference file documents.
+    public init(newDocument: @escaping () -> Document, @ViewBuilder editor: @escaping (ReferenceFileDocumentConfiguration<Document>) -> Content) {
+        descriptor = Self.referenceDescriptor(newDocument: newDocument, isEditable: true, content: editor)
+    }
+
+    /// Creates a document group that is able to view reference file documents.
+    public init(viewing documentType: Document.Type, @ViewBuilder viewer: @escaping (ReferenceFileDocumentConfiguration<Document>) -> Content) {
+        descriptor = Self.referenceDescriptor(newDocument: nil, isEditable: false, content: viewer)
+    }
+
+    private static func referenceDescriptor(newDocument: (() -> Document)?, isEditable: Bool, content: @escaping (ReferenceFileDocumentConfiguration<Document>) -> Content) -> _WindowDescriptor {
+        let make: @MainActor (_WindowValueBox?) -> AnyView = { box in
+            let state: _ReferenceDocumentState<Document>
+            if let existing = box?.value as? _ReferenceDocumentState<Document> {
+                state = existing
+            } else {
+                let fresh: Document? = newDocument?()
+                state = _ReferenceDocumentState(document: fresh, url: nil)
+                box?.value = state
+            }
+            return AnyView(_ReferenceDocumentWindow(state: state, isEditable: isEditable, content: content))
+        }
+        var descriptor = _WindowDescriptor(kind: .windowGroup, id: "document", title: nil, valueType: nil, make: make)
+        var makeNew: (@MainActor () -> any _AnyDocumentState)?
+        if let newDocument {
+            makeNew = { _ReferenceDocumentState(document: newDocument(), url: nil) }
+        }
+        let read: @MainActor (Data, UTType, URL?, String?) throws -> any _AnyDocumentState = { data, type, url, name in
+            let document = try Document(configuration: FileDocumentReadConfiguration(contentType: type, file: FileWrapper(regularFileWithContents: data)))
+            return _ReferenceDocumentState(document: document, url: url, fileName: name)
+        }
+        descriptor.documentType = _DocumentTypeBox(readableTypes: Document.readableContentTypes, makeNew: makeNew, read: read)
+        return descriptor
+    }
+}
+
 /// A document window's model: the document value and where it came from (shared with the
 /// editor's binding through the window's value box).
 @MainActor
@@ -133,6 +212,40 @@ public final class _DocumentState<Document: FileDocument>: _AnyDocumentState, Ha
         guard let document else { return nil }
         let type = Document.writableContentTypes.first ?? Document.readableContentTypes.first ?? .data
         let wrapper = try document.fileWrapper(configuration: FileDocumentWriteConfiguration(contentType: type, existingFile: nil))
+        guard let data = wrapper.regularFileContents else { return nil }
+        let name = url?.lastPathComponent ?? fileName ?? wrapper.preferredFilename ?? "Untitled.\(type.preferredFilenameExtension ?? "txt")"
+        return (data, type, name)
+    }
+
+    public var fileURL: URL? { url }
+    public func setFileURL(_ url: URL?) { self.url = url }
+    /// The state as a window value (windows are keyed by their value).
+    public var windowValue: AnyHashable { AnyHashable(self) }
+}
+
+/// A reference document window's model: the document object and where it came from. Saving
+/// takes a snapshot of the object and writes it out.
+@MainActor
+public final class _ReferenceDocumentState<Document: ReferenceFileDocument>: _AnyDocumentState, Hashable {
+    nonisolated public static func == (lhs: _ReferenceDocumentState, rhs: _ReferenceDocumentState) -> Bool { lhs === rhs }
+    nonisolated public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+
+    public let document: Document?
+    public var url: URL?
+    /// The file's name when it was opened without a URL (a browser's file input).
+    public var fileName: String?
+    package init(document: Document?, url: URL?, fileName: String? = nil) {
+        self.document = document
+        self.url = url
+        self.fileName = fileName
+    }
+
+    /// The document's bytes for saving (from a snapshot), its content type and a name for the file.
+    public func serialized() throws -> (data: Data, type: UTType, name: String)? {
+        guard let document else { return nil }
+        let type = Document.writableContentTypes.first ?? Document.readableContentTypes.first ?? .data
+        let snapshot = try document.snapshot(contentType: type)
+        let wrapper = try document.fileWrapper(snapshot: snapshot, configuration: FileDocumentWriteConfiguration(contentType: type, existingFile: nil))
         guard let data = wrapper.regularFileContents else { return nil }
         let name = url?.lastPathComponent ?? fileName ?? wrapper.preferredFilename ?? "Untitled.\(type.preferredFilenameExtension ?? "txt")"
         return (data, type, name)
@@ -175,6 +288,13 @@ public struct _DocumentTypeBox {
         }
         self.read = erasedRead
     }
+
+    /// Operations already erased (a reference document group's).
+    @MainActor package init(readableTypes: [UTType], makeNew: (@MainActor () -> any _AnyDocumentState)?, read: @escaping @MainActor (Data, UTType, URL?, String?) throws -> any _AnyDocumentState) {
+        self.readableTypes = readableTypes
+        self.makeNew = makeNew
+        self.read = read
+    }
 }
 
 /// A document window's content: the editor over the state's document binding.
@@ -193,6 +313,35 @@ struct _DocumentWindow<Document: FileDocument, Content: View>: View {
         } else {
             Text("No Document").foregroundStyle(.secondary)
         }
+    }
+}
+
+/// A reference document window's content: the editor over the observed document.
+struct _ReferenceDocumentWindow<Document: ReferenceFileDocument, Content: View>: View {
+    let state: _ReferenceDocumentState<Document>
+    let isEditable: Bool
+    let content: (ReferenceFileDocumentConfiguration<Document>) -> Content
+
+    var body: some View {
+        if let document = state.document {
+            _ReferenceDocumentEditor(document: document, state: state, isEditable: isEditable, content: content)
+        } else {
+            Text("No Document").foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The editor of a reference document: it observes the document, so a change redraws it. It
+/// keeps the window's state (a reference) rather than its file URL, so it copies in a word.
+struct _ReferenceDocumentEditor<Document: ReferenceFileDocument, Content: View>: View {
+    @ObservedObject var document: Document
+    let state: _ReferenceDocumentState<Document>
+    let isEditable: Bool
+    let content: (ReferenceFileDocumentConfiguration<Document>) -> Content
+
+    var body: some View {
+        content(ReferenceFileDocumentConfiguration(document: document, fileURL: state.url, isEditable: isEditable))
+            .environment(\.documentConfiguration, DocumentConfiguration(fileURL: state.url, isEditable: isEditable))
     }
 }
 

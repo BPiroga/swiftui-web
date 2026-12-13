@@ -141,11 +141,24 @@ package final class _DateBinding {
     package let minimum: Date?
     package let maximum: Date?
 
+    /// A multiple-date picker's days, which its calendar toggles instead of setting a date.
+    package let days: _DaySelection?
+
     package init(_ binding: Binding<Date>, minimum: Date?, maximum: Date?) {
         get = { binding.wrappedValue }
         write = { binding.wrappedValue = $0 }
         self.minimum = minimum
         self.maximum = maximum
+        days = nil
+    }
+
+    /// A multiple-date picker's binding: its date is the day the calendar opens on.
+    package init(days: _DaySelection, anchor: Date, minimum: Date?, maximum: Date?) {
+        get = { anchor }
+        write = { _ in }
+        self.minimum = minimum
+        self.maximum = maximum
+        self.days = days
     }
 
     package func set(_ date: Date) {

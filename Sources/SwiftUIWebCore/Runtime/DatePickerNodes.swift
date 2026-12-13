@@ -625,7 +625,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         for (row, week) in _DateMath.grid(year: year, month: month, calendar: calendar).enumerated() {
             for (column, day) in week.enumerated() {
                 let cell = context.absoluteRect(self.cell(row: row, column: column))
-                if day.inMonth, selected.year == year, selected.month == month, selected.day == day.day {
+                let chosen = view.binding.days.map { $0.contains(year: year, month: month, day: day.day) }
+                    ?? (selected.year == year && selected.month == month && selected.day == day.day)
+                if day.inMonth, chosen {
                     let highlight = cell.insetBy(dx: 0, dy: PlatformMetrics.calendarHighlightInset)
                     list.append(.fillRRect(highlight, cornerRadius: PlatformMetrics.calendarHighlightCornerRadius, dark ? PlatformMetrics.calendarHighlightDark : black(PlatformMetrics.calendarHighlightAlpha)))
                 }
@@ -684,7 +686,8 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
         }
         if controls.today.insetBy(dx: -4, dy: -4).contains(point) {
             shown = nil
-            select(_DateMath.parts(of: Date(), calendar: calendar))
+            // A multiple-date picker goes back to its opening month; it has no one date to set.
+            if view.binding.days != nil { runtime.setNeedsDisplay() } else { select(_DateMath.parts(of: Date(), calendar: calendar)) }
             return
         }
         let grid = _DateMath.grid(year: year, month: month, calendar: calendar)
@@ -693,8 +696,16 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
                 let day = grid[row][column]
                 // A dimmed day (outside the range) takes no press.
                 guard isInRange(row: row, day: day) else { return }
+                let target = parts(row: row, day: day)
+                if let days = view.binding.days {
+                    // A multiple-date picker toggles the day, showing its month.
+                    days.toggle(year: target.year, month: target.month, day: target.day, calendar: calendar)
+                    if !day.inMonth { shown = (year: target.year, month: target.month) }
+                    runtime.setNeedsDisplay()
+                    return
+                }
                 shown = nil
-                select(parts(row: row, day: day))
+                select(target)
                 return
             }
         }
@@ -711,7 +722,9 @@ package final class CalendarNode: LeafNode<_CalendarHost>, _Interactive {
 
     package var semantics: SemanticsNode {
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
-        var node = SemanticsNode(role: .group, label: "\(_DateMath.monthAbbreviations[parts.month - 1]) \(parts.day), \(parts.year)", frame: frameInRoot, identifier: identifier)
+        let label = view.binding.days.map { "\($0.count) dates selected" }
+            ?? "\(_DateMath.monthAbbreviations[parts.month - 1]) \(parts.day), \(parts.year)"
+        var node = SemanticsNode(role: .group, label: label, frame: frameInRoot, identifier: identifier)
         node.isFocusable = true
         return node
     }

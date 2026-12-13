@@ -49,6 +49,16 @@ extension Locale: CurrencyNaming {}
         #expect(both("es_MX") == [".", ","])
         #expect(both("ru_RU") == [",", "\u{00A0}"])
         #expect(both("ja_JP") == [".", ","])
+        #if os(WASI)
+        // The wasm table's regional exceptions, ahead of their languages.
+        #expect(both("de_AT") == [",", "\u{00A0}"])
+        #expect(both("fr_CA") == [",", "\u{00A0}"])
+        #expect(both("pt_PT") == [",", "\u{00A0}"])
+        #expect(both("es_ES") == [",", "."])
+        #expect(both("it_CH") == [".", "\u{2019}"])
+        #expect(both("rm_CH") == [".", "\u{2019}"])
+        #expect(both("en_DE") == [",", "."])
+        #endif
     }
 
     @Test func decimals() {
