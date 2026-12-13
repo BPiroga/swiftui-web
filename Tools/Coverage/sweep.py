@@ -38,6 +38,8 @@ OURS = {
     "CoreText", "QuartzCore", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
     "FoundationModels", "CoreTransferable",
     "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal",
+    # The objc SDK's own (swift-objc-wasm v0.1.8 on): libxml2 with its HTML parser, which Kanna imports.
+    "libxml2",
 }
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -336,6 +338,17 @@ def links_system_sqlite(folder: Path):
     except OSError:
         return False
     return re.search(r'\blink\s+"sqlite3"', text) is not None
+
+
+def is_system_libxml2(folder: Path):
+    """Whether a system library target is libxml2 by Apple's module name (Kanna's `libxml2`, which
+    links "xml2"): the objc wasm SDK carries that module itself, so the target needs no build."""
+    try:
+        text = (folder / "module.modulemap").read_text(errors="replace")
+    except OSError:
+        return False
+    return (re.search(r'\bmodule\s+libxml2\b', text) is not None
+            and re.search(r'\blink\s+"xml2"', text) is not None)
 
 
 def sqlite_stand_in(src: Path, dest_root: Path):
@@ -951,7 +964,7 @@ def describe_remote_packages(work: Path, keys, notes):
                 continue
             if "library" in json.dumps(prod.get("type") or {}):
                 products.setdefault(prod["name"], (identity, prod.get("targets", [])))
-    targets, left_out = [], set()
+    targets, left_out, from_sdk = [], set(), set()
     for identity, dump in dumps.items():
         key = keys[identity]
         root = work / PACKAGES_DIR / key
@@ -972,6 +985,11 @@ def describe_remote_packages(work: Path, keys, notes):
                     "mode": "v5", "settings": [], "resources": [], "models": [], "executable": False, "macro": False,
                     "c": "sqlite", "public_headers": "include", "c_settings": [], "exclude": [],
                 })
+                continue
+            if kind == "system" and is_system_libxml2(root / system_path):
+                # The wasm SDK has this module: what depends on the target builds against it.
+                notes.append(f"package {identity}: system target {t['name']} is the wasm SDK's libxml2")
+                from_sdk.add(t["name"])
                 continue
             if kind not in ("regular", "macro"):
                 if kind in ("binary", "system", "plugin"):
@@ -1036,6 +1054,8 @@ def describe_remote_packages(work: Path, keys, notes):
                     "c_settings": c_settings(t), "exclude": t.get("exclude", []),
                     "sources": t.get("sources") or []} if c_kind else {}),
             })
+    for t in targets:
+        t["deps"] = [d for d in t["deps"] if d not in from_sdk]
     # What depends on a target that is not built is not built either (its module stays missing).
     missing = {n for n in left_out if "<-" not in n}
     changed = True

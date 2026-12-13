@@ -142,5 +142,22 @@ class ImplicitCoreText(unittest.TestCase):
         self.assertFalse(sweep.names_core_text_without_importing("#if os(macOS)\nlet f = CTFontCreateWithName(n, 12, nil)\n#endif\n"))
 
 
+class SystemLibxml2(unittest.TestCase):
+    def module_map(self, text):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        Path(folder.name, "module.modulemap").write_text(text)
+        return Path(folder.name)
+
+    def test_kannas_libxml2_is_the_sdks(self):
+        kanna = 'module libxml2 [system] {\n    link "xml2"\n    umbrella header "libxml2-kanna.h"\n    export *\n}\n'
+        self.assertTrue(sweep.is_system_libxml2(self.module_map(kanna)))
+
+    def test_another_module_name_or_library_is_not(self):
+        self.assertFalse(sweep.is_system_libxml2(self.module_map('module CLibXML2 [system] {\n link "xml2"\n}\n')))
+        self.assertFalse(sweep.is_system_libxml2(self.module_map('module libxml2 [system] {\n link "sqlite3"\n}\n')))
+        self.assertFalse(sweep.is_system_libxml2(Path("/nonexistent-folder")))
+
+
 if __name__ == "__main__":
     unittest.main()
