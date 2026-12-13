@@ -203,8 +203,18 @@ jobs:
           # gh here signs in as the runner's own account (the Mac's gh login), or with the
           # SWIFT_OBJC_WASM_RELEASE_TOKEN secret when the repository has one.
           if [ -n "$RELEASE_TOKEN" ]; then export GH_TOKEN="$RELEASE_TOKEN"; else unset GH_TOKEN GITHUB_TOKEN; fi
-          # gh's own words say why (a token it can't read from the keychain, or one GitHub refused).
-          gh auth status --hostname github.com || { echo "::error::gh on this Mac can't sign in to github.com (its reason is just above), and there is no SWIFT_OBJC_WASM_RELEASE_TOKEN secret"; exit 1; }
+          # Check the credential gh will actually use by reading the release repository with it.
+          # `gh auth status` is no good here: it fails when any stored account is stale (like an
+          # expired keychain login), even while GH_TOKEN works.
+          if ! gh api repos/iamcgn/swift-objc-wasm --silent; then
+            if [ -n "$RELEASE_TOKEN" ]; then
+              echo "::error::the SWIFT_OBJC_WASM_RELEASE_TOKEN secret can't read iamcgn/swift-objc-wasm (GitHub's reason is just above); it needs Contents read and write on that repository"
+            else
+              gh auth status --hostname github.com || true
+              echo "::error::gh on this Mac can't sign in to github.com (its reason is just above), and there is no SWIFT_OBJC_WASM_RELEASE_TOKEN secret"
+            fi
+            exit 1
+          fi
           dest="$HOME/swift-objc-wasm-releases/$VERSION_NAME"
           [ "$(shasum -a 256 "$dest/$OBJC_SDK.artifactbundle.tar.gz" | cut -d' ' -f1)" = "$CHECKSUM" ] || { echo "::error::the archive in $dest is not the one this build checked"; exit 1; }
           # A draft first: it only becomes the latest release (and makes its tag) once the
