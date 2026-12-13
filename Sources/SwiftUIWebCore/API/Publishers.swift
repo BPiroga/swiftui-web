@@ -29,3 +29,22 @@ extension View {
         return modifier(_OnReceiveModifier(subscribe: { MainActor.assumeIsolated { held._subscribe(action) } }))
     }
 }
+
+/// A view that subscribes to a publisher with an action: `content` with `onReceive`.
+@frozen
+public struct SubscriptionView<PublisherType: Publisher, Content: View>: View where PublisherType.Failure == Never {
+    /// The content view.
+    nonisolated(unsafe) public var content: Content
+    /// The publisher the view subscribes to.
+    nonisolated(unsafe) public var publisher: PublisherType
+    /// The action to perform when the publisher produces an output.
+    nonisolated(unsafe) public var action: @MainActor (PublisherType.Output) -> Void
+
+    nonisolated public init(content: Content, publisher: PublisherType, action: @escaping @MainActor (PublisherType.Output) -> Void) {
+        self.content = content
+        self.publisher = publisher
+        self.action = action
+    }
+
+    public var body: some View { content.onReceive(publisher, perform: action) }
+}

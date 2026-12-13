@@ -3,6 +3,7 @@
 // read them, following keyboard focus.
 
 import Observation
+import WebCombine
 
 /// A protocol for identifier types used when publishing and observing focused values.
 public protocol FocusedValueKey {
@@ -23,6 +24,13 @@ public struct FocusedValues {
     /// The observable object of a type that a view published with `focusedValue(_:)` or
     /// `focusedSceneValue(_:)`.
     package subscript<T: AnyObject & Observable>(objectType objectType: T.Type) -> T? {
+        get { values[ObjectIdentifier(objectType)] as? T }
+        set { values[ObjectIdentifier(objectType)] = newValue }
+    }
+
+    /// The observable object of a type that a view published with `focusedObject(_:)` or
+    /// `focusedSceneObject(_:)`.
+    package subscript<T: ObservableObject>(observableObject objectType: T.Type) -> T? {
         get { values[ObjectIdentifier(objectType)] as? T }
         set { values[ObjectIdentifier(objectType)] = newValue }
     }
@@ -51,6 +59,45 @@ extension FocusedValue where Value: AnyObject & Observable {
     /// the scene published (`focusedValue(_:)`, `focusedSceneValue(_:)`).
     public init(_ objectType: Value.Type) {
         read = { $0[objectType: objectType] }
+    }
+}
+
+/// A property wrapper for observing an observable object that the focused view, one of its
+/// ancestors or the scene published (`focusedObject(_:)`, `focusedSceneObject(_:)`). The view
+/// updates when the object changes.
+@MainActor @preconcurrency
+@propertyWrapper
+public struct FocusedObject<ObjectType: ObservableObject>: DynamicProperty {
+    package var object: ObjectType?
+
+    public init() {}
+
+    /// The focused object, or nil when nothing focused published one.
+    public var wrappedValue: ObjectType? { object }
+
+    /// A projection that creates bindings to the focused object's properties.
+    public var projectedValue: Wrapper? { object.map { Wrapper(object: $0) } }
+
+    /// Creates bindings to the properties of a focused object.
+    @dynamicMemberLookup
+    public struct Wrapper {
+        package let object: ObjectType
+
+        package init(object: ObjectType) { self.object = object }
+
+        public subscript<T>(dynamicMember keyPath: ReferenceWritableKeyPath<ObjectType, T>) -> Binding<T> {
+            let object = self.object
+            return Binding(get: { object[keyPath: keyPath] }, set: { object[keyPath: keyPath] = $0 })
+        }
+    }
+
+    @MainActor public mutating func _install(in node: ViewNode, slot: inout AnyObject?) {
+        node.runtime.registerFocusedValueObserver(node)
+        object = node.runtime.focusedValues[observableObject: ObjectType.self]
+        guard let object else { return }
+        let subscription = (slot as? _ObjectSubscription) ?? _ObjectSubscription()
+        slot = subscription
+        subscription.observe(object, from: node)
     }
 }
 
@@ -141,6 +188,27 @@ extension View {
     /// whatever view has focus.
     nonisolated public func focusedSceneValue<T: AnyObject & Observable>(_ object: T) -> some View {
         modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[objectType: T.self] = object }, scene: true))
+    }
+
+    /// Publishes an observable object for `@FocusedObject` while focus is in this view.
+    nonisolated public func focusedObject<T: ObservableObject>(_ object: T) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[observableObject: T.self] = object }, scene: false))
+    }
+
+    /// Publishes an optional observable object for `@FocusedObject`: nil clears it.
+    nonisolated public func focusedObject<T: ObservableObject>(_ object: T?) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[observableObject: T.self] = object }, scene: false))
+    }
+
+    /// Publishes an observable object for `@FocusedObject` while the scene is focused, whatever
+    /// view has focus.
+    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[observableObject: T.self] = object }, scene: true))
+    }
+
+    /// Publishes an optional observable object for the scene: nil clears it.
+    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T?) -> some View {
+        modifier(_FocusedValueModifier(writer: _FocusedValueWriter { $0[observableObject: T.self] = object }, scene: true))
     }
 
     /// Publishes an optional observable object for the scene: nil clears it.

@@ -254,18 +254,29 @@ public struct _MapGesture<G: Gesture, V>: Gesture {
     @MainActor public func _makeRecognizer() -> _GestureRecognizer<V> { MapRecognizer(base: base._makeRecognizer(), transform: transform) }
 }
 
-/// A gesture that updates a `@GestureState` while it runs and resets it when it ends.
-public struct _UpdatingGesture<G: Gesture, S>: Gesture {
-    public typealias Value = G.Value
+/// A gesture that updates a `@GestureState` while it runs and resets it when it ends: what
+/// `updating(_:body:)` returns.
+@frozen
+public struct GestureStateGesture<Base: Gesture, State>: Gesture {
+    public typealias Value = Base.Value
     public typealias Body = Never
-    public let base: G
-    public let state: GestureState<S>
-    public let body_: @MainActor (G.Value, inout S, inout Transaction) -> Void
-    public var body: Never { fatalError() }
-    @MainActor public func _makeRecognizer() -> _GestureRecognizer<G.Value> {
+    /// The gesture whose values update the state.
+    public var base: Base
+    /// The state the gesture updates.
+    public var state: GestureState<State>
+    /// Updates the state (and the transaction it changes in) from each of the gesture's values.
+    public var body: @MainActor (GestureStateGesture<Base, State>.Value, inout State, inout Transaction) -> Void
+
+    public init(base: Base, state: GestureState<State>, body: @escaping @MainActor (GestureStateGesture<Base, State>.Value, inout State, inout Transaction) -> Void) {
+        self.base = base
+        self.state = state
+        self.body = body
+    }
+
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Base.Value> {
         let recognizer = base._makeRecognizer()
         let state = state
-        let update = body_
+        let update: @MainActor (Base.Value, inout State, inout Transaction) -> Void = body
         recognizer.changedHandlers.append { value in
             var current = state.wrappedValue
             var transaction = Transaction()
@@ -275,6 +286,11 @@ public struct _UpdatingGesture<G: Gesture, S>: Gesture {
         recognizer.resetHandlers.append { state._reset() }
         return recognizer
     }
+}
+
+extension Gesture where Body == Never {
+    /// A primitive gesture has no body: its recognizer is its own.
+    public var body: Never { fatalError("\(Self.self) is a primitive gesture") }
 }
 
 /// The value of a `SequenceGesture`.
@@ -352,8 +368,8 @@ extension Gesture {
     public func map<T>(_ transform: @escaping @MainActor (Value) -> T) -> _MapGesture<Self, T> { _MapGesture(base: self, transform: transform) }
 
     /// Updates `state` from the gesture's values while it runs; the state resets when it ends.
-    public func updating<S>(_ state: GestureState<S>, body: @escaping @MainActor (Value, inout S, inout Transaction) -> Void) -> _UpdatingGesture<Self, S> {
-        _UpdatingGesture(base: self, state: state, body_: body)
+    public func updating<S>(_ state: GestureState<S>, body: @escaping @MainActor (Value, inout S, inout Transaction) -> Void) -> GestureStateGesture<Self, S> {
+        GestureStateGesture(base: self, state: state, body: body)
     }
 
     /// This gesture, then `other`.

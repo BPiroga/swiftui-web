@@ -156,6 +156,42 @@ extension _AnimatedTransition: _AnyTransitionConvertible {
     nonisolated package var _anyTransition: AnyTransition { AnyTransition(base).animation(animation) }
 }
 
+/// A transition that inserts the view with one transition and removes it with another.
+public struct AsymmetricTransition<Insertion: Transition, Removal: Transition> {
+    /// The transition the view is inserted with.
+    public var insertion: Insertion
+    /// The transition the view is removed with.
+    public var removal: Removal
+
+    nonisolated public init(insertion: Insertion, removal: Removal) {
+        self.insertion = insertion
+        self.removal = removal
+    }
+}
+
+extension AsymmetricTransition: Transition {
+    @ViewBuilder
+    public func body(content: Content, phase: TransitionPhase) -> some View {
+        if phase == .didDisappear {
+            removal.apply(content: content, phase: phase)
+        } else {
+            insertion.apply(content: content, phase: phase)
+        }
+    }
+
+    public static var properties: TransitionProperties {
+        TransitionProperties(hasMotion: Insertion.properties.hasMotion || Removal.properties.hasMotion)
+    }
+}
+
+extension AsymmetricTransition: _AnyTransitionConvertible {
+    nonisolated package var _anyTransition: AnyTransition {
+        .asymmetric(insertion: AnyTransition(insertion), removal: AnyTransition(removal))
+    }
+}
+
+extension AsymmetricTransition: Sendable where Insertion: Sendable, Removal: Sendable {}
+
 // MARK: - Built-in transitions
 
 /// A transition that leaves the view as it is.
