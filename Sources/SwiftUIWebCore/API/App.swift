@@ -184,7 +184,11 @@ public struct WindowGroup<Content: View> {
                                                        defaultValue: @escaping () -> D) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
             let box = box ?? _WindowValueBox(nil)
-            let binding = Binding<D>(get: { box.value as? D ?? defaultValue() }, set: { box.value = $0; box.onChange?() })
+            nonisolated(unsafe) let fallback = defaultValue
+            let binding = Binding<D>(get: {
+                if let value = box.value as? D { return value }
+                return fallback()
+            }, set: { box.value = $0; box.onChange?() })
             return AnyView(content(binding))
         }
     }
