@@ -298,9 +298,9 @@
           ]
         },
         {
-          "api": "Picker (title, string, custom label) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette, navigationLink) / pickerStyle / tag",
+          "api": "Picker (title, string, custom label, systemImage, image, sources, currentValueLabel) / PickerStyle (automatic, menu, segmented, radioGroup, inline, palette, navigationLink) / pickerStyle / tag",
           "status": "partial",
-          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling)",
+          "notes": "macOS pop-up button, segmented control and radio group geometry measured; segmented and radio selection by press; the pop-up opens a menu through the presentation layer (approximate look); text options only in the pop-up and segmented styles; Picker(sources:) with agreeing and mixed sources, tag(includeOptional:), image and Label options shown as themselves, dividers and section headers in the pop-up's menu, the focused segmented ring (2026-10-04; macOS 26.6 stretches pickers to the proposal and shrinks them, kept out of the goldens); a LocalizedStringResource title (2026-11-25, Mlem); navigationLink (iOS: a row that pushes the options) opens the options as a menu does (2026-11-30, GoCycling); currentValueLabel stands in for the selected option on a menu picker's button (other styles show the options), and every systemImage, image (asset) and sources form of the title (2026-12-13)",
           "fixtures": [
             "picker/basic",
             "picker/forms",

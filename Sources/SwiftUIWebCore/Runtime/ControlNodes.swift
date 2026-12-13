@@ -241,13 +241,16 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 // An option with an image (an `Image` or a `Label`) shows itself; a text its title
                 // in the style's font (picker/options).
                 let hasImage = !result[index].node.descendants(where: { $0 is any _ImageNodeMarker }).isEmpty
-                let view = hasImage ? AnyView(EmptyView()) : titleView(result[index].title, selected: selected)
+                // A menu picker's `currentValueLabel` stands in for the selected option on its button.
+                let custom = selected && style == .menu ? self.view.currentValue : nil
+                let showsItself = hasImage && custom == nil
+                let view = custom ?? (hasImage ? AnyView(EmptyView()) : titleView(result[index].title, selected: selected))
                 if index < titles.count {
                     titles[index].update(view: view, environment: environment, force: false)
                 } else {
                     titles.append(AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment)))
                 }
-                result[index].shown = hasImage ? result[index].node : titles[index].layoutChildren.first
+                result[index].shown = showsItself ? result[index].node : titles[index].layoutChildren.first
             }
         }
         return result

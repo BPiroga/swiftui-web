@@ -13,6 +13,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     /// `Picker(sources:)`: whether the sources disagree, read in `body` so a change to any
     /// source re-evaluates it; then no option is selected and the pop-up shows no value.
     package var mixed: _MixedCheck?
+    /// What a menu picker shows for its value in place of the selected option
+    /// (`currentValueLabel:`), nil to show the option.
+    nonisolated(unsafe) package var currentValue: AnyView?
 
     /// The selection a mixed picker reports: matches no option.
     package struct _MixedSelection: Hashable, Sendable { package init() {} }
@@ -53,10 +56,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             _MenuPickerRows(content: AnyView(content), selected: selected, select: select)
         } else if formStyle == .grouped {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
-                            content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind)),
+                            content: AnyView(_PickerHost(label: nil, content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)),
                             mode: .grouped)
         } else {
-            _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind)
+            _PickerHost(label: labelsHidden ? nil : AnyView(label), content: AnyView(content), selected: selected, select: select, style: style._kind, currentValue: currentValue)
         }
     }
 }
@@ -159,19 +162,180 @@ public struct _PickerHost: View {
     package let selected: AnyHashable
     package let select: _PickerSelection
     package let style: _PickerStyleKind
+    /// The view a menu picker shows for its value in place of the selected option.
+    package let currentValue: AnyView?
 
-    package init(label: AnyView?, content: AnyView, selected: AnyHashable, select: _PickerSelection, style: _PickerStyleKind) {
+    package init(label: AnyView?, content: AnyView, selected: AnyHashable, select: _PickerSelection, style: _PickerStyleKind, currentValue: AnyView? = nil) {
         self.label = label
         self.content = content
         self.selected = selected
         self.select = select
         self.style = style
+        self.currentValue = currentValue
     }
 
     public typealias Body = Never
 
     public static func _makeNode(_ context: _NodeContext<_PickerHost>) -> TypedNode<_PickerHost> {
         PickerNode(context)
+    }
+}
+
+// MARK: - Current value labels and image labels
+
+extension Picker {
+    /// Creates a picker with a custom label that shows `currentValueLabel` as its value (a menu
+    /// picker's button) in place of the selected option.
+    nonisolated public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label,
+                            @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: label)
+        currentValue = AnyView(currentValueLabel())
+    }
+
+    /// Creates a picker over several sources with a custom label and a current value label.
+    public init<C: RandomAccessCollection>(sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label,
+                                           @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: label)
+        mixed = Self.isMixed(sources, selection)
+        currentValue = AnyView(currentValueLabel())
+    }
+}
+
+extension Picker where Label == Text {
+    /// Creates a picker titled by a localized string key with a current value label.
+    public init(_ titleKey: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { Text(titleKey) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a string with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                                   @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { Text(title) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a localized string resource with a current value label.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { Text(titleResource) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a localized string key with a current value label.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { Text(titleKey) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a string with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                                               @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { Text(title) }, currentValueLabel: currentValueLabel)
+    }
+}
+
+extension Picker where Label == SwiftUIWebCore.Label<Text, Image> {
+    /// Creates a picker titled by a localized string key and a system symbol with a current value label.
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { SwiftUIWebCore.Label(titleKey, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a string and a system symbol with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                                   @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { SwiftUIWebCore.Label(title, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a localized string resource and a system symbol with a current value label.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, systemImage: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { SwiftUIWebCore.Label(titleResource, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a localized string key and a system symbol.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, systemImage: String, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content) {
+        self.init(sources: sources, selection: selection, content: content) { SwiftUIWebCore.Label(titleKey, systemImage: systemImage) }
+        mixed = Self.isMixed(sources, selection)
+    }
+
+    /// Creates a picker over several sources titled by a string and a system symbol.
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, systemImage: String, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                                               @ViewBuilder content: () -> Content) {
+        self.init(sources: sources, selection: selection, content: content) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
+        mixed = Self.isMixed(sources, selection)
+    }
+
+    /// Creates a picker over several sources titled by a localized string key and a system symbol, with a current value label.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, systemImage: String, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { SwiftUIWebCore.Label(titleKey, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a string and a system symbol, with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, systemImage: String, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                                               @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { SwiftUIWebCore.Label(title, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a localized string key and an image of the app's asset catalogs.
+    public init(_ titleKey: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+        self.init(selection: selection, content: content) { SwiftUIWebCore.Label(titleKey, image: image) }
+    }
+
+    /// Creates a picker titled by a string and an image of the app's asset catalogs.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+        self.init(selection: selection, content: content) { SwiftUIWebCore.Label(title, image: image) }
+    }
+
+    /// Creates a picker titled by a localized string key and an asset image, with a current value label.
+    public init(_ titleKey: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { SwiftUIWebCore.Label(titleKey, image: image) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker titled by a string and an asset image, with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, image: ImageResource, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
+                                   @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(selection: selection, content: content, label: { SwiftUIWebCore.Label(title, image: image) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a localized string key and an asset image.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content) {
+        self.init(sources: sources, selection: selection, content: content) { SwiftUIWebCore.Label(titleKey, image: image) }
+        mixed = Self.isMixed(sources, selection)
+    }
+
+    /// Creates a picker over several sources titled by a string and an asset image.
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                                               @ViewBuilder content: () -> Content) {
+        self.init(sources: sources, selection: selection, content: content) { SwiftUIWebCore.Label(title, image: image) }
+        mixed = Self.isMixed(sources, selection)
+    }
+
+    /// Creates a picker over several sources titled by a localized string key and an asset image, with a current value label.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                           @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { SwiftUIWebCore.Label(titleKey, image: image) }, currentValueLabel: currentValueLabel)
+    }
+
+    /// Creates a picker over several sources titled by a string and an asset image, with a current value label.
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, image: ImageResource, sources: C, selection: KeyPath<C.Element, Binding<SelectionValue>>,
+                                                               @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View) {
+        self.init(sources: sources, selection: selection, content: content, label: { SwiftUIWebCore.Label(title, image: image) }, currentValueLabel: currentValueLabel)
     }
 }
 

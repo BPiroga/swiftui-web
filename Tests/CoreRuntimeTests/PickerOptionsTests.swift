@@ -14,6 +14,19 @@ private struct Item {
     var value: Binding<Int>
 }
 
+private struct FruitPicker: View {
+    let model: Sources
+    var body: some View {
+        Picker("Fruit", selection: Binding(get: { model.a }, set: { model.a = $0 })) {
+            Text("Apple").tag(1)
+            Text("Pear").tag(2)
+        } currentValueLabel: {
+            Text("Chosen \(model.a)")
+        }
+        .pickerStyle(.menu)
+    }
+}
+
 @Suite @MainActor struct PickerOptionsTests {
     private let size = CGSize(width: 360, height: 300)
 
@@ -89,5 +102,50 @@ private struct Item {
         #expect(runtime.moveFocus(forward: true))
         let after = runtime.render(scale: 2).commands.map(\.description).filter { $0.hasPrefix("strokePath") }.count
         #expect(after == before + 1)
+    }
+
+    private func texts(_ node: ViewNode?) -> [String] {
+        // `descendants` includes the node itself.
+        (node?.descendants(where: { $0 is TextNode }) ?? []).compactMap { ($0 as? TextNode)?.view.resolvedString }
+    }
+
+    @Test func currentValueLabelsStandInForTheSelectedOption() {
+        let model = Sources()
+        let runtime = Runtime()
+        runtime.mount(FruitPicker(model: model))
+        runtime.layout(in: size)
+        var picker = node(runtime)
+        #expect(picker.options.map(\.title) == ["Apple", "Pear"])
+        #expect(texts(picker.options.first { $0.tag == picker.view.selected }?.shown) == ["Chosen 1"])
+        #expect(texts(picker.options.first { $0.tag != picker.view.selected }?.shown) == ["Pear"])
+        picker.view.select.select(AnyHashable(2))
+        runtime.layout(in: size)
+        picker = node(runtime)
+        #expect(texts(picker.options.first { $0.tag == picker.view.selected }?.shown) == ["Chosen 2"])
+        // A segmented picker shows every option as itself.
+        let segmented = Runtime()
+        segmented.mount(Picker("Fruit", selection: .constant(1)) { Text("Apple").tag(1); Text("Pear").tag(2) } currentValueLabel: { Text("Chosen") }
+            .pickerStyle(.segmented))
+        segmented.layout(in: size)
+        let segments = node(segmented)
+        #expect(segments.options.flatMap { texts($0.shown) } == ["Apple", "Pear"])
+    }
+
+    @Test func imageAndSourcesLabelsTitleThePicker() {
+        let model = Sources()
+        let items = [Item(value: Binding(get: { model.a }, set: { model.a = $0 })), Item(value: Binding(get: { model.b }, set: { model.b = $0 }))]
+        let logo = ImageResource(name: "logo", bundle: .main)
+        let runtime = Runtime()
+        runtime.mount(VStack {
+            Picker("Brand", image: logo, selection: .constant(1)) { Text("One").tag(1) }
+            Picker("Shared", systemImage: "square.stack", sources: items, selection: \Item.value) { Text("One").tag(1); Text("Two").tag(2) }
+            Picker("Both", image: logo, sources: items, selection: \Item.value) { Text("One").tag(1) } currentValueLabel: { Text("Same") }
+        })
+        runtime.layout(in: size)
+        let pickers = runtime.root.descendants(where: { $0 is PickerNode }).compactMap { $0 as? PickerNode }
+        #expect(pickers.count == 3)
+        #expect(pickers.map { texts($0.label) } == [["Brand"], ["Shared"], ["Both"]])
+        // The sources agree, so the last picker's value is its current value label.
+        #expect(texts(pickers[2].options.first { $0.tag == pickers[2].view.selected }?.shown) == ["Same"])
     }
 }
