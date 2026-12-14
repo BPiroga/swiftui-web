@@ -5,6 +5,12 @@ import Testing
 import SwiftUI
 
 @Observable
+private final class SelectionBox {
+    var text = "Hello world"
+    var selection: TextSelection?
+}
+
+@Observable
 private final class Model {
     var age = 1234
     var price = 3.5
@@ -147,5 +153,22 @@ private struct CallbackForm: View {
         runtime.layout(in: size)
         let input = runtime.semanticsTree().compactMap(\.textInput).first
         #expect(input?.inputMode == nil && input?.inputType == "text")
+    }
+
+    /// `TextField(text:selection:)`: the binding follows the host's selection (UTF-16 offsets
+    /// to indices) and a value it sets reaches the host's input.
+    @Test func selectionBindingFollowsAndSetsTheHostsSelection() {
+        let box = SelectionBox()
+        let runtime = Runtime()
+        runtime.mount(TextField("Name", text: Binding(get: { box.text }, set: { box.text = $0 }),
+                                selection: Binding(get: { box.selection }, set: { box.selection = $0 }))._probe("name"))
+        runtime.layout(in: size)
+        let name = field(runtime, "name")
+        runtime.textField(name, selectionStart: 6, end: 11)
+        guard case .selection(let range)? = box.selection?.indices else { Issue.record("no selection"); return }
+        #expect(String(box.text[range]) == "world")
+        box.selection = TextSelection(range: box.text.startIndex..<box.text.index(box.text.startIndex, offsetBy: 5))
+        runtime.layout(in: size)
+        #expect(runtime.semanticsTree().compactMap(\.textInput).first?.selection == TextRange(start: 0, end: 5))
     }
 }

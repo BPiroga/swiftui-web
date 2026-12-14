@@ -312,6 +312,13 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
         info.autocapitalize = environment._textInputAutocapitalization?.kind.token
         info.enterKeyHint = environment._submitLabel.key.enterKeyHint
         info.autocorrect = !environment.autocorrectionDisabled
+        // A selection binding's value reaches the host's input when it differs from the host's own.
+        if let range = view.selection?.wrappedValue?.range {
+            let text = displayText, utf16 = text.utf16
+            let start = utf16.distance(from: utf16.startIndex, to: min(range.lowerBound, text.endIndex))
+            let end = utf16.distance(from: utf16.startIndex, to: min(range.upperBound, text.endIndex))
+            if selection != start..<end { info.selection = TextRange(start: start, end: end) }
+        }
         return SemanticsNode(role: .textField, label: view.placeholder, frame: absolute, identifier: identifier, textInput: info)
     }
 
@@ -332,6 +339,13 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     /// The host's selection changed (UTF-16 offsets).
     package func setSelection(start: Int, end: Int) {
         let range = min(start, end)..<max(start, end)
+        if let binding = view.selection {
+            let text = displayText, utf16 = text.utf16
+            let lower = utf16.index(utf16.startIndex, offsetBy: min(range.lowerBound, utf16.count))
+            let upper = utf16.index(utf16.startIndex, offsetBy: min(range.upperBound, utf16.count))
+            let value = TextSelection(range: lower..<upper)
+            if binding.wrappedValue != value { binding.wrappedValue = value }
+        }
         guard selection != range else { return }
         selection = range
         runtime.setNeedsDisplay()
