@@ -171,4 +171,23 @@ private struct CallbackForm: View {
         runtime.layout(in: size)
         #expect(runtime.semanticsTree().compactMap(\.textInput).first?.selection == TextRange(start: 0, end: 5))
     }
+
+    /// A `LocalizedStringResource` title takes the plain, axis and selection forms too.
+    @Test func resourceTitlesTakeEveryForm() {
+        let box = SelectionBox()
+        let title: LocalizedStringResource = "Name"
+        let text = Binding(get: { box.text }, set: { box.text = $0 })
+        let runtime = Runtime()
+        runtime.mount(VStack {
+            TextField(title, text: text, selection: Binding(get: { box.selection }, set: { box.selection = $0 }))._probe("name")
+            TextField(title, text: text)
+            TextField(title, text: text, prompt: Text("Notes"), axis: .vertical)
+        })
+        runtime.layout(in: size)
+        let inputs = runtime.semanticsTree().compactMap(\.textInput)
+        #expect(inputs.map(\.placeholder) == ["Name", "Name", "Notes"])
+        runtime.textField(field(runtime, "name"), selectionStart: 0, end: 5)
+        guard case .selection(let range)? = box.selection?.indices else { Issue.record("no selection"); return }
+        #expect(String(box.text[range]) == "Hello")
+    }
 }

@@ -15,15 +15,28 @@ struct FixtureSource {
 enum FixtureSources {
     static func source(for name: String) -> FixtureSource? { all.first { $0.name == name } }
 
-    static let all: [FixtureSource] = [
-        FixtureSource(name: "accessibility/actions", file: "Fixtures/Sources/Accessibility/AccessibilityFixtures.swift", firstLine: 39, lastLine: 43, declaration: #"""
+    static let all: [FixtureSource] = records(table).map { header, declaration in
+        let field = header.split(separator: "␟", omittingEmptySubsequences: false).map(String.init)
+        return FixtureSource(name: field[0], file: field[1], firstLine: Int(field[2]) ?? 0, lastLine: Int(field[3]) ?? 0, declaration: declaration)
+    }
+
+    static let files: [String: String] = Dictionary(records(fileTable)) { first, _ in first }
+
+    /// A table's records: each starts at "␞" with its header line, the rest being its text.
+    private static func records(_ table: String) -> [(String, String)] {
+        table.split(separator: "␞").map { record in
+            let header = record.prefix { $0 != "\n" }
+            return (String(header), String(record.dropFirst(header.count + 1)))
+        }
+    }
+
+    private static let table = ##"""
+␞accessibility/actions␟Fixtures/Sources/Accessibility/AccessibilityFixtures.swift␟39␟43
 /// Actions, levels, order, live regions, help and rotors on text alone (nothing that
 /// drifts between macOS releases): the golden is layout only, the probe checks the overlay.
 public static let actions = Fixture("accessibility/actions", size: CGSize(width: 320, height: 220)) {
     AccessibilityActionsDemo()
-}
-"""#),
-        FixtureSource(name: "accessibility/basic", file: "Fixtures/Sources/Accessibility/AccessibilityFixtures.swift", firstLine: 15, lastLine: 37, declaration: #"""
+}␞accessibility/basic␟Fixtures/Sources/Accessibility/AccessibilityFixtures.swift␟15␟37
 public static let basic = Fixture(
     "accessibility/basic", size: CGSize(width: 320, height: 300),
     model: { AccessibilityModel() }, steps: []
@@ -46,9 +59,7 @@ public static let basic = Fixture(
         Stepper("Count", value: Binding(get: { model.count }, set: { model.count = $0 })).probe("stepper")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "animation/frame", file: "Fixtures/Sources/Animation/AnimationFixtures.swift", firstLine: 17, lastLine: 31, declaration: #"""
+}␞animation/frame␟Fixtures/Sources/Animation/AnimationFixtures.swift␟17␟31
 /// A box grows and shrinks under `withAnimation`; the text below moves with it.
 public static let frame = Fixture(
     "animation/frame", size: CGSize(width: 320, height: 160),
@@ -63,9 +74,7 @@ public static let frame = Fixture(
         Text("Below").probe("below")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "animation/implicit", file: "Fixtures/Sources/Animation/AnimationFixtures.swift", firstLine: 52, lastLine: 68, declaration: #"""
+}␞animation/implicit␟Fixtures/Sources/Animation/AnimationFixtures.swift␟52␟68
 /// An implicit `.animation(value:)` moves a box when its inset changes (zero-length, because
 /// the modifier overrides the harness's animation-disabling transaction and a real duration
 /// would leave the golden pixels mid-flight); a fade uses `withAnimation`.
@@ -82,9 +91,7 @@ public static let implicit = Fixture(
         Color.green.frame(width: 40, height: 40).padding(.leading, model.inset).animation(.linear(duration: 0), value: model.inset).probe("moved")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "animation/transition", file: "Fixtures/Sources/Animation/AnimationFixtures.swift", firstLine: 33, lastLine: 50, declaration: #"""
+}␞animation/transition␟Fixtures/Sources/Animation/AnimationFixtures.swift␟33␟50
 /// A text slides in and out with a transition under `withAnimation`.
 public static let transition = Fixture(
     "animation/transition", size: CGSize(width: 320, height: 160),
@@ -102,9 +109,7 @@ public static let transition = Fixture(
         Text("Below").probe("below")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "animator/keyframe", file: "Fixtures/Sources/Animator/AnimatorFixtures.swift", firstLine: 32, lastLine: 47, declaration: #"""
+}␞animator/keyframe␟Fixtures/Sources/Animator/AnimatorFixtures.swift␟32␟47
 public static let keyframe = Fixture("animator/keyframe", size: CGSize(width: 300, height: 120), content: {
     Color.red.frame(width: 60, height: 40)
         .keyframeAnimator(initialValue: Pulse(), trigger: 0, content: { view, value in
@@ -120,9 +125,7 @@ public static let keyframe = Fixture("animator/keyframe", size: CGSize(width: 30
             }
         }
         .probe("box")
-})
-"""#),
-        FixtureSource(name: "animator/phase", file: "Fixtures/Sources/Animator/AnimatorFixtures.swift", firstLine: 16, lastLine: 30, declaration: #"""
+})␞animator/phase␟Fixtures/Sources/Animator/AnimatorFixtures.swift␟16␟30
 public static let phase = Fixture("animator/phase", size: CGSize(width: 300, height: 120), content: {
     HStack(spacing: 20) {
         Text("Pulse")
@@ -137,9 +140,7 @@ public static let phase = Fixture("animator/phase", size: CGSize(width: 300, hei
             .probe("box")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "asyncimage/phases", file: "Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift", firstLine: 10, lastLine: 39, declaration: #"""
+})␞asyncimage/phases␟Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift␟10␟39
 public static let phases = Fixture("asyncimage/phases", size: CGSize(width: 360, height: 220), content: {
     VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 12) {
@@ -169,9 +170,7 @@ public static let phases = Fixture("asyncimage/phases", size: CGSize(width: 360,
         Text("Below").probe("below")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "button/basic", file: "Fixtures/Sources/Button/ButtonFixtures.swift", firstLine: 5, lastLine: 17, declaration: #"""
+})␞button/basic␟Fixtures/Sources/Button/ButtonFixtures.swift␟5␟17
 public static let basic = Fixture("button/basic", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 12) {
         Button("OK") {}.probe("ok")
@@ -184,9 +183,7 @@ public static let basic = Fixture("button/basic", size: CGSize(width: 300, heigh
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "button/looks", file: "Fixtures/Sources/Button/ButtonFixtures.swift", firstLine: 29, lastLine: 58, declaration: #"""
+}␞button/looks␟Fixtures/Sources/Button/ButtonFixtures.swift␟29␟58
 /// Control sizes, roles and the disabled look. Out of the golden set: macOS 26.6 draws every
 /// bordered button 20 tall in a white bezel (mini 13, small 16, large 28) and an inactive
 /// window shows no accent, so the 26.2 goldens above would not agree; its measurements are in
@@ -216,9 +213,7 @@ public static let looks = Fixture("button/looks", size: CGSize(width: 320, heigh
         Button("Large") {}.buttonStyle(.borderedProminent).controlSize(.large).probe("prominentLarge")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "button/styles", file: "Fixtures/Sources/Button/ButtonFixtures.swift", firstLine: 19, lastLine: 27, declaration: #"""
+}␞button/styles␟Fixtures/Sources/Button/ButtonFixtures.swift␟19␟27
 public static let styles = Fixture("button/styles", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 12) {
         Button("Plain") {}.buttonStyle(.plain).probe("plain")
@@ -227,9 +222,7 @@ public static let styles = Fixture("button/styles", size: CGSize(width: 300, hei
         Button("Prominent") {}.buttonStyle(.borderedProminent).probe("prominent")
         Button("Padded") {}.padding().probe("paddedOuter")
     }
-}
-"""#),
-        FixtureSource(name: "canvas/basic", file: "Fixtures/Sources/Canvas/CanvasFixtures.swift", firstLine: 7, lastLine: 32, declaration: #"""
+}␞canvas/basic␟Fixtures/Sources/Canvas/CanvasFixtures.swift␟7␟32
 /// Shapes, a stroked path, text, a translated and rotated square, opacity and a clip.
 public static let basic = Fixture("canvas/basic", size: CGSize(width: 320, height: 240)) {
     Canvas { context, size in
@@ -255,9 +248,7 @@ public static let basic = Fixture("canvas/basic", size: CGSize(width: 320, heigh
         context.fill(Path(CGRect(x: size.width - 20, y: size.height - 20, width: 20, height: 20)), with: .color(.gray))
     }
     .probe("canvas")
-}
-"""#),
-        FixtureSource(name: "canvas/images", file: "Fixtures/Sources/Canvas/CanvasFixtures.swift", firstLine: 51, lastLine: 80, declaration: #"""
+}␞canvas/images␟Fixtures/Sources/Canvas/CanvasFixtures.swift␟51␟80
 /// Images at a size and at their own, a system symbol, `symbols` resolved by tag, a blend
 /// mode, blur, shadow and greyscale filters, and a tiled image shading (the symbol glyph and
 /// the filters are approximate).
@@ -287,9 +278,7 @@ public static let images = Fixture("canvas/images", size: CGSize(width: 320, hei
         Color.purple.tag("box")
     }
     .probe("canvas")
-}
-"""#),
-        FixtureSource(name: "canvas/sizing", file: "Fixtures/Sources/Canvas/CanvasFixtures.swift", firstLine: 34, lastLine: 49, declaration: #"""
+}␞canvas/sizing␟Fixtures/Sources/Canvas/CanvasFixtures.swift␟34␟49
 /// A canvas fills its stack's width and shares the height; a frame sizes it.
 public static let sizing = Fixture("canvas/sizing", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
@@ -305,9 +294,7 @@ public static let sizing = Fixture("canvas/sizing", size: CGSize(width: 320, hei
         .probe("framed")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "charts/area", file: "Fixtures/Sources/Charts/ChartFixtures.swift", firstLine: 50, lastLine: 65, declaration: #"""
+}␞charts/area␟Fixtures/Sources/Charts/ChartFixtures.swift␟50␟65
 /// An area, a rule at the average with an annotation, the x axis hidden.
 public static let area = Fixture("charts/area", size: CGSize(width: 320, height: 240)) {
     Chart {
@@ -323,9 +310,7 @@ public static let area = Fixture("charts/area", size: CGSize(width: 320, height:
     .chartXAxis(.hidden)
     .padding(16)
     .probe("chart")
-}
-"""#),
-        FixtureSource(name: "charts/bar", file: "Fixtures/Sources/Charts/ChartFixtures.swift", firstLine: 29, lastLine: 36, declaration: #"""
+}␞charts/bar␟Fixtures/Sources/Charts/ChartFixtures.swift␟29␟36
 /// Bars over a nominal x axis and the default quantitative y axis on the trailing edge.
 public static let bar = Fixture("charts/bar", size: CGSize(width: 320, height: 240)) {
     Chart(sales) { sale in
@@ -333,9 +318,7 @@ public static let bar = Fixture("charts/bar", size: CGSize(width: 320, height: 2
     }
     .padding(16)
     .probe("chart")
-}
-"""#),
-        FixtureSource(name: "charts/line", file: "Fixtures/Sources/Charts/ChartFixtures.swift", firstLine: 38, lastLine: 48, declaration: #"""
+}␞charts/line␟Fixtures/Sources/Charts/ChartFixtures.swift␟38␟48
 /// Two line series coloured by their kind with points, and the legend the series make.
 public static let line = Fixture("charts/line", size: CGSize(width: 320, height: 240)) {
     Chart(sales + stores) { sale in
@@ -346,9 +329,7 @@ public static let line = Fixture("charts/line", size: CGSize(width: 320, height:
     }
     .padding(16)
     .probe("chart")
-}
-"""#),
-        FixtureSource(name: "charts/scales", file: "Fixtures/Sources/Charts/ChartFixtures.swift", firstLine: 67, lastLine: 79, declaration: #"""
+}␞charts/scales␟Fixtures/Sources/Charts/ChartFixtures.swift␟67␟79
 /// Horizontal bars with rounded corners, a fixed x domain, the y axis leading and the legend hidden.
 public static let scales = Fixture("charts/scales", size: CGSize(width: 320, height: 240)) {
     Chart(stores) { sale in
@@ -361,9 +342,7 @@ public static let scales = Fixture("charts/scales", size: CGSize(width: 320, hei
     .chartLegend(.hidden)
     .padding(16)
     .probe("chart")
-}
-"""#),
-        FixtureSource(name: "color/named", file: "Fixtures/Sources/Color/ColorFixtures.swift", firstLine: 7, lastLine: 16, declaration: #"""
+}␞color/named␟Fixtures/Sources/Color/ColorFixtures.swift␟7␟16
 public static let named = Fixture("color/named", size: CGSize(width: 340, height: 120)) {
     HStack(spacing: 8) {
         Color("Accent").frame(width: 60, height: 60).probe("accent")
@@ -373,9 +352,7 @@ public static let named = Fixture("color/named", size: CGSize(width: 340, height
         Text("Hg").foregroundStyle(Color("Accent")).probe("text")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "colorpicker/basic", file: "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift", firstLine: 15, lastLine: 24, declaration: #"""
+}␞colorpicker/basic␟Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift␟15␟24
 public static let basic = Fixture("colorpicker/basic", size: CGSize(width: 320, height: 220)) {
     VStack(alignment: .leading, spacing: 12) {
         ColorPicker("Accent", selection: .constant(.red)).probe("red")
@@ -385,9 +362,7 @@ public static let basic = Fixture("colorpicker/basic", size: CGSize(width: 320, 
         ColorPicker("Accent", selection: .constant(.red)).disabled(true).probe("disabled")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "colorpicker/form", file: "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift", firstLine: 43, lastLine: 50, declaration: #"""
+}␞colorpicker/form␟Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift␟43␟50
 public static let form = Fixture("colorpicker/form", size: CGSize(width: 320, height: 200)) {
     Form {
         ColorPicker("Accent", selection: .constant(.red)).probe("accent")
@@ -395,9 +370,7 @@ public static let form = Fixture("colorpicker/form", size: CGSize(width: 320, he
         Toggle("Enabled", isOn: .constant(true)).probe("toggle")
     }
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "colorpicker/labels", file: "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift", firstLine: 26, lastLine: 41, declaration: #"""
+}␞colorpicker/labels␟Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift␟26␟41
 public static let labels = Fixture("colorpicker/labels", size: CGSize(width: 320, height: 160)) {
     VStack(alignment: .leading, spacing: 12) {
         ColorPicker(selection: .constant(.green)) { Text("Tint").foregroundColor(.secondary).probe("customText") }.probe("custom")
@@ -413,9 +386,7 @@ public static let labels = Fixture("colorpicker/labels", size: CGSize(width: 320
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "colorpicker/sized", file: "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift", firstLine: 52, lastLine: 62, declaration: #"""
+}␞colorpicker/sized␟Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift␟52␟62
 public static let sized = Fixture("colorpicker/sized", size: CGSize(width: 320, height: 200)) {
     VStack(alignment: .leading, spacing: 12) {
         ColorPicker("Accent", selection: .constant(.red)).frame(width: 240).probe("wide")
@@ -426,9 +397,7 @@ public static let sized = Fixture("colorpicker/sized", size: CGSize(width: 320, 
         .probe("spaced")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "colorpicker/steps", file: "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift", firstLine: 64, lastLine: 73, declaration: #"""
+}␞colorpicker/steps␟Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift␟64␟73
 public static let steps = Fixture(
     "colorpicker/steps", size: CGSize(width: 240, height: 100),
     model: { ColorPickerModel() },
@@ -438,9 +407,7 @@ public static let steps = Fixture(
     ]
 ) { model in
     ColorPicker("Accent", selection: Binding(get: { model.color }, set: { model.color = $0 })).probe("picker")
-}
-"""#),
-        FixtureSource(name: "customlayout/any", file: "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift", firstLine: 157, lastLine: 169, declaration: #"""
+}␞customlayout/any␟Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift␟157␟169
 public static let any = Fixture(
     "customlayout/any", size: CGSize(width: 240, height: 120),
     model: { CustomLayoutModel() },
@@ -453,9 +420,7 @@ public static let any = Fixture(
         Text("Three").probe("three")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "customlayout/flow", file: "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift", firstLine: 121, lastLine: 133, declaration: #"""
+}␞customlayout/flow␟Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift␟121␟133
 public static let flow = Fixture("customlayout/flow", size: CGSize(width: 320, height: 160)) {
     FlowLayout {
         Text("One").probe("one")
@@ -468,9 +433,7 @@ public static let flow = Fixture("customlayout/flow", size: CGSize(width: 320, h
     }
     .frame(width: 160)
     .probe("flow")
-}
-"""#),
-        FixtureSource(name: "customlayout/grid-layout", file: "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift", firstLine: 171, lastLine: 199, declaration: #"""
+}␞customlayout/grid-layout␟Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift␟171␟199
 /// `GridLayout` as a layout value against the `Grid` view of the same rows (sw-custom-layout).
 public static let gridLayout = Fixture("customlayout/grid-layout", size: CGSize(width: 320, height: 220)) {
     VStack(spacing: 12) {
@@ -499,9 +462,7 @@ public static let gridLayout = Fixture("customlayout/grid-layout", size: CGSize(
         }
         .probe("grid")
     }
-}
-"""#),
-        FixtureSource(name: "customlayout/radial", file: "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift", firstLine: 135, lastLine: 145, declaration: #"""
+}␞customlayout/radial␟Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift␟135␟145
 public static let radial = Fixture("customlayout/radial", size: CGSize(width: 240, height: 240)) {
     RadialLayout {
         Text("A").probe("a")
@@ -512,9 +473,7 @@ public static let radial = Fixture("customlayout/radial", size: CGSize(width: 24
     }
     .frame(width: 160, height: 160)
     .probe("radial")
-}
-"""#),
-        FixtureSource(name: "customlayout/values", file: "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift", firstLine: 147, lastLine: 155, declaration: #"""
+}␞customlayout/values␟Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift␟147␟155
 public static let values = Fixture("customlayout/values", size: CGSize(width: 240, height: 160)) {
     ValueLayout {
         Text("Low").probe("low")
@@ -523,9 +482,7 @@ public static let values = Fixture("customlayout/values", size: CGSize(width: 24
         Text("Last").probe("last")
     }
     .probe("values")
-}
-"""#),
-        FixtureSource(name: "dark/chrome", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 95, lastLine: 113, declaration: #"""
+}␞dark/chrome␟Fixtures/Sources/Dark/DarkFixtures.swift␟95␟113
 /// sw-dark: the chrome the dark tables had not been checked against — gauges, the date
 /// pickers (field and graphical), the colour well, a grouped form's card.
 public static let chrome = Fixture("dark/chrome", size: CGSize(width: 360, height: 560)) {
@@ -544,9 +501,7 @@ public static let chrome = Fixture("dark/chrome", size: CGSize(width: 360, heigh
         .probe("form")
     }
     .probe("stack")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "dark/controls", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 41, lastLine: 71, declaration: #"""
+}.colorScheme(.dark)␞dark/controls␟Fixtures/Sources/Dark/DarkFixtures.swift␟41␟71
 public static let controls = Fixture("dark/controls", size: CGSize(width: 320, height: 460)) {
     VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 12) {
@@ -577,9 +532,7 @@ public static let controls = Fixture("dark/controls", size: CGSize(width: 320, h
         GroupBox("Settings") { Text("Inside").probe("inside") }.probe("groupBox")
     }
     .probe("stack")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "dark/images", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 82, lastLine: 93, declaration: #"""
+}.colorScheme(.dark)␞dark/images␟Fixtures/Sources/Dark/DarkFixtures.swift␟82␟93
 /// Dark appearance image variants (sw-images): `dual` has a dark file (dark grey with an
 /// orange mark), a set without one keeps its file, a template takes the dark primary, and
 /// the placeholder ink of a redacted catalog image is the dark one.
@@ -591,9 +544,7 @@ public static let images = Fixture("dark/images", size: CGSize(width: 320, heigh
         Image("swatch").redacted(reason: .placeholder).probe("placeholder")
     }
     .probe("row")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "dark/list", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 73, lastLine: 80, declaration: #"""
+}.colorScheme(.dark)␞dark/list␟Fixtures/Sources/Dark/DarkFixtures.swift␟73␟80
 public static let list = Fixture("dark/list", size: CGSize(width: 320, height: 200)) {
     List {
         Text("Apple").probe("row1")
@@ -601,9 +552,7 @@ public static let list = Fixture("dark/list", size: CGSize(width: 320, height: 2
         Toggle("Enabled", isOn: .constant(true)).probe("toggle")
     }
     .probe("list")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "dark/system-colors", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 7, lastLine: 25, declaration: #"""
+}.colorScheme(.dark)␞dark/system-colors␟Fixtures/Sources/Dark/DarkFixtures.swift␟7␟25
 public static let systemColors = Fixture("dark/system-colors", size: CGSize(width: 400, height: 240)) {
     VStack(spacing: 0) {
         HStack(spacing: 0) {
@@ -622,9 +571,7 @@ public static let systemColors = Fixture("dark/system-colors", size: CGSize(widt
         }
     }
     .probe("stack")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "dark/text", file: "Fixtures/Sources/Dark/DarkFixtures.swift", firstLine: 27, lastLine: 39, declaration: #"""
+}.colorScheme(.dark)␞dark/text␟Fixtures/Sources/Dark/DarkFixtures.swift␟27␟39
 public static let text = Fixture("dark/text", size: CGSize(width: 320, height: 200)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("Hello").probe("primary")
@@ -637,9 +584,7 @@ public static let text = Fixture("dark/text", size: CGSize(width: 320, height: 2
         Text("Hello").font(.title).underline().probe("underlined")
     }
     .probe("stack")
-}.colorScheme(.dark)
-"""#),
-        FixtureSource(name: "datepicker/basic", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 20, lastLine: 38, declaration: #"""
+}.colorScheme(.dark)␞datepicker/basic␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟20␟38
 public static let basic = Fixture("datepicker/basic", size: CGSize(width: 360, height: 320)) {
     VStack(alignment: .leading, spacing: 12) {
         DatePicker("Date", selection: .constant(fixed), displayedComponents: .date).probe("date")
@@ -658,25 +603,19 @@ public static let basic = Fixture("datepicker/basic", size: CGSize(width: 360, h
     .padding(20)
     .environment(\.timeZone, utc)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "datepicker/clock", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 62, lastLine: 67, declaration: #"""
+}␞datepicker/clock␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟62␟67
 public static let clock = Fixture("datepicker/clock", size: CGSize(width: 360, height: 240)) {
     DatePicker("Clock", selection: .constant(fixed), displayedComponents: .hourAndMinute).datePickerStyle(.graphical)
         .padding(20)
         .environment(\.timeZone, utc)
         .probe("clock")
-}
-"""#),
-        FixtureSource(name: "datepicker/graphical", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 55, lastLine: 60, declaration: #"""
+}␞datepicker/graphical␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟55␟60
 public static let graphical = Fixture("datepicker/graphical", size: CGSize(width: 360, height: 300)) {
     DatePicker("Calendar", selection: .constant(fixed), displayedComponents: .date).datePickerStyle(.graphical)
         .padding(20)
         .environment(\.timeZone, utc)
         .probe("calendar")
-}
-"""#),
-        FixtureSource(name: "datepicker/locales", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 99, lastLine: 112, declaration: #"""
+}␞datepicker/locales␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟99␟112
 /// Fields in other locales. Out of the golden set: macOS 26.6 draws the field 24 tall and
 /// narrower than the 26.2 goldens above; the formats it showed ("15/03/2025, 15:09" for
 /// en_GB, "15.  3.2025, 15:09" for de_DE) are in Docs/elements/DatePicker.md.
@@ -690,9 +629,7 @@ public static let locales = Fixture("datepicker/locales", size: CGSize(width: 42
     .padding(20)
     .environment(\.timeZone, utc)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "datepicker/looks", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 86, lastLine: 97, declaration: #"""
+}␞datepicker/looks␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟86␟97
 /// The calendar with a range (days outside it dimmed) and both components graphical on one
 /// row (macOS 26.6 draws this calendar as 26.2 did; Docs/elements/DatePicker.md).
 public static let looks = Fixture("datepicker/looks", size: CGSize(width: 420, height: 360)) {
@@ -704,9 +641,7 @@ public static let looks = Fixture("datepicker/looks", size: CGSize(width: 420, h
     .padding(20)
     .environment(\.timeZone, utc)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "datepicker/steps", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 69, lastLine: 84, declaration: #"""
+}␞datepicker/steps␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟69␟84
 public static let steps = Fixture(
     "datepicker/steps", size: CGSize(width: 360, height: 120),
     model: { DateModel() },
@@ -722,9 +657,7 @@ public static let steps = Fixture(
     .padding(20)
     .environment(\.timeZone, utc)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "datepicker/styles", file: "Fixtures/Sources/DatePicker/DatePickerFixtures.swift", firstLine: 40, lastLine: 53, declaration: ##"""
+}␞datepicker/styles␟Fixtures/Sources/DatePicker/DatePickerFixtures.swift␟40␟53
 public static let styles = Fixture("datepicker/styles", size: CGSize(width: 360, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
         DatePicker("Compact", selection: .constant(fixed), displayedComponents: .date).datePickerStyle(.compact).probe("compact")
@@ -738,9 +671,7 @@ public static let styles = Fixture("datepicker/styles", size: CGSize(width: 360,
     .padding(20)
     .environment(\.timeZone, utc)
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "demo/pasteboard", file: "Fixtures/Sources/Demo/DemoFixtures.swift", firstLine: 13, lastLine: 24, declaration: ##"""
+}␞demo/pasteboard␟Fixtures/Sources/Demo/DemoFixtures.swift␟13␟24
 /// `copyable` puts the text on the pasteboard through the host; `PasteButton` reads it back.
 public static let pasteboard = Fixture("demo/pasteboard", size: CGSize(width: 360, height: 160), model: { PasteboardDemoModel() }, steps: []) { model in
     VStack(spacing: 12) {
@@ -752,9 +683,7 @@ public static let pasteboard = Fixture("demo/pasteboard", size: CGSize(width: 36
         PasteButton(payloadType: String.self) { strings in model.pasted = strings.first ?? "" }.probe("paste")
         Text(model.pasted).probe("pasted")
     }
-}
-"""##),
-        FixtureSource(name: "disclosure/basic", file: "Fixtures/Sources/Disclosure/DisclosureFixtures.swift", firstLine: 13, lastLine: 40, declaration: #"""
+}␞disclosure/basic␟Fixtures/Sources/Disclosure/DisclosureFixtures.swift␟13␟40
 public static let basic = Fixture(
     "disclosure/basic", size: CGSize(width: 320, height: 300),
     model: { DisclosureModel() },
@@ -782,9 +711,7 @@ public static let basic = Fixture(
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "dragdrop/basic", file: "Fixtures/Sources/DragDrop/DragDropFixtures.swift", firstLine: 6, lastLine: 14, declaration: #"""
+}␞dragdrop/basic␟Fixtures/Sources/DragDrop/DragDropFixtures.swift␟6␟14
 public static let basic = Fixture("dragdrop/basic", size: CGSize(width: 300, height: 140), content: {
     HStack(spacing: 30) {
         Text("Drag me").padding(8).background(Color.yellow).draggable("Drag me").probe("source")
@@ -793,9 +720,7 @@ public static let basic = Fixture("dragdrop/basic", size: CGSize(width: 300, hei
             .probe("target")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "dragdrop/external", file: "Fixtures/Sources/DragDrop/DragDropFixtures.swift", firstLine: 16, lastLine: 29, declaration: #"""
+})␞dragdrop/external␟Fixtures/Sources/DragDrop/DragDropFixtures.swift␟16␟29
 /// Drags across the app boundary (sw-dragdrop-os): the destination turns green while a drag
 /// is over it and shows the dropped text; `Playwright/dragdrop-probe.mjs` drives it with the
 /// browser's drag events. At rest it looks like `basic` with an empty label.
@@ -809,9 +734,7 @@ public static let external = Fixture("dragdrop/external", size: CGSize(width: 30
             .probe("target")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "effects/blend", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 210, lastLine: 234, declaration: #"""
+}␞effects/blend␟Fixtures/Sources/Effects/EffectsFixtures.swift␟210␟234
 public static let blend = Fixture("effects/blend", size: CGSize(width: 380, height: 220), content: {
     ZStack {
         HStack(spacing: 0) {
@@ -836,9 +759,7 @@ public static let blend = Fixture("effects/blend", size: CGSize(width: 380, heig
     }
     .frame(width: 380, height: 220)
     .probe("zstack")
-}).rasterized()
-"""#),
-        FixtureSource(name: "effects/blur", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 179, lastLine: 200, declaration: #"""
+}).rasterized()␞effects/blur␟Fixtures/Sources/Effects/EffectsFixtures.swift␟179␟200
 /// Gaussian blur: the edge profile of a square, `opaque`, text, and the frame it keeps.
 public static let blur = Fixture("effects/blur", size: CGSize(width: 360, height: 200), content: {
     VStack(spacing: 30) {
@@ -860,9 +781,7 @@ public static let blur = Fixture("effects/blur", size: CGSize(width: 360, height
         .probe("row2")
     }
     .probe("stack")
-}).rasterized()
-"""#),
-        FixtureSource(name: "effects/color-text", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 154, lastLine: 177, declaration: #"""
+}).rasterized()␞effects/color-text␟Fixtures/Sources/Effects/EffectsFixtures.swift␟154␟177
 /// Effects over a coloured background and on text: the alpha-changing filters composite
 /// with what is behind, and text keeps its layout.
 public static let colorText = Fixture("effects/color-text", size: CGSize(width: 360, height: 200), content: {
@@ -886,9 +805,7 @@ public static let colorText = Fixture("effects/color-text", size: CGSize(width: 
         .probe("stack")
     }
     .probe("zstack")
-}).rasterized()
-"""#),
-        FixtureSource(name: "effects/compositing", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 272, lastLine: 301, declaration: #"""
+}).rasterized()␞effects/compositing␟Fixtures/Sources/Effects/EffectsFixtures.swift␟272␟301
 public static let compositing = Fixture("effects/compositing", size: CGSize(width: 420, height: 300), content: {
     ZStack {
         Color(red: 0.9, green: 0.9, blue: 0.6).frame(width: 400, height: 280)
@@ -918,9 +835,7 @@ public static let compositing = Fixture("effects/compositing", size: CGSize(widt
         .probe("stack")
     }
     .probe("zstack")
-}).rasterized()
-"""#),
-        FixtureSource(name: "effects/corners", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 303, lastLine: 330, declaration: #"""
+}).rasterized()␞effects/corners␟Fixtures/Sources/Effects/EffectsFixtures.swift␟303␟330
 /// Corners (sw-effects): effects cover what a view paints outside its frame (a 20 pt stroke on
 /// a 40 pt frame under `saturation(0)`, a shadow, a blur and a blend), `drawingGroup`'s
 /// options, and the effect values animating (`effects/corners` steps: a colour effect, a blur
@@ -948,9 +863,7 @@ public static let corners = Fixture(
         }
         .probe("row2")
     }
-}.rasterized()
-"""#),
-        FixtureSource(name: "effects/hidden", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 76, lastLine: 89, declaration: #"""
+}.rasterized()␞effects/hidden␟Fixtures/Sources/Effects/EffectsFixtures.swift␟76␟89
 public static let hidden = Fixture("effects/hidden", size: CGSize(width: 240, height: 200)) {
     VStack(spacing: 10) {
         Text("Above").probe("above")
@@ -964,9 +877,7 @@ public static let hidden = Fixture("effects/hidden", size: CGSize(width: 240, he
         Color.green.frame(width: 60, height: 20).opacity(0).probe("transparent")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "effects/mask", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 238, lastLine: 260, declaration: #"""
+}␞effects/mask␟Fixtures/Sources/Effects/EffectsFixtures.swift␟238␟260
 /// `mask`: the content shows through the mask's alpha; the mask is laid out like an overlay.
 public static let mask = Fixture("effects/mask", size: CGSize(width: 400, height: 220), content: {
     VStack(spacing: 30) {
@@ -989,9 +900,7 @@ public static let mask = Fixture("effects/mask", size: CGSize(width: 400, height
         .probe("row2")
     }
     .probe("stack")
-}).rasterized()
-"""#),
-        FixtureSource(name: "effects/shadow", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 17, lastLine: 33, declaration: #"""
+}).rasterized()␞effects/shadow␟Fixtures/Sources/Effects/EffectsFixtures.swift␟17␟33
 public static let shadow = Fixture("effects/shadow", size: CGSize(width: 360, height: 260)) {
     VStack(spacing: 50) {
         HStack(spacing: 60) {
@@ -1008,9 +917,7 @@ public static let shadow = Fixture("effects/shadow", size: CGSize(width: 360, he
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "effects/shadow-offset", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 46, lastLine: 55, declaration: #"""
+}␞effects/shadow-offset␟Fixtures/Sources/Effects/EffectsFixtures.swift␟46␟55
 /// Vertical offsets. The harness's offscreen window draws them upwards (a CoreGraphics
 /// base-space offset), unlike a window on screen, so this fixture's pixels are not compared.
 public static let shadowOffset = Fixture("effects/shadow-offset", size: CGSize(width: 360, height: 160)) {
@@ -1020,9 +927,7 @@ public static let shadowOffset = Fixture("effects/shadow-offset", size: CGSize(w
         Text("Shadow").font(.title).shadow(radius: 2, y: 2).probe("text")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "effects/shadow-profile", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 35, lastLine: 44, declaration: #"""
+}␞effects/shadow-profile␟Fixtures/Sources/Effects/EffectsFixtures.swift␟35␟44
 /// Black squares on a transparent background: the golden's alpha across each edge gives
 /// the blur profile (Docs/elements/Effects.md).
 public static let shadowProfile = Fixture("effects/shadow-profile", size: CGSize(width: 360, height: 160)) {
@@ -1032,9 +937,7 @@ public static let shadowProfile = Fixture("effects/shadow-profile", size: CGSize
         Color.black.frame(width: 60, height: 60).shadow(color: .red, radius: 0, x: 5).probe("sharp")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "effects/zindex", file: "Fixtures/Sources/Effects/EffectsFixtures.swift", firstLine: 57, lastLine: 74, declaration: #"""
+}␞effects/zindex␟Fixtures/Sources/Effects/EffectsFixtures.swift␟57␟74
 public static let zIndex = Fixture("effects/zindex", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 30) {
         ZStack {
@@ -1052,23 +955,17 @@ public static let zIndex = Fixture("effects/zindex", size: CGSize(width: 320, he
         .probe("hstack")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "focus/basic", file: "Fixtures/Sources/Focus/FocusFixtures.swift", firstLine: 37, lastLine: 43, declaration: #"""
+}␞focus/basic␟Fixtures/Sources/Focus/FocusFixtures.swift␟37␟43
 public static let basic = Fixture(
     "focus/basic", size: CGSize(width: 320, height: 200),
     model: { FocusModel() },
     steps: []
 ) { model in
     FocusForm(model: model).probe("form")
-}
-"""#),
-        FixtureSource(name: "foreach/binding", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 132, lastLine: 134, declaration: #"""
+}␞foreach/binding␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟132␟134
 public static let binding = Fixture("foreach/binding", size: CGSize(width: 300, height: 200)) {
     BindingRows()
-}
-"""#),
-        FixtureSource(name: "foreach/container-values", file: "Fixtures/Sources/ForEach/SubviewsFixtures.swift", firstLine: 64, lastLine: 78, declaration: #"""
+}␞foreach/container-values␟Fixtures/Sources/ForEach/SubviewsFixtures.swift␟64␟78
 /// Container values and tags read by the container: highlighted children get a green ground,
 /// tagged children a blue bar whose width is the tag.
 public static let values = Fixture("foreach/container-values", size: CGSize(width: 320, height: 160)) {
@@ -1083,9 +980,7 @@ public static let values = Fixture("foreach/container-values", size: CGSize(widt
         }
     }
     .probe("group")
-}
-"""#),
-        FixtureSource(name: "foreach/empty", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 116, lastLine: 130, declaration: #"""
+}␞foreach/empty␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟116␟130
 public static let empty = Fixture("foreach/empty", size: CGSize(width: 300, height: 200)) {
     VStack {
         Text("Top").probe("top")
@@ -1100,9 +995,7 @@ public static let empty = Fixture("foreach/empty", size: CGSize(width: 300, heig
         Text("Bottom").probe("bottom")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "foreach/id-keypath", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 74, lastLine: 81, declaration: #"""
+}␞foreach/id-keypath␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟74␟81
 public static let idKeyPath = Fixture("foreach/id-keypath", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 0) {
         ForEach(greek, id: \.self) { name in
@@ -1110,9 +1003,7 @@ public static let idKeyPath = Fixture("foreach/id-keypath", size: CGSize(width: 
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "foreach/identifiable", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 65, lastLine: 72, declaration: #"""
+}␞foreach/identifiable␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟65␟72
 public static let identifiable = Fixture("foreach/identifiable", size: CGSize(width: 300, height: 200)) {
     HStack {
         ForEach(fruits) { fruit in
@@ -1120,9 +1011,7 @@ public static let identifiable = Fixture("foreach/identifiable", size: CGSize(wi
         }
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "foreach/identity", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 136, lastLine: 153, declaration: #"""
+}␞foreach/identity␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟136␟153
 /// Behaviour: rows keep their seeded state by id across every kind of data change.
 public static let identity = Fixture(
     "foreach/identity", size: CGSize(width: 300, height: 200),
@@ -1140,9 +1029,7 @@ public static let identity = Fixture(
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "foreach/modifier", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 83, lastLine: 100, declaration: #"""
+}␞foreach/modifier␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟83␟100
 /// A modifier on a `ForEach` applies to every element, like `Group`; a per-element
 /// preference written under one id resolves to the last element.
 public static let modifier = Fixture("foreach/modifier", size: CGSize(width: 300, height: 260)) {
@@ -1160,9 +1047,7 @@ public static let modifier = Fixture("foreach/modifier", size: CGSize(width: 300
         .probe("framedLast")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "foreach/nested", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 102, lastLine: 114, declaration: #"""
+}␞foreach/nested␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟102␟114
 public static let nested = Fixture("foreach/nested", size: CGSize(width: 300, height: 200)) {
     VStack {
         ForEach(0..<2) { row in
@@ -1175,9 +1060,7 @@ public static let nested = Fixture("foreach/nested", size: CGSize(width: 300, he
         }
     }
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "foreach/range", file: "Fixtures/Sources/ForEach/ForEachFixtures.swift", firstLine: 54, lastLine: 63, declaration: #"""
+}␞foreach/range␟Fixtures/Sources/ForEach/ForEachFixtures.swift␟54␟63
 public static let range = Fixture("foreach/range", size: CGSize(width: 300, height: 200)) {
     VStack(alignment: .leading) {
         Text("Top").probe("top")
@@ -1187,9 +1070,7 @@ public static let range = Fixture("foreach/range", size: CGSize(width: 300, heig
         Text("Bottom").probe("bottom")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "foreach/sections", file: "Fixtures/Sources/ForEach/SubviewsFixtures.swift", firstLine: 44, lastLine: 62, declaration: #"""
+}␞foreach/sections␟Fixtures/Sources/ForEach/SubviewsFixtures.swift␟44␟62
 /// Sections: each header above its rows, the footer under them, loose rows in a section of
 /// their own.
 public static let sections = Fixture("foreach/sections", size: CGSize(width: 320, height: 260)) {
@@ -1208,9 +1089,7 @@ public static let sections = Fixture("foreach/sections", size: CGSize(width: 320
         }
     }
     .probe("group")
-}
-"""#),
-        FixtureSource(name: "foreach/subviews", file: "Fixtures/Sources/ForEach/SubviewsFixtures.swift", firstLine: 14, lastLine: 29, declaration: #"""
+}␞foreach/subviews␟Fixtures/Sources/ForEach/SubviewsFixtures.swift␟14␟29
 /// Every subview in a yellow box, the first on its own line.
 public static let subviews = Fixture("foreach/subviews", size: CGSize(width: 320, height: 200)) {
     Group(subviews: SubviewsContent()) { subviews in
@@ -1226,9 +1105,7 @@ public static let subviews = Fixture("foreach/subviews", size: CGSize(width: 320
         }
     }
     .probe("group")
-}
-"""#),
-        FixtureSource(name: "foreach/subviews-foreach", file: "Fixtures/Sources/ForEach/SubviewsFixtures.swift", firstLine: 31, lastLine: 42, declaration: #"""
+}␞foreach/subviews-foreach␟Fixtures/Sources/ForEach/SubviewsFixtures.swift␟31␟42
 /// `ForEach(subviews:)` in reverse, each child under a red bar.
 public static let forEach = Fixture("foreach/subviews-foreach", size: CGSize(width: 380, height: 160)) {
     HStack(alignment: .top, spacing: 10) {
@@ -1240,9 +1117,7 @@ public static let forEach = Fixture("foreach/subviews-foreach", size: CGSize(wid
         }
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "form/basic", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 15, lastLine: 27, declaration: #"""
+}␞form/basic␟Fixtures/Sources/Form/FormFixtures.swift␟15␟27
 /// Control rows: labels in the leading column, controls in the trailing one.
 public static let basic = Fixture("form/basic", size: CGSize(width: 360, height: 320)) {
     Form {
@@ -1255,9 +1130,7 @@ public static let basic = Fixture("form/basic", size: CGSize(width: 360, height:
         Text("Plain").probe("text")
     }
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "form/grouped", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 93, lastLine: 119, declaration: #"""
+}␞form/grouped␟Fixtures/Sources/Form/FormFixtures.swift␟93␟119
 /// The grouped style's constants: section headers, footers and spacing, the picker, stepper
 /// and text rows, a group box inside, a nested columns form (macOS 26.6 lays the grouped form
 /// out as 26.2 did; its slider and button rows carry 26.6's 20 pt controls and are recorded in
@@ -1284,9 +1157,7 @@ public static let grouped = Fixture("form/grouped", size: CGSize(width: 360, hei
     }
     .formStyle(.grouped)
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "form/grouped-background", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 121, lastLine: 130, declaration: #"""
+}␞form/grouped-background␟Fixtures/Sources/Form/FormFixtures.swift␟121␟130
 /// The grouped style over a hidden scroll background.
 public static let groupedBackground = Fixture("form/grouped-background", size: CGSize(width: 360, height: 160)) {
     Form {
@@ -1296,9 +1167,7 @@ public static let groupedBackground = Fixture("form/grouped-background", size: C
     .scrollContentBackground(.hidden)
     .background(Color.yellow)
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "form/sections", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 29, lastLine: 48, declaration: #"""
+}␞form/sections␟Fixtures/Sources/Form/FormFixtures.swift␟29␟48
 /// Sections with headers and footers, and a segmented picker.
 public static let sections = Fixture("form/sections", size: CGSize(width: 360, height: 360)) {
     Form {
@@ -1318,9 +1187,7 @@ public static let sections = Fixture("form/sections", size: CGSize(width: 360, h
         .probe("options")
     }
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "form/steps", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 76, lastLine: 91, declaration: #"""
+}␞form/steps␟Fixtures/Sources/Form/FormFixtures.swift␟76␟91
 /// Behaviour: a toggle row follows the model; a text row appears.
 public static let steps = Fixture(
     "form/steps", size: CGSize(width: 360, height: 200),
@@ -1336,9 +1203,7 @@ public static let steps = Fixture(
         TextField("Name", text: Binding(get: { model.name }, set: { model.name = $0 })).probe("field")
     }
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "form/styles", file: "Fixtures/Sources/Form/FormFixtures.swift", firstLine: 50, lastLine: 74, declaration: #"""
+}␞form/styles␟Fixtures/Sources/Form/FormFixtures.swift␟50␟74
 /// Styles: grouped (default), columns, and a form in a fixed frame.
 public static let styles = Fixture("form/styles", size: CGSize(width: 360, height: 360)) {
     VStack(spacing: 8) {
@@ -1363,9 +1228,7 @@ public static let styles = Fixture("form/styles", size: CGSize(width: 360, heigh
         .probe("narrow")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "frameworks/map", file: "Fixtures/Sources/Frameworks/FrameworkFixtures.swift", firstLine: 44, lastLine: 55, declaration: #"""
+}␞frameworks/map␟Fixtures/Sources/Frameworks/FrameworkFixtures.swift␟44␟55
 /// A map of the Ferry Building with a marker.
 public static let map = Fixture("frameworks/map", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
@@ -1377,9 +1240,7 @@ public static let map = Fixture("frameworks/map", size: CGSize(width: 320, heigh
         .probe("map")
     }
     .padding(16)
-}
-"""#),
-        FixtureSource(name: "frameworks/video", file: "Fixtures/Sources/Frameworks/FrameworkFixtures.swift", firstLine: 12, lastLine: 20, declaration: #"""
+}␞frameworks/video␟Fixtures/Sources/Frameworks/FrameworkFixtures.swift␟12␟20
 /// A video player over a title; the URL has no media, so Apple's view shows its empty state.
 public static let video = Fixture("frameworks/video", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
@@ -1388,9 +1249,7 @@ public static let video = Fixture("frameworks/video", size: CGSize(width: 320, h
             .probe("player")
     }
     .padding(16)
-}
-"""#),
-        FixtureSource(name: "frameworks/web", file: "Fixtures/Sources/Frameworks/FrameworkFixtures.swift", firstLine: 22, lastLine: 42, declaration: ##"""
+}␞frameworks/web␟Fixtures/Sources/Frameworks/FrameworkFixtures.swift␟22␟42
 /// A web view on a blank page.
 public static let web = Fixture("frameworks/web", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
@@ -1411,9 +1270,7 @@ public static let web = Fixture("frameworks/web", size: CGSize(width: 320, heigh
         .probe("web")
     }
     .padding(16)
-}
-"""##),
-        FixtureSource(name: "gauge/accessory", file: "Fixtures/Sources/Gauge/GaugeFixtures.swift", firstLine: 23, lastLine: 43, declaration: #"""
+}␞gauge/accessory␟Fixtures/Sources/Gauge/GaugeFixtures.swift␟23␟43
 public static let accessory = Fixture("gauge/accessory", size: CGSize(width: 320, height: 380)) {
     VStack(spacing: 20) {
         HStack(spacing: 14) {
@@ -1434,9 +1291,7 @@ public static let accessory = Fixture("gauge/accessory", size: CGSize(width: 320
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "gauge/basic", file: "Fixtures/Sources/Gauge/GaugeFixtures.swift", firstLine: 7, lastLine: 21, declaration: #"""
+}␞gauge/basic␟Fixtures/Sources/Gauge/GaugeFixtures.swift␟7␟21
 public static let basic = Fixture("gauge/basic", size: CGSize(width: 320, height: 560)) {
     VStack(spacing: 14) {
         Gauge(value: 0.4) { Text("Battery") }.probe("bare")
@@ -1451,15 +1306,9 @@ public static let basic = Fixture("gauge/basic", size: CGSize(width: 320, height
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "gesture/basic", file: "Fixtures/Sources/Gesture/GestureFixtures.swift", firstLine: 77, lastLine: 77, declaration: #"""
-public static let basic = Fixture("gesture/basic", size: CGSize(width: 320, height: 340), content: { GestureDemo() })
-"""#),
-        FixtureSource(name: "gesture/pinch", file: "Fixtures/Sources/Gesture/GestureFixtures.swift", firstLine: 78, lastLine: 78, declaration: #"""
-public static let pinch = Fixture("gesture/pinch", size: CGSize(width: 320, height: 240), content: { PinchDemo() })
-"""#),
-        FixtureSource(name: "gradient/basic", file: "Fixtures/Sources/Gradient/GradientFixtures.swift", firstLine: 6, lastLine: 22, declaration: #"""
+}␞gesture/basic␟Fixtures/Sources/Gesture/GestureFixtures.swift␟77␟77
+public static let basic = Fixture("gesture/basic", size: CGSize(width: 320, height: 340), content: { GestureDemo() })␞gesture/pinch␟Fixtures/Sources/Gesture/GestureFixtures.swift␟78␟78
+public static let pinch = Fixture("gesture/pinch", size: CGSize(width: 320, height: 240), content: { PinchDemo() })␞gradient/basic␟Fixtures/Sources/Gradient/GradientFixtures.swift␟6␟22
 public static let basic = Fixture("gradient/basic", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 16) {
         HStack(spacing: 16) {
@@ -1476,9 +1325,7 @@ public static let basic = Fixture("gradient/basic", size: CGSize(width: 320, hei
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "gradient/corners", file: "Fixtures/Sources/Gradient/GradientFixtures.swift", firstLine: 48, lastLine: 79, declaration: #"""
+}␞gradient/corners␟Fixtures/Sources/Gradient/GradientFixtures.swift␟48␟79
 /// Corners (sw-gradients): an elliptical gradient (the end fraction 0.5 touches the edges),
 /// a mesh gradient smooth and flat, `in(_:)` pinning the frame, `opacity` and `.secondary`
 /// fading, a symbol and a template image under a gradient foreground style.
@@ -1510,9 +1357,7 @@ public static let corners = Fixture("gradient/corners", size: CGSize(width: 360,
         }
         .probe("row2")
     }
-}
-"""#),
-        FixtureSource(name: "gradient/text", file: "Fixtures/Sources/Gradient/GradientFixtures.swift", firstLine: 24, lastLine: 46, declaration: #"""
+}␞gradient/text␟Fixtures/Sources/Gradient/GradientFixtures.swift␟24␟46
 /// Gradient foreground styles on text and gradient shadings in a Canvas.
 public static let text = Fixture("gradient/text", size: CGSize(width: 320, height: 180)) {
     VStack(spacing: 16) {
@@ -1535,9 +1380,7 @@ public static let text = Fixture("gradient/text", size: CGSize(width: 320, heigh
         .probe("canvas")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "grid/alignment", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 66, lastLine: 93, declaration: #"""
+}␞grid/alignment␟Fixtures/Sources/Grid/GridFixtures.swift␟66␟93
 /// Grid alignment across rows and columns.
 public static let alignment = Fixture("grid/alignment", size: CGSize(width: 320, height: 200)) {
     HStack(alignment: .top, spacing: 16) {
@@ -1565,9 +1408,7 @@ public static let alignment = Fixture("grid/alignment", size: CGSize(width: 320,
         .probe("center")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "grid/basic", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 7, lastLine: 27, declaration: #"""
+}␞grid/basic␟Fixtures/Sources/Grid/GridFixtures.swift␟7␟27
 /// Cells of different widths and heights: columns as wide as their widest cell, rows as tall as their tallest.
 public static let basic = Fixture("grid/basic", size: CGSize(width: 320, height: 200)) {
     Grid {
@@ -1588,9 +1429,7 @@ public static let basic = Fixture("grid/basic", size: CGSize(width: 320, height:
         }
     }
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "grid/flexible", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 95, lastLine: 111, declaration: #"""
+}␞grid/flexible␟Fixtures/Sources/Grid/GridFixtures.swift␟95␟111
 /// Flexible cells share the space a frame gives the grid.
 public static let flexible = Fixture("grid/flexible", size: CGSize(width: 320, height: 200)) {
     Grid {
@@ -1607,9 +1446,7 @@ public static let flexible = Fixture("grid/flexible", size: CGSize(width: 320, h
     }
     .frame(width: 280)
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "grid/growing-spans", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 113, lastLine: 132, declaration: #"""
+}␞grid/growing-spans␟Fixtures/Sources/Grid/GridFixtures.swift␟113␟132
 /// Rows with more cells than the widest earlier row, combined with spans (sw-custom-layout).
 public static let growingSpans = Fixture("grid/growing-spans", size: CGSize(width: 320, height: 200)) {
     Grid(horizontalSpacing: 10, verticalSpacing: 10) {
@@ -1629,9 +1466,7 @@ public static let growingSpans = Fixture("grid/growing-spans", size: CGSize(widt
         }
     }
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "grid/modifiers", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 44, lastLine: 64, declaration: #"""
+}␞grid/modifiers␟Fixtures/Sources/Grid/GridFixtures.swift␟44␟64
 /// Cell modifiers: a two-column span, per-column alignment, an anchor, unsized axes, and a
 /// non-row child spanning every column.
 public static let modifiers = Fixture("grid/modifiers", size: CGSize(width: 320, height: 240)) {
@@ -1652,9 +1487,7 @@ public static let modifiers = Fixture("grid/modifiers", size: CGSize(width: 320,
         }
     }
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "grid/spacing", file: "Fixtures/Sources/Grid/GridFixtures.swift", firstLine: 29, lastLine: 42, declaration: #"""
+}␞grid/spacing␟Fixtures/Sources/Grid/GridFixtures.swift␟29␟42
 /// Explicit spacings and a top-leading alignment.
 public static let spacing = Fixture("grid/spacing", size: CGSize(width: 320, height: 200)) {
     Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 4) {
@@ -1668,9 +1501,7 @@ public static let spacing = Fixture("grid/spacing", size: CGSize(width: 320, hei
         }
     }
     .probe("grid")
-}
-"""#),
-        FixtureSource(name: "groupbox/basic", file: "Fixtures/Sources/GroupBox/GroupBoxFixtures.swift", firstLine: 7, lastLine: 26, declaration: #"""
+}␞groupbox/basic␟Fixtures/Sources/GroupBox/GroupBoxFixtures.swift␟7␟26
 public static let basic = Fixture("groupbox/basic", size: CGSize(width: 320, height: 400)) {
     VStack(spacing: 12) {
         GroupBox("Settings") {
@@ -1690,12 +1521,8 @@ public static let basic = Fixture("groupbox/basic", size: CGSize(width: 320, hei
         .probe("outer")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "hover/basic", file: "Fixtures/Sources/Hover/HoverFixtures.swift", firstLine: 46, lastLine: 46, declaration: #"""
-public static let basic = Fixture("hover/basic", size: CGSize(width: 320, height: 240), content: { HoverDemo() })
-"""#),
-        FixtureSource(name: "image/aspect-ratio", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 61, lastLine: 85, declaration: #"""
+}␞hover/basic␟Fixtures/Sources/Hover/HoverFixtures.swift␟46␟46
+public static let basic = Fixture("hover/basic", size: CGSize(width: 320, height: 240), content: { HoverDemo() })␞image/aspect-ratio␟Fixtures/Sources/Image/ImageFixtures.swift␟61␟85
 /// `aspectRatio` / `scaledToFit` / `scaledToFill` with full, partial and no proposals, on
 /// resizable and rigid images and on a colour.
 public static let aspectRatio = Fixture("image/aspect-ratio", size: CGSize(width: 400, height: 340)) {
@@ -1720,9 +1547,7 @@ public static let aspectRatio = Fixture("image/aspect-ratio", size: CGSize(width
         Color.blue.aspectRatio(2, contentMode: .fit).probe("colorRatio").frame(width: 100, height: 100).probe("colorRatioFrame")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "image/corners", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 169, lastLine: 204, declaration: #"""
+}␞image/corners␟Fixtures/Sources/Image/ImageFixtures.swift␟169␟204
 /// Corners (sw-images): vector sets (an SVG and a PDF, 40 × 30 points: natural size and
 /// resized), an image drawn by a `GraphicsContext` closure (natural, resized, as a template),
 /// colour effects on a catalog image, and the placeholder of a redacted catalog image.
@@ -1758,9 +1583,7 @@ public static let corners = Fixture("image/corners", size: CGSize(width: 420, he
         }
         .probe("row2")
     }
-}.rasterized()
-"""#),
-        FixtureSource(name: "image/intrinsic", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 15, lastLine: 36, declaration: #"""
+}.rasterized()␞image/intrinsic␟Fixtures/Sources/Image/ImageFixtures.swift␟15␟36
 /// Intrinsic sizes: pixels ÷ scale for 1×+2×, 2×-only and JPEG sets; folder namespaces; the
 /// mac idiom over universal; the light appearance; a missing name is 0 × 0.
 public static let intrinsic = Fixture("image/intrinsic", size: CGSize(width: 300, height: 200)) {
@@ -1782,9 +1605,7 @@ public static let intrinsic = Fixture("image/intrinsic", size: CGSize(width: 300
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "image/resizable", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 38, lastLine: 59, declaration: #"""
+}␞image/resizable␟Fixtures/Sources/Image/ImageFixtures.swift␟38␟59
 /// `resizable()` takes the proposal; a non-resizable image keeps its size, centred in and
 /// overflowing a smaller frame unless clipped.
 public static let resizable = Fixture("image/resizable", size: CGSize(width: 300, height: 200)) {
@@ -1806,9 +1627,7 @@ public static let resizable = Fixture("image/resizable", size: CGSize(width: 300
         Image("swatch").resizable().padding(10).background(Color.yellow).frame(width: 120, height: 60).probe("padded")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "image/stack-spacing", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 103, lastLine: 132, declaration: #"""
+}␞image/stack-spacing␟Fixtures/Sources/Image/ImageFixtures.swift␟103␟132
 /// Images are plain views for spacing (8 pt) and alignment (baseline at the bottom edge).
 public static let stackSpacing = Fixture("image/stack-spacing", size: CGSize(width: 300, height: 280)) {
     VStack(alignment: .leading, spacing: 0) {
@@ -1838,9 +1657,7 @@ public static let stackSpacing = Fixture("image/stack-spacing", size: CGSize(wid
         .probe("lastBaseline")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "image/swap", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 152, lastLine: 167, declaration: #"""
+}␞image/swap␟Fixtures/Sources/Image/ImageFixtures.swift␟152␟167
 /// Behaviour: the layout follows the image a name resolves to, including a missing one.
 public static let swap = Fixture(
     "image/swap", size: CGSize(width: 300, height: 200),
@@ -1856,9 +1673,7 @@ public static let swap = Fixture(
         Text("Hg").probe("text")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "image/template", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 87, lastLine: 101, declaration: #"""
+}␞image/template␟Fixtures/Sources/Image/ImageFixtures.swift␟87␟101
 /// Template images take the foreground colour (primary by default); `renderingMode` forces
 /// either mode; opacity applies on top.
 public static let template = Fixture("image/template", size: CGSize(width: 400, height: 120)) {
@@ -1873,9 +1688,7 @@ public static let template = Fixture("image/template", size: CGSize(width: 400, 
         Image("icon").opacity(0.5).probe("faded")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "image/tiling", file: "Fixtures/Sources/Image/ImageFixtures.swift", firstLine: 134, lastLine: 150, declaration: #"""
+}␞image/tiling␟Fixtures/Sources/Image/ImageFixtures.swift␟134␟150
 /// Cap insets (nine-part stretching and tiling), whole-image tiling and nearest-neighbour
 /// interpolation; the frames are fixed, the pixels are the test.
 public static let tiling = Fixture("image/tiling", size: CGSize(width: 300, height: 200)) {
@@ -1892,9 +1705,7 @@ public static let tiling = Fixture("image/tiling", size: CGSize(width: 300, heig
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "ios/alert/basic", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 148, lastLine: 165, declaration: #"""
+}␞ios/alert/basic␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟148␟165
 /// The alert: title, message, a destructive and a cancel button.
 public static let alert = Fixture(
     "ios/alert/basic", size: phone,
@@ -1912,9 +1723,7 @@ public static let alert = Fixture(
         Text("This cannot be undone.")
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/alert/stacked", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 167, lastLine: 186, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/alert/stacked␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟167␟186
 /// An alert with three buttons and a long title (sw-ios-presentation-rest): iOS stacks the
 /// buttons one per row and wraps the title.
 public static let alertStacked = Fixture(
@@ -1934,9 +1743,7 @@ public static let alertStacked = Fixture(
         Text("Choose what to do before closing.")
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/button/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 72, lastLine: 87, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/button/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟72␟87
 public static let button = Fixture("ios/button/basic", size: CGSize(width: 320, height: 320)) {
     VStack(alignment: .leading, spacing: 12) {
         Button("OK") {}.probe("plain")
@@ -1952,9 +1759,7 @@ public static let button = Fixture("ios/button/basic", size: CGSize(width: 320, 
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/button/looks", file: "Fixtures/Sources/iOS/IOSControlsFixtures.swift", firstLine: 78, lastLine: 99, declaration: #"""
+}.platform(.iOS)␞ios/button/looks␟Fixtures/Sources/iOS/IOSControlsFixtures.swift␟78␟99
 /// Control sizes, roles and the disabled look of bordered and prominent buttons
 /// (Docs/elements/Button.md, "iOS").
 public static let buttonLooks = Fixture("ios/button/looks", size: CGSize(width: 320, height: 520)) {
@@ -1976,15 +1781,11 @@ public static let buttonLooks = Fixture("ios/button/looks", size: CGSize(width: 
         Button("Mini") {}.buttonStyle(.borderedProminent).controlSize(.mini).probe("prominentMini")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/color/system", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 26, lastLine: 29, declaration: #"""
+}.platform(.iOS)␞ios/color/system␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟26␟29
 /// The light palette (iOS 26 shares most of macOS 26's values; measured rather than assumed).
 public static let systemColors = Fixture("ios/color/system", size: CGSize(width: 400, height: 240)) {
     systemColorGrid()
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/controls/settings", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 160, lastLine: 179, declaration: #"""
+}.platform(.iOS)␞ios/controls/settings␟Fixtures/Sources/iOS/IOSFixtures.swift␟160␟179
 /// A settings screen: the controls the landing page demonstrates in the iOS look.
 public static let settings = Fixture("ios/controls/settings", size: CGSize(width: 320, height: 480)) {
     VStack(alignment: .leading, spacing: 16) {
@@ -2004,9 +1805,7 @@ public static let settings = Fixture("ios/controls/settings", size: CGSize(width
     }
     .padding()
     .probe("screen")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/dark/controls", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 49, lastLine: 69, declaration: #"""
+}.platform(.iOS)␞ios/dark/controls␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟49␟69
 public static let darkControls = Fixture("ios/dark/controls", size: CGSize(width: 320, height: 560)) {
     VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 12) {
@@ -2027,9 +1826,7 @@ public static let darkControls = Fixture("ios/dark/controls", size: CGSize(width
         Picker("Size", selection: .constant(1)) { Text("Small").tag(1); Text("Medium").tag(2) }.pickerStyle(.segmented).probe("segmented")
     }
     .probe("stack")
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/form", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 92, lastLine: 109, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/form␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟92␟109
 public static let darkForm = Fixture("ios/dark/form", size: CGSize(width: 320, height: 480)) {
     Form {
         Section("Account") {
@@ -2047,9 +1844,7 @@ public static let darkForm = Fixture("ios/dark/form", size: CGSize(width: 320, h
         }
     }
     .probe("form")
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/list", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 71, lastLine: 81, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/list␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟71␟81
 public static let darkList = Fixture("ios/dark/list", size: CGSize(width: 320, height: 400)) {
     List {
         Text("Apple").probe("row1")
@@ -2060,9 +1855,7 @@ public static let darkList = Fixture("ios/dark/list", size: CGSize(width: 320, h
         }
     }
     .probe("list")
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/list-plain", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 83, lastLine: 90, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/list-plain␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟83␟90
 public static let darkListPlain = Fixture("ios/dark/list-plain", size: CGSize(width: 320, height: 240)) {
     List {
         Text("Apple").probe("row1")
@@ -2070,9 +1863,7 @@ public static let darkListPlain = Fixture("ios/dark/list-plain", size: CGSize(wi
     }
     .listStyle(.plain)
     .probe("list")
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/nav", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 111, lastLine: 135, declaration: ##"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/nav␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟111␟135
 /// The bar over a list in the dark style, then pushed: the dark back button.
 public static let darkNavigation = Fixture(
     "ios/dark/nav", size: CGSize(width: 320, height: 400),
@@ -2097,21 +1888,15 @@ public static let darkNavigation = Fixture(
         .probe("list")
     }
     .probe("nav")
-}.platform(.iOS).colorScheme(.dark)
-"""##),
-        FixtureSource(name: "ios/dark/representable-controls", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 616, lastLine: 620, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/representable-controls␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟616␟620
 /// The controls in the dark appearance: the environment's colour scheme reaches the hosted
 /// views as their user interface style.
 public static let darkControls = Fixture("ios/dark/representable-controls", size: CGSize(width: 320, height: 320)) {
     controlsContent()
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/system-colors", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 31, lastLine: 33, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/system-colors␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟31␟33
 public static let darkSystemColors = Fixture("ios/dark/system-colors", size: CGSize(width: 400, height: 240)) {
     systemColorGrid()
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/dark/text", file: "Fixtures/Sources/iOS/IOSDarkFixtures.swift", firstLine: 35, lastLine: 47, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/dark/text␟Fixtures/Sources/iOS/IOSDarkFixtures.swift␟35␟47
 public static let darkText = Fixture("ios/dark/text", size: CGSize(width: 320, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("Hello").probe("primary")
@@ -2124,9 +1909,7 @@ public static let darkText = Fixture("ios/dark/text", size: CGSize(width: 320, h
         Text("Hello").underline().probe("underlined")
     }
     .probe("stack")
-}.platform(.iOS).colorScheme(.dark)
-"""#),
-        FixtureSource(name: "ios/datepicker/compact", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 288, lastLine: 298, declaration: #"""
+}.platform(.iOS).colorScheme(.dark)␞ios/datepicker/compact␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟288␟298
 /// The compact date picker in a form: date, date and time, time; the tinted pills.
 public static let datePicker = Fixture("ios/datepicker/compact", size: CGSize(width: 375, height: 360)) {
     Form {
@@ -2137,9 +1920,7 @@ public static let datePicker = Fixture("ios/datepicker/compact", size: CGSize(wi
     }
     .environment(\.timeZone, utc)
     .probe("form")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/datepicker/wheel", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 300, lastLine: 309, declaration: #"""
+}.platform(.iOS)␞ios/datepicker/wheel␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟300␟309
 /// A list with a selection binding: the selected row's look after a step selects it.
 /// The wheel style (iOS only): the date's three columns and the time's, captured as the window.
 public static let dateWheel = Fixture("ios/datepicker/wheel", size: CGSize(width: 375, height: 520)) {
@@ -2149,9 +1930,7 @@ public static let dateWheel = Fixture("ios/datepicker/wheel", size: CGSize(width
     }
     .environment(\.timeZone, utc)
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/dialog/basic", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 222, lastLine: 241, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/dialog/basic␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟222␟241
 /// The confirmation dialog: a titled action sheet with three actions and a cancel button.
 public static let dialog = Fixture(
     "ios/dialog/basic", size: phone,
@@ -2171,9 +1950,7 @@ public static let dialog = Fixture(
         Text("Choose what to do with the item.")
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/form/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 181, lastLine: 199, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/form/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟181␟199
 /// A grouped form: sections with headers, the rows the settings screen uses.
 public static let form = Fixture("ios/form/basic", size: CGSize(width: 320, height: 520)) {
     Form {
@@ -2192,9 +1969,7 @@ public static let form = Fixture("ios/form/basic", size: CGSize(width: 320, heig
         }
     }
     .probe("form")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/label/basic", file: "Fixtures/Sources/iOS/IOSSymbolFixtures.swift", firstLine: 34, lastLine: 42, declaration: #"""
+}.platform(.iOS)␞ios/label/basic␟Fixtures/Sources/iOS/IOSSymbolFixtures.swift␟34␟42
 public static let labels = Fixture("ios/label/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
         Label { Text("Wi-Fi").probe("title") } icon: { Image(systemName: "wifi").probe("icon") }.probe("label")
@@ -2203,9 +1978,7 @@ public static let labels = Fixture("ios/label/basic", size: CGSize(width: 320, h
         Label("Wi-Fi", systemImage: "wifi").labelStyle(.titleOnly).probe("titleOnly")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/label/list", file: "Fixtures/Sources/iOS/IOSSymbolFixtures.swift", firstLine: 44, lastLine: 54, declaration: #"""
+}.platform(.iOS)␞ios/label/list␟Fixtures/Sources/iOS/IOSSymbolFixtures.swift␟44␟54
 public static let labelRows = Fixture("ios/label/list", size: CGSize(width: 320, height: 300)) {
     List {
         Label { Text("Wi-Fi").probe("title1") } icon: { Image(systemName: "wifi").probe("icon1") }.probe("row1")
@@ -2216,9 +1989,7 @@ public static let labelRows = Fixture("ios/label/list", size: CGSize(width: 320,
         .probe("row3")
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/layout/basics", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 28, lastLine: 38, declaration: #"""
+}.platform(.iOS)␞ios/layout/basics␟Fixtures/Sources/iOS/IOSFixtures.swift␟28␟38
 /// Default padding, stack spacing between texts and to plain views, the divider.
 public static let layoutBasics = Fixture("ios/layout/basics", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 0) {
@@ -2229,9 +2000,7 @@ public static let layoutBasics = Fixture("ios/layout/basics", size: CGSize(width
         Divider().probe("divider")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/layout/controls", file: "Fixtures/Sources/iOS/IOSControlsFixtures.swift", firstLine: 42, lastLine: 57, declaration: #"""
+}.platform(.iOS)␞ios/layout/controls␟Fixtures/Sources/iOS/IOSControlsFixtures.swift␟42␟57
 /// Default `VStack` spacing between controls and text.
 public static let controlSpacing = Fixture("ios/layout/controls", size: CGSize(width: 320, height: 480)) {
     VStack {
@@ -2247,9 +2016,7 @@ public static let controlSpacing = Fixture("ios/layout/controls", size: CGSize(w
         Text("Hello").probe("textBelow")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 201, lastLine: 212, declaration: #"""
+}.platform(.iOS)␞ios/list/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟201␟212
 /// A list: plain rows, a section with a header, a row with a detail on the right.
 public static let list = Fixture("ios/list/basic", size: CGSize(width: 320, height: 400)) {
     List {
@@ -2261,9 +2028,7 @@ public static let list = Fixture("ios/list/basic", size: CGSize(width: 320, heig
         }
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/compact", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 44, lastLine: 60, declaration: #"""
+}.platform(.iOS)␞ios/list/compact␟Fixtures/Sources/List/ListLooksFixtures.swift␟44␟60
 /// `listSectionSpacing(.compact)` between headed sections, and a custom spacing above a
 /// header-less card (sw-list-looks-rest): measured on the simulator.
 public static let compactSections = Fixture("ios/list/compact", size: CGSize(width: 320, height: 400)) {
@@ -2280,9 +2045,7 @@ public static let compactSections = Fixture("ios/list/compact", size: CGSize(wid
     }
     .fixtureCompactSections()
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/editing", file: "Fixtures/Sources/iOS/IOSListEditingFixtures.swift", firstLine: 15, lastLine: 41, declaration: #"""
+}.platform(.iOS)␞ios/list/editing␟Fixtures/Sources/iOS/IOSListEditingFixtures.swift␟15␟41
 /// Edit mode: deletable and movable rows, then deletable-only rows, then plain rows.
 public static let editing = Fixture(
     "ios/list/editing", size: CGSize(width: 320, height: 420),
@@ -2309,9 +2072,7 @@ public static let editing = Fixture(
     }
     .fixtureEditModeActive()
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/footer", file: "Fixtures/Sources/iOS/IOSControlsFixtures.swift", firstLine: 59, lastLine: 76, declaration: #"""
+}.platform(.iOS)␞ios/list/footer␟Fixtures/Sources/iOS/IOSControlsFixtures.swift␟59␟76
 /// Section footers in the grouped and plain looks.
 public static let listFooter = Fixture("ios/list/footer", size: CGSize(width: 320, height: 400)) {
     List {
@@ -2329,9 +2090,7 @@ public static let listFooter = Fixture("ios/list/footer", size: CGSize(width: 32
         }
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/footer-header", file: "Fixtures/Sources/iOS/IOSPickersFixtures.swift", firstLine: 23, lastLine: 36, declaration: #"""
+}.platform(.iOS)␞ios/list/footer-header␟Fixtures/Sources/iOS/IOSPickersFixtures.swift␟23␟36
 /// A footer followed by the next section's header.
 public static let listFooterHeader = Fixture("ios/list/footer-header", size: CGSize(width: 320, height: 400)) {
     List {
@@ -2345,9 +2104,7 @@ public static let listFooterHeader = Fixture("ios/list/footer-header", size: CGS
         }
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/multiselect", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 207, lastLine: 220, declaration: #"""
+}.platform(.iOS)␞ios/list/multiselect␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟207␟220
 /// Multiple selection in edit mode: the selection circles, two rows checked by a step.
 public static let multipleSelection = Fixture(
     "ios/list/multiselect", size: CGSize(width: 375, height: 360),
@@ -2361,9 +2118,7 @@ public static let multipleSelection = Fixture(
     }
     .fixtureEditModeActive()
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/plain", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 214, lastLine: 223, declaration: #"""
+}.platform(.iOS)␞ios/list/plain␟Fixtures/Sources/iOS/IOSFixtures.swift␟214␟223
 /// The same rows in the plain list style.
 public static let listPlain = Fixture("ios/list/plain", size: CGSize(width: 320, height: 300)) {
     List {
@@ -2373,9 +2128,7 @@ public static let listPlain = Fixture("ios/list/plain", size: CGSize(width: 320,
     }
     .listStyle(.plain)
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/sectionspacing", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 62, lastLine: 76, declaration: #"""
+}.platform(.iOS)␞ios/list/sectionspacing␟Fixtures/Sources/List/ListLooksFixtures.swift␟62␟76
 public static let customSections = Fixture("ios/list/sectionspacing", size: CGSize(width: 320, height: 400)) {
     List {
         Section("First") {
@@ -2390,9 +2143,7 @@ public static let customSections = Fixture("ios/list/sectionspacing", size: CGSi
     }
     .fixtureSectionSpacing(40)
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/selection", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 311, lastLine: 322, declaration: #"""
+}.platform(.iOS)␞ios/list/selection␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟311␟322
 public static let listSelection = Fixture(
     "ios/list/selection", size: CGSize(width: 375, height: 360),
     model: { IOSPresentationModel() },
@@ -2404,9 +2155,7 @@ public static let listSelection = Fixture(
         Text("Third").tag(3).probe("third")
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/list/spacing", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 28, lastLine: 42, declaration: #"""
+}.platform(.iOS)␞ios/list/spacing␟Fixtures/Sources/List/ListLooksFixtures.swift␟28␟42
 /// `listRowSpacing` and `listSectionSpacing` are iOS API: measured on the simulator.
 public static let spacing = Fixture("ios/list/spacing", size: CGSize(width: 320, height: 400)) {
     List {
@@ -2421,9 +2170,7 @@ public static let spacing = Fixture("ios/list/spacing", size: CGSize(width: 320,
     }
     .fixtureListSpacing(row: 12, section: 30)
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/menu/basic", file: "Fixtures/Sources/iOS/IOSPickersFixtures.swift", firstLine: 7, lastLine: 21, declaration: #"""
+}.platform(.iOS)␞ios/menu/basic␟Fixtures/Sources/iOS/IOSPickersFixtures.swift␟7␟21
 /// Menu buttons: the automatic look, the button style, a hidden indicator, in a row with text.
 public static let menu = Fixture("ios/menu/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -2438,9 +2185,7 @@ public static let menu = Fixture("ios/menu/basic", size: CGSize(width: 320, heig
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 225, lastLine: 236, declaration: #"""
+}.platform(.iOS)␞ios/nav/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟225␟236
 /// A navigation stack with a large title over a list.
 public static let navigation = Fixture("ios/nav/basic", size: CGSize(width: 320, height: 480)) {
     NavigationStack {
@@ -2452,9 +2197,7 @@ public static let navigation = Fixture("ios/nav/basic", size: CGSize(width: 320,
         .probe("list")
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/ignores", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 385, lastLine: 411, declaration: #"""
+}.platform(.iOS)␞ios/nav/ignores␟Fixtures/Sources/iOS/IOSFixtures.swift␟385␟411
 /// Behaviour: a scroll view ignoring the top safe area under a large title fills the whole
 /// stack, its content starting under the bar.
 public static let navigationIgnores = Fixture(
@@ -2481,9 +2224,7 @@ public static let navigationIgnores = Fixture(
         }
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/inline", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 238, lastLine: 249, declaration: ##"""
+}.platform(.iOS)␞ios/nav/inline␟Fixtures/Sources/iOS/IOSFixtures.swift␟238␟249
 /// The same with an inline title.
 public static let navigationInline = Fixture("ios/nav/inline", size: CGSize(width: 320, height: 300)) {
     NavigationStack {
@@ -2495,9 +2236,7 @@ public static let navigationInline = Fixture("ios/nav/inline", size: CGSize(widt
             .probe("list")
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/nav/list-scroll", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 359, lastLine: 383, declaration: #"""
+}.platform(.iOS)␞ios/nav/list-scroll␟Fixtures/Sources/iOS/IOSFixtures.swift␟359␟383
 /// Behaviour: a `List` under a large title scrolls under the bar and collapses it.
 public static let navigationListScroll = Fixture(
     "ios/nav/list-scroll", size: CGSize(width: 320, height: 400),
@@ -2522,9 +2261,7 @@ public static let navigationListScroll = Fixture(
         }
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/push", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 251, lastLine: 272, declaration: #"""
+}.platform(.iOS)␞ios/nav/push␟Fixtures/Sources/iOS/IOSFixtures.swift␟251␟272
 /// Behaviour: a push through the path binding shows the detail under its own bar with a
 /// back button carrying the previous title; a pop returns to the root.
 public static let navigationPush = Fixture(
@@ -2546,9 +2283,7 @@ public static let navigationPush = Fixture(
         .probe("list")
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/push-inline", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 274, lastLine: 297, declaration: ##"""
+}.platform(.iOS)␞ios/nav/push-inline␟Fixtures/Sources/iOS/IOSFixtures.swift␟274␟297
 /// The pushed screen with an inline title over plain content.
 public static let navigationPushInline = Fixture(
     "ios/nav/push-inline", size: CGSize(width: 320, height: 480),
@@ -2572,9 +2307,7 @@ public static let navigationPushInline = Fixture(
         .probe("list")
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/nav/push-noback", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 299, lastLine: 319, declaration: #"""
+}.platform(.iOS)␞ios/nav/push-noback␟Fixtures/Sources/iOS/IOSFixtures.swift␟299␟319
 /// The pushed screen hides its back button and has no title of its own.
 public static let navigationPushNoBack = Fixture(
     "ios/nav/push-noback", size: CGSize(width: 320, height: 480),
@@ -2595,9 +2328,7 @@ public static let navigationPushNoBack = Fixture(
         .probe("list")
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/scroll", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 330, lastLine: 357, declaration: #"""
+}.platform(.iOS)␞ios/nav/scroll␟Fixtures/Sources/iOS/IOSFixtures.swift␟330␟357
 /// Behaviour: scrolling under a large title collapses the bar (a plain scroll view of rows).
 public static let navigationScroll = Fixture(
     "ios/nav/scroll", size: CGSize(width: 320, height: 400),
@@ -2625,9 +2356,7 @@ public static let navigationScroll = Fixture(
         }
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/nav/sizing", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 321, lastLine: 328, declaration: #"""
+}.platform(.iOS)␞ios/nav/sizing␟Fixtures/Sources/iOS/IOSFixtures.swift␟321␟328
 /// Sizing: a stack with a small root and no title, next to plain text.
 public static let navigationSizing = Fixture("ios/nav/sizing", size: CGSize(width: 320, height: 300)) {
     VStack(spacing: 8) {
@@ -2635,9 +2364,7 @@ public static let navigationSizing = Fixture("ios/nav/sizing", size: CGSize(widt
         Text("Row").probe("below")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/picker/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 133, lastLine: 158, declaration: #"""
+}.platform(.iOS)␞ios/picker/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟133␟158
 /// Picker: the menu default, segmented, hidden label.
 public static let picker = Fixture("ios/picker/basic", size: CGSize(width: 320, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -2663,9 +2390,7 @@ public static let picker = Fixture("ios/picker/basic", size: CGSize(width: 320, 
         .probe("segmentedNarrow")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/progress/basic", file: "Fixtures/Sources/iOS/IOSControlsFixtures.swift", firstLine: 7, lastLine: 22, declaration: #"""
+}.platform(.iOS)␞ios/progress/basic␟Fixtures/Sources/iOS/IOSControlsFixtures.swift␟7␟22
 /// Linear bars (determinate, indeterminate, labelled) and the ring / spinner.
 public static let progress = Fixture("ios/progress/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -2681,9 +2406,7 @@ public static let progress = Fixture("ios/progress/basic", size: CGSize(width: 3
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/controller", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 679, lastLine: 687, declaration: #"""
+}.platform(.iOS)␞ios/representable/controller␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟679␟687
 /// A view controller: in a 200 × 60 container and at its ideal size (its view has no
 /// intrinsic size; `preferredContentSize` is 80 × 40).
 public static let controller = Fixture("ios/representable/controller", size: CGSize(width: 320, height: 200)) {
@@ -2692,16 +2415,12 @@ public static let controller = Fixture("ios/representable/controller", size: CGS
         ControllerBox().fixedSize().probe("controllerIdeal")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/controls", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 610, lastLine: 614, declaration: #"""
+}.platform(.iOS)␞ios/representable/controls␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟610␟614
 /// Controls: a switch and a system button (intrinsic sizes on both axes) in a large
 /// container and at their ideal sizes, a text field (an intrinsic height only).
 public static let controls = Fixture("ios/representable/controls", size: CGSize(width: 320, height: 320)) {
     controlsContent()
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/form", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 780, lastLine: 794, declaration: #"""
+}.platform(.iOS)␞ios/representable/form␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟780␟794
 /// The same in a grouped form.
 public static let formRows = Fixture("ios/representable/form", size: CGSize(width: 320, height: 400)) {
     Form {
@@ -2716,9 +2435,7 @@ public static let formRows = Fixture("ios/representable/form", size: CGSize(widt
         }
     }
     .probe("form")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/grid", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 1110, lastLine: 1129, declaration: #"""
+}.platform(.iOS)␞ios/representable/grid␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟1110␟1129
 /// Representables in a `Grid`: labels and a switch as cells, a slider spanning two columns.
 public static let grid = Fixture("ios/representable/grid", size: CGSize(width: 320, height: 200)) {
     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
@@ -2738,54 +2455,38 @@ public static let grid = Fixture("ios/representable/grid", size: CGSize(width: 3
         }
     }
     .probe("grid")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingcells", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 998, lastLine: 1002, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingcells␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟998␟1002
 /// A table whose rows host SwiftUI through `UIHostingConfiguration`: default margins, custom
 /// margins with a background, and a minimum height.
 public static let hostingCells = Fixture("ios/representable/hostingcells", size: CGSize(width: 320, height: 300)) {
     HostingCellsTable().probe("table")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingcollection", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 754, lastLine: 757, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingcollection␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟754␟757
 /// Self-sizing collection list cells hosting 20, 60 and 100 pt colours.
 public static let hostingCollection = Fixture("ios/representable/hostingcollection", size: CGSize(width: 320, height: 300)) {
     HostingCollection().probe("collection")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingmargins", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 748, lastLine: 752, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingmargins␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟748␟752
 /// Hosted rows with a 60 pt colour under the default margins and no margins, a 20 pt colour
 /// with no margins (the 56 pt floor) and with 30 pt vertical margins.
 public static let hostingMargins = Fixture("ios/representable/hostingmargins", size: CGSize(width: 320, height: 300)) {
     HostingMarginsTable().probe("table")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingnav", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 730, lastLine: 733, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingnav␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟730␟733
 /// The hosted content's navigation title and toolbar item in the UIKit navigation bar.
 public static let hostingNavItem = Fixture("ios/representable/hostingnav", size: CGSize(width: 320, height: 200)) {
     HostingNavItemBox().probe("host")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingsafearea", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 969, lastLine: 973, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingsafearea␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟969␟973
 /// A hosting controller as a navigation controller's screen: the hosted SwiftUI content sees
 /// the bar's safe area (green below the bar, yellow under it).
 public static let hostingSafeArea = Fixture("ios/representable/hostingsafearea", size: CGSize(width: 320, height: 300)) {
     HostingNavBox().probe("host")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingsafearea-none", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 975, lastLine: 978, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingsafearea-none␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟975␟978
 /// The same with `safeAreaRegions` empty: the content ignores the bar.
 public static let hostingSafeAreaNone = Fixture("ios/representable/hostingsafearea-none", size: CGSize(width: 320, height: 300)) {
     HostingNavBox(regions: []).probe("host")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingsafearea-tabs", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 980, lastLine: 983, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingsafearea-tabs␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟980␟983
 /// A hosting controller as a tab: the tab bar's safe area at the bottom.
 public static let hostingSafeAreaTabs = Fixture("ios/representable/hostingsafearea-tabs", size: CGSize(width: 320, height: 300)) {
     HostingNavBox(tabs: true).probe("host")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingsizing", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 735, lastLine: 746, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingsizing␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟735␟746
 /// `sizingOptions.intrinsicContentSize`: the representable is the stack's fitting height,
 /// the hosted content's intrinsic size (40) plus the 30 pt red view; a step grows the content
 /// to 80 and the representable follows.
@@ -2797,26 +2498,20 @@ public static let hostingSizing = Fixture("ios/representable/hostingsizing", siz
     }
     .frame(width: 200)
     .probe("column")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hostingstate", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 759, lastLine: 765, declaration: #"""
+}.platform(.iOS)␞ios/representable/hostingstate␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟759␟765
 /// A step selects the first row: its configuration update handler rebuilds the hosted
 /// content for the selected state.
 public static let hostingState = Fixture("ios/representable/hostingstate", size: CGSize(width: 320, height: 200),
                                          model: { HostingStateModel() },
                                          steps: [FixtureStep("select") { $0.selected = true }, FixtureStep("deselect") { $0.selected = false }]) { model in
     HostingStateTable(model: model).probe("table")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/hover", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 708, lastLine: 713, declaration: #"""
+}.platform(.iOS)␞ios/representable/hover␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟708␟713
 /// Hover through the seam: the still is the golden; Playwright/representable-hover-probe.mjs
 /// moves the pointer over the view (it turns red, the cursor becomes a text beam) and the
 /// button (the pointer effect's cursor), then away.
 public static let hover = Fixture("ios/representable/hover", size: CGSize(width: 320, height: 200)) {
     HoverBox().frame(width: 200, height: 120).probe("box")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/label", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 577, lastLine: 588, declaration: #"""
+}.platform(.iOS)␞ios/representable/label␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟577␟588
 /// A label (an intrinsic size on both axes, UILabel's default priorities 251 / 750) under a
 /// proposal larger than it, one smaller, at its ideal size, and a wrapping label in a
 /// narrow container.
@@ -2828,9 +2523,7 @@ public static let label = Fixture("ios/representable/label", size: CGSize(width:
         VStack { LabelBox(text: "The quick brown fox jumps over the lazy dog", lines: 0).probe("wrap") }.frame(width: 120, height: 100)
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/lifecycle", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 827, lastLine: 846, declaration: #"""
+}.platform(.iOS)␞ios/representable/lifecycle␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟827␟846
 /// The order of a representable's calls: at first sight, after its identity changes (a new
 /// coordinator and view, the old view dismantled) and after it leaves the tree. A step
 /// mutates the model, the next copies the log into the view, which draws one bar per entry.
@@ -2850,9 +2543,7 @@ public static let lifecycle = Fixture("ios/representable/lifecycle", size: CGSiz
         }
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/list", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 767, lastLine: 778, declaration: #"""
+}.platform(.iOS)␞ios/representable/list␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟767␟778
 /// Representables as list rows: a hugging label, a switch, a plain view with a frame, next
 /// to a text row; the row pitch and the hosted views' frames.
 public static let listRows = Fixture("ios/representable/list", size: CGSize(width: 320, height: 360)) {
@@ -2864,9 +2555,7 @@ public static let listRows = Fixture("ios/representable/list", size: CGSize(widt
         FieldBox().probe("field")
     }
     .probe("list")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/measure-axes", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 1096, lastLine: 1108, declaration: #"""
+}.platform(.iOS)␞ios/representable/measure-axes␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟1096␟1108
 /// One axis intrinsic, the other not: a view with an intrinsic height only, in a container,
 /// at its ideal size and beside a text; a `sizeThatFits` mixing its own width with the
 /// view's intrinsic height.
@@ -2879,9 +2568,7 @@ public static let measureAxes = Fixture("ios/representable/measure-axes", size: 
         MixedBox().fixedSize().probe("mixedIdeal")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/measure-baselines", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 1085, lastLine: 1094, declaration: #"""
+}.platform(.iOS)␞ios/representable/measure-baselines␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟1085␟1094
 /// A hugging label's baselines at 12, 20 and 34 pt next to a text, on the first and last baselines.
 public static let measureBaselines = Fixture("ios/representable/measure-baselines", size: CGSize(width: 320, height: 260)) {
     VStack(alignment: .leading, spacing: 8) {
@@ -2891,9 +2578,7 @@ public static let measureBaselines = Fixture("ios/representable/measure-baseline
         HStack(alignment: .lastTextBaseline, spacing: 8) { Text("Hg").probe("textLast"); SizedLabelBox(size: 20).probe("labelLast") }.probe("rowLast")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/measure-controls", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 1060, lastLine: 1083, declaration: #"""
+}.platform(.iOS)␞ios/representable/measure-controls␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟1060␟1083
 /// The controls' alignment rects: UIKit's `alignmentRectInsets` and intrinsic sizes for a
 /// slider, stepper, segmented control, progress view, activity indicator, page control,
 /// a filled button and a compact date picker, in containers and at their ideal sizes.
@@ -2917,9 +2602,7 @@ public static let measureControls = Fixture("ios/representable/measure-controls"
         }.fixedSize().probe("datePicker")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/plain", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 566, lastLine: 575, declaration: #"""
+}.platform(.iOS)␞ios/representable/plain␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟566␟575
 /// A view without an intrinsic size: in a 200 × 60 container, at its ideal size, and in a
 /// row next to a text.
 public static let plain = Fixture("ios/representable/plain", size: CGSize(width: 320, height: 200)) {
@@ -2929,9 +2612,7 @@ public static let plain = Fixture("ios/representable/plain", size: CGSize(width:
         HStack { Text("Hg").probe("hText"); PlainBox().probe("hBox") }.frame(height: 30).probe("hRow")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/priorities", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 590, lastLine: 608, declaration: #"""
+}.platform(.iOS)␞ios/representable/priorities␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟590␟608
 /// The priorities that decide between the intrinsic size and the proposal: content hugging
 /// from 252 to 1000 under a larger proposal, compression resistance from 250 to 1000 under
 /// a smaller one.
@@ -2950,9 +2631,7 @@ public static let priorities = Fixture("ios/representable/priorities", size: CGS
         VStack { LabelBox(resistance: 1000).probe("squeeze1000") }.frame(width: 30, height: 10)
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/renderedimage", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 715, lastLine: 728, declaration: #"""
+}.platform(.iOS)␞ios/representable/renderedimage␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟715␟728
 /// `Image(uiImage:)` with an image an image renderer drew: at its size, resizable, tinted
 /// with `withTintColor`, as a UIKit template under a SwiftUI foreground style, and as a
 /// SwiftUI template.
@@ -2966,9 +2645,7 @@ public static let renderedImage = Fixture("ios/representable/renderedimage", siz
         Image(uiImage: image).renderingMode(.template).foregroundStyle(Color.purple).probe("swiftuiTemplate")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/safearea", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 921, lastLine: 932, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟921␟932
 /// A representable under an inline navigation bar: where SwiftUI places it and what safe
 /// area the UIKit view sees (green over the safe area, blue elsewhere).
 public static let safeArea = Fixture("ios/representable/safearea", size: CGSize(width: 320, height: 300)) {
@@ -2980,9 +2657,7 @@ public static let safeArea = Fixture("ios/representable/safearea", size: CGSize(
             #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-color", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 877, lastLine: 892, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-color␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟877␟892
 /// The control: a SwiftUI colour ignoring the safe area under the same bar, and one in a
 /// stack that does not.
 public static let safeAreaColor = Fixture("ios/representable/safearea-color", size: CGSize(width: 320, height: 300)) {
@@ -2998,9 +2673,7 @@ public static let safeAreaColor = Fixture("ios/representable/safearea-color", si
         #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-ignored", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 943, lastLine: 954, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-ignored␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟943␟954
 /// The representable told to ignore the safe area: it extends under the bar, and the safe
 /// area the view sees says whether the bar's inset still reaches it.
 public static let safeAreaIgnored = Fixture("ios/representable/safearea-ignored", size: CGSize(width: 320, height: 300)) {
@@ -3012,9 +2685,7 @@ public static let safeAreaIgnored = Fixture("ios/representable/safearea-ignored"
             #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-inset", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 894, lastLine: 907, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-inset␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟894␟907
 /// A safe area SwiftUI makes (`safeAreaInset` at the bottom) around a representable: whether
 /// the UIKit view extends into it and sees it as an inset.
 public static let safeAreaInset = Fixture("ios/representable/safearea-inset", size: CGSize(width: 320, height: 300)) {
@@ -3028,9 +2699,7 @@ public static let safeAreaInset = Fixture("ios/representable/safearea-inset", si
             #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-large", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 934, lastLine: 941, declaration: #"""
+}.platform(.iOS)␞ios/representable/safearea-large␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟934␟941
 /// The same under a large title.
 public static let safeAreaLarge = Fixture("ios/representable/safearea-large", size: CGSize(width: 320, height: 300)) {
     NavigationStack {
@@ -3038,9 +2707,7 @@ public static let safeAreaLarge = Fixture("ios/representable/safearea-large", si
             .navigationTitle("Settings")
     }
     .probe("nav")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/safearea-rule", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 848, lastLine: 875, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-rule␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟848␟875
 /// The rule for views away from the safe edge: a colour padded 10 from the top that ignores
 /// the safe area, one 10 below the top in a stack, and a scroll view in a row.
 public static let safeAreaRule = Fixture("ios/representable/safearea-rule", size: CGSize(width: 320, height: 300)) {
@@ -3068,9 +2735,7 @@ public static let safeAreaRule = Fixture("ios/representable/safearea-rule", size
         #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-scroll", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 956, lastLine: 967, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-scroll␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟956␟967
 /// A UIScrollView under the bar: whether it extends under it and where its content starts
 /// (the automatic content inset adjustment).
 public static let safeAreaScroll = Fixture("ios/representable/safearea-scroll", size: CGSize(width: 320, height: 300)) {
@@ -3082,9 +2747,7 @@ public static let safeAreaScroll = Fixture("ios/representable/safearea-scroll", 
             #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/safearea-scroll-ignored", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 909, lastLine: 919, declaration: ##"""
+}.platform(.iOS)␞ios/representable/safearea-scroll-ignored␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟909␟919
 /// A UIScrollView ignoring the safe area under the bar: the automatic content inset.
 public static let safeAreaScrollIgnored = Fixture("ios/representable/safearea-scroll-ignored", size: CGSize(width: 320, height: 300)) {
     NavigationStack {
@@ -3095,9 +2758,7 @@ public static let safeAreaScrollIgnored = Fixture("ios/representable/safearea-sc
             #endif
     }
     .probe("nav")
-}.platform(.iOS)
-"""##),
-        FixtureSource(name: "ios/representable/scroll", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 796, lastLine: 810, declaration: #"""
+}.platform(.iOS)␞ios/representable/scroll␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟796␟810
 /// Representables in a vertical scroll view's content, sized by the content's width.
 public static let scrollContent = Fixture("ios/representable/scroll", size: CGSize(width: 320, height: 300)) {
     ScrollView {
@@ -3112,9 +2773,7 @@ public static let scrollContent = Fixture("ios/representable/scroll", size: CGSi
         .probe("content")
     }
     .probe("scroll")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/sheet", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 125, lastLine: 145, declaration: #"""
+}.platform(.iOS)␞ios/representable/sheet␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟125␟145
 /// A representable inside a sheet (ix-containers left it here): the UIKit label sits in
 /// the sheet's content like any leaf.
 public static let sheetRepresentable = Fixture(
@@ -3135,9 +2794,7 @@ public static let sheetRepresentable = Fixture(
         
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/representable/sizing", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 633, lastLine: 657, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/representable/sizing␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟633␟657
 /// The representable's own `sizeThatFits`: a fixed size, the proposal's width, the ideal
 /// size when nothing is proposed, and how a representable aligns to a text baseline.
 public static let sizing = Fixture("ios/representable/sizing", size: CGSize(width: 320, height: 340)) {
@@ -3162,9 +2819,7 @@ public static let sizing = Fixture("ios/representable/sizing", size: CGSize(widt
         .probe("labelRow")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/spacing", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 659, lastLine: 677, declaration: #"""
+}.platform(.iOS)␞ios/representable/spacing␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟659␟677
 /// Stack spacing around representables: a label between texts in a column, a switch between
 /// texts in a row.
 public static let spacing = Fixture("ios/representable/spacing", size: CGSize(width: 320, height: 200)) {
@@ -3183,9 +2838,7 @@ public static let spacing = Fixture("ios/representable/spacing", size: CGSize(wi
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/traits", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 985, lastLine: 996, declaration: #"""
+}.platform(.iOS)␞ios/representable/traits␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟985␟996
 /// The environment as the hosted view's trait collection: the colour scheme, the dynamic
 /// type size, the layout direction and the size classes, each drawn as bar widths.
 public static let traits = Fixture("ios/representable/traits", size: CGSize(width: 320, height: 420)) {
@@ -3197,9 +2850,7 @@ public static let traits = Fixture("ios/representable/traits", size: CGSize(widt
         TraitBox().environment(\.horizontalSizeClass, .regular).probe("regular")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/update", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 689, lastLine: 698, declaration: #"""
+}.platform(.iOS)␞ios/representable/update␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟689␟698
 /// Updates reach the UIKit views: a longer text widens the label, the switch turns off.
 public static let update = Fixture("ios/representable/update", size: CGSize(width: 320, height: 200),
                                    model: { RepresentableModel() },
@@ -3209,9 +2860,7 @@ public static let update = Fixture("ios/representable/update", size: CGSize(widt
         SwitchBox(isOn: model.isOn).fixedSize().probe("switch")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/representable/wheel", file: "Fixtures/Sources/Representable/RepresentableFixtures.swift", firstLine: 812, lastLine: 825, declaration: #"""
+}.platform(.iOS)␞ios/representable/wheel␟Fixtures/Sources/Representable/RepresentableFixtures.swift␟812␟825
 /// A UIScrollView in a representable inside a SwiftUI scroll view: the still is the golden;
 /// Playwright/wheel-probe.mjs wheels over the inner one, then past its end into the outer.
 public static let wheel = Fixture("ios/representable/wheel", size: CGSize(width: 320, height: 300)) {
@@ -3225,9 +2874,7 @@ public static let wheel = Fixture("ios/representable/wheel", size: CGSize(width:
         .probe("content")
     }
     .probe("outer")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/scroll/geometry", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 257, lastLine: 264, declaration: #"""
+}.platform(.iOS)␞ios/scroll/geometry␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟257␟264
 /// The geometry fixture on iPhone: the safe area and the content margin as insets.
 public static let iosGeometry = Fixture(
     "ios/scroll/geometry", size: CGSize(width: 375, height: 667),
@@ -3235,9 +2882,7 @@ public static let iosGeometry = Fixture(
     steps: [FixtureStep("row10") { $0.target = 10 }]
 ) { model in
     GeometryRows(model: model)
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/scroll/position", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 244, lastLine: 255, declaration: #"""
+}.platform(.iOS)␞ios/scroll/position␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟244␟255
 /// The position fixture on iPhone (UIScrollView-backed, 40 pt rows so the content overflows
 /// the 666 pt viewport): the initial value, a set, a reader scroll.
 public static let iosPosition = Fixture(
@@ -3249,9 +2894,7 @@ public static let iosPosition = Fixture(
     ]
 ) { model in
     PositionedRows(model: model, rowHeight: 40)
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/search/active", file: "Fixtures/Sources/iOS/IOSSearchFixtures.swift", firstLine: 46, lastLine: 68, declaration: #"""
+}.platform(.iOS)␞ios/search/active␟Fixtures/Sources/iOS/IOSSearchFixtures.swift␟46␟68
 /// Presenting the search shows the suggestions and the scope bar; typing filters them.
 public static let active = Fixture(
     "ios/search/active", size: phone,
@@ -3274,9 +2917,7 @@ public static let active = Fixture(
             }
     }
     .probe("nav")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/search/basic", file: "Fixtures/Sources/iOS/IOSSearchFixtures.swift", firstLine: 37, lastLine: 44, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/search/basic␟Fixtures/Sources/iOS/IOSSearchFixtures.swift␟37␟44
 /// The field at rest under a large title.
 public static let basic = Fixture("ios/search/basic", size: phone) {
     NavigationStack {
@@ -3284,9 +2925,7 @@ public static let basic = Fixture("ios/search/basic", size: phone) {
             .searchable(text: .constant(""), prompt: "Find fruit")
     }
     .probe("nav")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/search/tokens", file: "Fixtures/Sources/iOS/IOSSearchFixtures.swift", firstLine: 70, lastLine: 79, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/search/tokens␟Fixtures/Sources/iOS/IOSSearchFixtures.swift␟70␟79
 /// Tokens in the field next to the text.
 public static let tokens = Fixture("ios/search/tokens", size: phone) {
     NavigationStack {
@@ -3296,9 +2935,7 @@ public static let tokens = Fixture("ios/search/tokens", size: phone) {
             }
     }
     .probe("nav")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/sheet/basic", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 42, lastLine: 54, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/sheet/basic␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟42␟54
 /// The default sheet (large detent): the dimmed window, the card's top corners and inset.
 public static let sheet = Fixture(
     "ios/sheet/basic", size: phone,
@@ -3311,9 +2948,7 @@ public static let sheet = Fixture(
     }
     .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) { SheetBody() }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/sheet/fullscreen", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 188, lastLine: 205, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/sheet/fullscreen␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟188␟205
 /// `fullScreenCover`: the cover fills the window, no card inset or dimming.
 public static let fullScreenCover = Fixture(
     "ios/sheet/fullscreen", size: phone,
@@ -3331,9 +2966,7 @@ public static let fullScreenCover = Fixture(
         }
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/sheet/medium", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 108, lastLine: 122, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/sheet/medium␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟108␟122
 /// A medium detent and a hidden drag indicator's opposite: the visible grabber.
 public static let sheetMedium = Fixture(
     "ios/sheet/medium", size: phone,
@@ -3348,9 +2981,7 @@ public static let sheetMedium = Fixture(
         SheetBody().presentationDetents([.medium]).presentationDragIndicator(.visible)
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/sheet/nav", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 56, lastLine: 81, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/sheet/nav␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟56␟81
 /// A `NavigationStack` inside a sheet, presented from one (sw-ios-sheet-nav, Scrumdinger's
 /// add screen): the sheet has a bar of its own, inline and untitled (`navigationTitle("")`),
 /// carrying its cancellation and confirmation items; the presenting stack's large title
@@ -3376,9 +3007,7 @@ public static let sheetNav = Fixture(
         }
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/sheet/nav-titled", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 83, lastLine: 106, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/sheet/nav-titled␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟83␟106
 /// The same sheet with a title: the sheet's inline bar shows it, the presenting bar's own
 /// title does not change.
 public static let sheetNavTitled = Fixture(
@@ -3402,9 +3031,7 @@ public static let sheetNavTitled = Fixture(
         }
     }
     .probe("stack")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/slider/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 89, lastLine: 100, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/slider/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟89␟100
 /// Slider: plain, with a label, stepped, disabled.
 public static let slider = Fixture("ios/slider/basic", size: CGSize(width: 320, height: 220)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -3416,9 +3043,7 @@ public static let slider = Fixture("ios/slider/basic", size: CGSize(width: 320, 
         Slider(value: .constant(0.5)).frame(width: 120).probe("narrow")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/stepper/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 102, lastLine: 115, declaration: #"""
+}.platform(.iOS)␞ios/stepper/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟102␟115
 /// Stepper: labelled, hidden label, disabled, next to text.
 public static let stepper = Fixture("ios/stepper/basic", size: CGSize(width: 320, height: 200)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -3432,9 +3057,7 @@ public static let stepper = Fixture("ios/stepper/basic", size: CGSize(width: 320
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/symbol/basic", file: "Fixtures/Sources/iOS/IOSSymbolFixtures.swift", firstLine: 7, lastLine: 32, declaration: #"""
+}.platform(.iOS)␞ios/symbol/basic␟Fixtures/Sources/iOS/IOSSymbolFixtures.swift␟7␟32
 public static let symbols = Fixture("ios/symbol/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 12) {
@@ -3460,9 +3083,7 @@ public static let symbols = Fixture("ios/symbol/basic", size: CGSize(width: 320,
         .probe("baseline")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/tabs/badges", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 264, lastLine: 275, declaration: #"""
+}.platform(.iOS)␞ios/tabs/badges␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟264␟275
 /// Five tabs with badges: a count on the second, a text on the fourth (the bar's slots
 /// narrow; badges sit on the symbols).
 public static let tabsBadges = Fixture("ios/tabs/badges", size: phone) {
@@ -3474,9 +3095,7 @@ public static let tabsBadges = Fixture("ios/tabs/badges", size: phone) {
         Tab("More", systemImage: "ellipsis", value: 4) { Text("More content") }
     }
     .probe("tabs")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/tabs/basic", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 243, lastLine: 253, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/tabs/basic␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟243␟253
 /// The tab bar: three tabs with symbols, the first selected. No step selects another: a
 /// programmatic selection change leaves iOS 26's pill raised as glass for seconds, so
 /// `ios/tabs/second` starts on the second tab instead.
@@ -3487,9 +3106,7 @@ public static let tabs = Fixture("ios/tabs/basic", size: phone) {
         Text("Settings content").tabItem { Label("Settings", systemImage: "gear") }.tag(2)
     }
     .probe("tabs")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/tabs/page", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 277, lastLine: 286, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/tabs/page␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟277␟286
 /// The page style on iPhone: three pages, the page indicator at the bottom.
 public static let tabsPage = Fixture("ios/tabs/page", size: phone) {
     TabView(selection: .constant(1)) {
@@ -3499,9 +3116,7 @@ public static let tabsPage = Fixture("ios/tabs/page", size: phone) {
     }
     .fixturePageTabStyle()
     .probe("tabs")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/tabs/second", file: "Fixtures/Sources/iOS/IOSPresentationFixtures.swift", firstLine: 255, lastLine: 262, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/tabs/second␟Fixtures/Sources/iOS/IOSPresentationFixtures.swift␟255␟262
 public static let tabsSecond = Fixture("ios/tabs/second", size: phone) {
     TabView(selection: .constant(1)) {
         Text("Home content").tabItem { Label("Home", systemImage: "house") }.tag(0)
@@ -3509,9 +3124,7 @@ public static let tabsSecond = Fixture("ios/tabs/second", size: phone) {
         Text("Settings content").tabItem { Label("Settings", systemImage: "gear") }.tag(2)
     }
     .probe("tabs")
-}.platform(.iOS).capturesWindow()
-"""#),
-        FixtureSource(name: "ios/text/bold-trait", file: "Fixtures/Sources/iOS/IOSControlsFixtures.swift", firstLine: 24, lastLine: 40, declaration: #"""
+}.platform(.iOS).capturesWindow()␞ios/text/bold-trait␟Fixtures/Sources/iOS/IOSControlsFixtures.swift␟24␟40
 /// The bold trait on every text style.
 public static let boldTrait = Fixture("ios/text/bold-trait", size: CGSize(width: 320, height: 480)) {
     VStack(alignment: .leading, spacing: 0) {
@@ -3528,14 +3141,10 @@ public static let boldTrait = Fixture("ios/text/bold-trait", size: CGSize(width:
         Text("Caption 2").font(.caption2).bold().probe("caption2")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/text/dynamic-ax4", file: "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift", firstLine: 39, lastLine: 41, declaration: #"""
+}.platform(.iOS)␞ios/text/dynamic-ax4␟Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift␟39␟41
 public static let accessibility4 = Fixture("ios/text/dynamic-ax4", size: CGSize(width: 340, height: 760)) {
     styles(.accessibility4, width: 320).probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/text/dynamic-clamped", file: "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift", firstLine: 55, lastLine: 66, declaration: #"""
+}.platform(.iOS)␞ios/text/dynamic-clamped␟Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift␟55␟66
 /// `dynamicTypeSize(...xLarge)` under an accessibility size clamps to xLarge; a nested
 /// `.xSmall` wins over the range.
 public static let clamped = Fixture("ios/text/dynamic-clamped", size: CGSize(width: 320, height: 160)) {
@@ -3547,19 +3156,13 @@ public static let clamped = Fixture("ios/text/dynamic-clamped", size: CGSize(wid
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .dynamicTypeSize(.accessibility4)
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/text/dynamic-xsmall", file: "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift", firstLine: 31, lastLine: 33, declaration: #"""
+}.platform(.iOS)␞ios/text/dynamic-xsmall␟Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift␟31␟33
 public static let xSmall = Fixture("ios/text/dynamic-xsmall", size: CGSize(width: 320, height: 300)) {
     styles(.xSmall, width: 300).probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/text/dynamic-xxxlarge", file: "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift", firstLine: 35, lastLine: 37, declaration: #"""
+}.platform(.iOS)␞ios/text/dynamic-xxxlarge␟Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift␟35␟37
 public static let xxxLarge = Fixture("ios/text/dynamic-xxxlarge", size: CGSize(width: 320, height: 440)) {
     styles(.xxxLarge, width: 300).probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/text/styles", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 8, lastLine: 26, declaration: #"""
+}.platform(.iOS)␞ios/text/styles␟Fixtures/Sources/iOS/IOSFixtures.swift␟8␟26
 /// Every text style, the default font and the bold trait.
 public static let textStyles = Fixture("ios/text/styles", size: CGSize(width: 400, height: 460)) {
     VStack(alignment: .leading, spacing: 8) {
@@ -3578,9 +3181,7 @@ public static let textStyles = Fixture("ios/text/styles", size: CGSize(width: 40
         Text("Bold").bold().probe("bold")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/textfield/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 117, lastLine: 131, declaration: #"""
+}.platform(.iOS)␞ios/textfield/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟117␟131
 /// TextField: the plain default, rounded border, empty with placeholder, secure, in a row.
 public static let textField = Fixture("ios/textfield/basic", size: CGSize(width: 320, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -3595,9 +3196,7 @@ public static let textField = Fixture("ios/textfield/basic", size: CGSize(width:
         .probe("row")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/textfield/vertical", file: "Fixtures/Sources/TextField/TextFieldFormsFixtures.swift", firstLine: 40, lastLine: 50, declaration: #"""
+}.platform(.iOS)␞ios/textfield/vertical␟Fixtures/Sources/TextField/TextFieldFormsFixtures.swift␟40␟50
 /// The vertical field on iPhone: plain (the default) and rounded, wrapped and short.
 public static let iosVertical = Fixture("ios/textfield/vertical", size: CGSize(width: 375, height: 667)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -3608,9 +3207,7 @@ public static let iosVertical = Fixture("ios/textfield/vertical", size: CGSize(w
     }
     .frame(maxHeight: .infinity, alignment: .top)   // the reserved field's height is approximate: nothing sits below it
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/toggle/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 40, lastLine: 55, declaration: #"""
+}.platform(.iOS)␞ios/toggle/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟40␟55
 /// The switch: on, off, custom label, baseline next to plain text, hidden label, disabled.
 public static let toggle = Fixture("ios/toggle/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -3626,9 +3223,7 @@ public static let toggle = Fixture("ios/toggle/basic", size: CGSize(width: 320, 
         Toggle("Enabled", isOn: .constant(true)).disabled(true).probe("disabled")
     }
     .probe("stack")
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "ios/unavailable/basic", file: "Fixtures/Sources/iOS/IOSFixtures.swift", firstLine: 57, lastLine: 70, declaration: #"""
+}.platform(.iOS)␞ios/unavailable/basic␟Fixtures/Sources/iOS/IOSFixtures.swift␟57␟70
 /// Button styles: the plain default, bordered, prominent, borderless, disabled, destructive.
 /// ContentUnavailableView on an iPhone (sw-content-unavailable): the symbol above the
 /// title, the column centred vertically; inside a list and a navigation stack too.
@@ -3642,9 +3237,7 @@ public static let unavailable = Fixture("ios/unavailable/basic", size: CGSize(wi
         .probe("list")
         ContentUnavailableView.search.frame(height: 158).probe("search")
     }
-}.platform(.iOS)
-"""#),
-        FixtureSource(name: "keyboard/basic", file: "Fixtures/Sources/Keyboard/KeyboardFixtures.swift", firstLine: 34, lastLine: 72, declaration: ##"""
+}.platform(.iOS)␞keyboard/basic␟Fixtures/Sources/Keyboard/KeyboardFixtures.swift␟34␟72
 public static let basic = Fixture(
     "keyboard/basic", size: CGSize(width: 360, height: 320),
     model: { KeyboardModel() },
@@ -3683,9 +3276,7 @@ public static let basic = Fixture(
         Text("Selected: \(model.selection.map { String($0) } ?? "none")").probe("selected")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "label/basic", file: "Fixtures/Sources/Label/LabelFixtures.swift", firstLine: 7, lastLine: 24, declaration: #"""
+}␞label/basic␟Fixtures/Sources/Label/LabelFixtures.swift␟7␟24
 public static let basic = Fixture("label/basic", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
         Label("Title", image: "icon").probe("label")
@@ -3703,9 +3294,7 @@ public static let basic = Fixture("label/basic", size: CGSize(width: 320, height
         Button(action: {}) { Label("Title", image: "icon").probe("buttonLabel") }.probe("button")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "label/corners", file: "Fixtures/Sources/Label/LabelFixtures.swift", firstLine: 26, lastLine: 46, declaration: #"""
+}␞label/corners␟Fixtures/Sources/Label/LabelFixtures.swift␟26␟46
 /// Corners (sw-label-forms): a two-line title (the icon aligns with the first line), a
 /// text-only icon, a label in a menu's label, and labelled content with formatted values and
 /// controls in a grouped form.
@@ -3726,9 +3315,7 @@ public static let corners = Fixture("label/corners", size: CGSize(width: 360, he
         .probe("form")
     }
     .padding(.top, 10)
-}
-"""#),
-        FixtureSource(name: "labeledcontent/basic", file: "Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift", firstLine: 7, lastLine: 19, declaration: #"""
+}␞labeledcontent/basic␟Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift␟7␟19
 public static let basic = Fixture("labeledcontent/basic", size: CGSize(width: 320, height: 260)) {
     VStack(spacing: 12) {
         LabeledContent("Name", value: "Corey").probe("value")
@@ -3741,9 +3328,7 @@ public static let basic = Fixture("labeledcontent/basic", size: CGSize(width: 32
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "labeledcontent/form", file: "Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift", firstLine: 21, lastLine: 28, declaration: #"""
+}␞labeledcontent/form␟Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift␟21␟28
 public static let form = Fixture("labeledcontent/form", size: CGSize(width: 360, height: 200)) {
     Form {
         LabeledContent("Name", value: "Corey").probe("value")
@@ -3751,9 +3336,7 @@ public static let form = Fixture("labeledcontent/form", size: CGSize(width: 360,
         TextField("Email", text: .constant("")).probe("field")
     }
     .probe("form")
-}
-"""#),
-        FixtureSource(name: "layout/alignment-guide", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 164, lastLine: 171, declaration: #"""
+}␞layout/alignment-guide␟Fixtures/Sources/Layout/LayoutFixtures.swift␟164␟171
 public static let alignmentGuide = Fixture("layout/alignment-guide", size: CGSize(width: 300, height: 200)) {
     VStack(alignment: .leading, spacing: 4) {
         box(.red, 100, 20).alignmentGuide(.leading) { $0[.trailing] }.probe("a")
@@ -3761,9 +3344,7 @@ public static let alignmentGuide = Fixture("layout/alignment-guide", size: CGSiz
         box(.green, 30, 20).alignmentGuide(.leading) { $0.width / 2 }.probe("c")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/divider", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 40, lastLine: 52, declaration: #"""
+}␞layout/divider␟Fixtures/Sources/Layout/LayoutFixtures.swift␟40␟52
 public static let divider = Fixture("layout/divider", size: CGSize(width: 200, height: 200)) {
     VStack(spacing: 0) {
         box(.red, 100, 20).probe("a")
@@ -3776,24 +3357,18 @@ public static let divider = Fixture("layout/divider", size: CGSize(width: 200, h
         .probe("hstack")
     }
     .probe("vstack")
-}
-"""#),
-        FixtureSource(name: "layout/fixed-size", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 157, lastLine: 162, declaration: #"""
+}␞layout/fixed-size␟Fixtures/Sources/Layout/LayoutFixtures.swift␟157␟162
 public static let fixedSize = Fixture("layout/fixed-size", size: CGSize(width: 200, height: 200)) {
     VStack(spacing: 0) {
         Color.red.fixedSize().probe("both")
         Color.blue.fixedSize(horizontal: true, vertical: false).frame(height: 30).probe("horizontal")
     }
-}
-"""#),
-        FixtureSource(name: "layout/frame-fixed", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 140, lastLine: 144, declaration: #"""
+}␞layout/frame-fixed␟Fixtures/Sources/Layout/LayoutFixtures.swift␟140␟144
 public static let frameFixed = Fixture("layout/frame-fixed", size: CGSize(width: 200, height: 200)) {
     box(.red, 40, 40).probe("inner")
         .frame(width: 120, height: 80, alignment: .topLeading)
         .probe("outer")
-}
-"""#),
-        FixtureSource(name: "layout/frame-flex", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 146, lastLine: 155, declaration: #"""
+}␞layout/frame-flex␟Fixtures/Sources/Layout/LayoutFixtures.swift␟146␟155
 public static let frameFlex = Fixture("layout/frame-flex", size: CGSize(width: 300, height: 300)) {
     VStack(spacing: 0) {
         box(.red, 40, 20).frame(minWidth: 100).probe("min")
@@ -3803,9 +3378,7 @@ public static let frameFlex = Fixture("layout/frame-flex", size: CGSize(width: 3
         Color.red.frame(maxWidth: 120, maxHeight: 20).probe("clampFlexible")
         box(.red, 250, 20).frame(maxWidth: 200).probe("overflow")
     }
-}
-"""#),
-        FixtureSource(name: "layout/group-modifier", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 173, lastLine: 183, declaration: #"""
+}␞layout/group-modifier␟Fixtures/Sources/Layout/LayoutFixtures.swift␟173␟183
 public static let groupModifier = Fixture("layout/group-modifier", size: CGSize(width: 300, height: 100)) {
     HStack(spacing: 0) {
         Group {
@@ -3816,9 +3389,7 @@ public static let groupModifier = Fixture("layout/group-modifier", size: CGSize(
         .padding(5)
         Color.green.probe("c")
     }
-}
-"""#),
-        FixtureSource(name: "layout/hstack-alignment", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 112, lastLine: 123, declaration: #"""
+}␞layout/hstack-alignment␟Fixtures/Sources/Layout/LayoutFixtures.swift␟112␟123
 public static let hstackAlignment = Fixture("layout/hstack-alignment", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 0) {
         HStack(alignment: .top, spacing: 4) {
@@ -3830,18 +3401,14 @@ public static let hstackAlignment = Fixture("layout/hstack-alignment", size: CGS
             box(.blue, 20, 30).probe("bottom2")
         }
     }
-}
-"""#),
-        FixtureSource(name: "layout/hstack-distribution", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 54, lastLine: 60, declaration: #"""
+}␞layout/hstack-distribution␟Fixtures/Sources/Layout/LayoutFixtures.swift␟54␟60
 public static let hstackDistribution = Fixture("layout/hstack-distribution", size: CGSize(width: 300, height: 100)) {
     HStack(spacing: 0) {
         Color.red.probe("a")
         Color.blue.frame(width: 50).probe("b")
         Color.green.probe("c")
     }
-}
-"""#),
-        FixtureSource(name: "layout/hstack-ideal", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 203, lastLine: 213, declaration: #"""
+}␞layout/hstack-ideal␟Fixtures/Sources/Layout/LayoutFixtures.swift␟203␟213
 public static let hstackIdeal = Fixture("layout/hstack-ideal", size: CGSize(width: 300, height: 200)) {
     VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 6) {
@@ -3852,18 +3419,14 @@ public static let hstackIdeal = Fixture("layout/hstack-ideal", size: CGSize(widt
         box(.green, 200, 10).probe("wide")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "layout/hstack-priority", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 62, lastLine: 68, declaration: #"""
+}␞layout/hstack-priority␟Fixtures/Sources/Layout/LayoutFixtures.swift␟62␟68
 public static let hstackPriority = Fixture("layout/hstack-priority", size: CGSize(width: 300, height: 100)) {
     HStack(spacing: 0) {
         Color.red.frame(minWidth: 20).probe("a")
         Color.blue.frame(minWidth: 20).layoutPriority(1).probe("b")
         Color.green.frame(width: 60).probe("c")
     }
-}
-"""#),
-        FixtureSource(name: "layout/nested-stacks", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 185, lastLine: 201, declaration: #"""
+}␞layout/nested-stacks␟Fixtures/Sources/Layout/LayoutFixtures.swift␟185␟201
 public static let nestedStacks = Fixture("layout/nested-stacks", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 10) {
         HStack(spacing: 10) {
@@ -3880,24 +3443,16 @@ public static let nestedStacks = Fixture("layout/nested-stacks", size: CGSize(wi
         .frame(height: 60)
         .probe("bottom")
     }
-}
-"""#),
-        FixtureSource(name: "layout/padding-default", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 15, lastLine: 17, declaration: #"""
+}␞layout/padding-default␟Fixtures/Sources/Layout/LayoutFixtures.swift␟15␟17
 public static let paddingDefault = Fixture("layout/padding-default", size: CGSize(width: 200, height: 100)) {
     Color.red.probe("inner").padding().probe("outer")
-}
-"""#),
-        FixtureSource(name: "layout/padding-edges", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 19, lastLine: 21, declaration: #"""
+}␞layout/padding-edges␟Fixtures/Sources/Layout/LayoutFixtures.swift␟19␟21
 public static let paddingEdges = Fixture("layout/padding-edges", size: CGSize(width: 200, height: 100)) {
     Color.red.probe("inner").padding(.leading, 30).padding(.vertical).padding(EdgeInsets(top: 1, leading: 2, bottom: 3, trailing: 4)).probe("outer")
-}
-"""#),
-        FixtureSource(name: "layout/root-centering", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 11, lastLine: 13, declaration: #"""
+}␞layout/root-centering␟Fixtures/Sources/Layout/LayoutFixtures.swift␟11␟13
 public static let rootCentering = Fixture("layout/root-centering", size: CGSize(width: 200, height: 100)) {
     Color.red.frame(width: 50, height: 30).probe("box")
-}
-"""#),
-        FixtureSource(name: "layout/rtl-custom", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 139, lastLine: 150, declaration: #"""
+}␞layout/rtl-custom␟Fixtures/Sources/Layout/RTLFixtures.swift␟139␟150
 public static let custom = Fixture("layout/rtl-custom", size: CGSize(width: 300, height: 120)) {
     FlowLayout {
         box(.red, 60, 20).probe("c0")
@@ -3909,9 +3464,7 @@ public static let custom = Fixture("layout/rtl-custom", size: CGSize(width: 300,
     .frame(width: 200)
     .probe("flow")
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/rtl-grid", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 61, lastLine: 89, declaration: #"""
+}␞layout/rtl-grid␟Fixtures/Sources/Layout/RTLFixtures.swift␟61␟89
 public static let grid = Fixture("layout/rtl-grid", size: CGSize(width: 320, height: 220)) {
     VStack(spacing: 16) {
         Grid(horizontalSpacing: 10, verticalSpacing: 10) {
@@ -3940,9 +3493,7 @@ public static let grid = Fixture("layout/rtl-grid", size: CGSize(width: 320, hei
         .probe("lazy")
     }
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/rtl-scroll", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 122, lastLine: 137, declaration: #"""
+}␞layout/rtl-scroll␟Fixtures/Sources/Layout/RTLFixtures.swift␟122␟137
 public static let scroll = Fixture("layout/rtl-scroll", size: CGSize(width: 200, height: 80)) {
     ScrollView(.horizontal) {
         HStack(spacing: 10) {
@@ -3958,9 +3509,7 @@ public static let scroll = Fixture("layout/rtl-scroll", size: CGSize(width: 200,
     .frame(width: 180, height: 60)
     .probe("scroll")
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/rtl-shapes", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 102, lastLine: 120, declaration: #"""
+}␞layout/rtl-shapes␟Fixtures/Sources/Layout/RTLFixtures.swift␟102␟120
 public static let shapes = Fixture("layout/rtl-shapes", size: CGSize(width: 300, height: 200)) {
     VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 10) {
@@ -3979,9 +3528,7 @@ public static let shapes = Fixture("layout/rtl-shapes", size: CGSize(width: 300,
         box(.orange, 20, 20).offset(x: 40).probe("offset")
     }
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/rtl-stacks", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 31, lastLine: 59, declaration: #"""
+}␞layout/rtl-stacks␟Fixtures/Sources/Layout/RTLFixtures.swift␟31␟59
 public static let stacks = Fixture("layout/rtl-stacks", size: CGSize(width: 320, height: 260)) {
     VStack(alignment: .leading, spacing: 10) {
         HStack {
@@ -4010,9 +3557,7 @@ public static let stacks = Fixture("layout/rtl-stacks", size: CGSize(width: 320,
     .frame(width: 300, alignment: .leading)
     .probe("vstack")
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/rtl-text", file: "Fixtures/Sources/Layout/RTLFixtures.swift", firstLine: 91, lastLine: 100, declaration: #"""
+}␞layout/rtl-text␟Fixtures/Sources/Layout/RTLFixtures.swift␟91␟100
 public static let text = Fixture("layout/rtl-text", size: CGSize(width: 260, height: 300)) {
     VStack(alignment: .leading, spacing: 8) {
         Text(TextMetricsRequests.paragraph).frame(width: 150).probe("leading")
@@ -4022,9 +3567,7 @@ public static let text = Fixture("layout/rtl-text", size: CGSize(width: 260, hei
         Text("Two").frame(width: 100, alignment: .leading).probe("framedText")
     }
     .environment(\.layoutDirection, .rightToLeft)
-}
-"""#),
-        FixtureSource(name: "layout/spacer", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 70, lastLine: 77, declaration: #"""
+}␞layout/spacer␟Fixtures/Sources/Layout/LayoutFixtures.swift␟70␟77
 public static let spacer = Fixture("layout/spacer", size: CGSize(width: 300, height: 100)) {
     HStack {
         box(.red, 50, 50).probe("a")
@@ -4032,9 +3575,7 @@ public static let spacer = Fixture("layout/spacer", size: CGSize(width: 300, hei
         box(.blue, 50, 50).probe("b")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/spacer-min-length", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 79, lastLine: 95, declaration: #"""
+}␞layout/spacer-min-length␟Fixtures/Sources/Layout/LayoutFixtures.swift␟79␟95
 public static let spacerMinLength = Fixture("layout/spacer-min-length", size: CGSize(width: 300, height: 100)) {
     VStack(spacing: 0) {
         HStack(spacing: 0) {
@@ -4051,9 +3592,7 @@ public static let spacerMinLength = Fixture("layout/spacer-min-length", size: CG
         .probe("balanced")
         Spacer().probe("vspacer")
     }
-}
-"""#),
-        FixtureSource(name: "layout/spacing-default", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 23, lastLine: 30, declaration: #"""
+}␞layout/spacing-default␟Fixtures/Sources/Layout/LayoutFixtures.swift␟23␟30
 public static let spacingDefault = Fixture("layout/spacing-default", size: CGSize(width: 300, height: 100)) {
     HStack {
         box(.red, 50, 50).probe("a")
@@ -4061,9 +3600,7 @@ public static let spacingDefault = Fixture("layout/spacing-default", size: CGSiz
         box(.green, 50, 50).probe("c")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/view-that-fits", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 215, lastLine: 253, declaration: #"""
+}␞layout/view-that-fits␟Fixtures/Sources/Layout/LayoutFixtures.swift␟215␟253
 /// ViewThatFits over a grid of widths and heights: the stack fits in 200, the fallback text
 /// takes 60 and 10 (nothing fits: the last child); vertically the stack fits 60 and the text
 /// takes 20; `in: .horizontal` ignores the height.
@@ -4102,9 +3639,7 @@ public static let viewThatFits = Fixture("layout/view-that-fits", size: CGSize(w
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/vstack-alignment", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 97, lastLine: 110, declaration: #"""
+}␞layout/vstack-alignment␟Fixtures/Sources/Layout/LayoutFixtures.swift␟97␟110
 public static let vstackAlignment = Fixture("layout/vstack-alignment", size: CGSize(width: 300, height: 200)) {
     HStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 4) {
@@ -4118,35 +3653,27 @@ public static let vstackAlignment = Fixture("layout/vstack-alignment", size: CGS
         }
         .probe("trailing")
     }
-}
-"""#),
-        FixtureSource(name: "layout/vstack-spacing-default", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 32, lastLine: 38, declaration: #"""
+}␞layout/vstack-spacing-default␟Fixtures/Sources/Layout/LayoutFixtures.swift␟32␟38
 public static let vstackSpacingDefault = Fixture("layout/vstack-spacing-default", size: CGSize(width: 100, height: 300)) {
     VStack {
         box(.red, 50, 50).probe("a")
         box(.blue, 50, 50).probe("b")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/zstack", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 125, lastLine: 131, declaration: #"""
+}␞layout/zstack␟Fixtures/Sources/Layout/LayoutFixtures.swift␟125␟131
 public static let zstack = Fixture("layout/zstack", size: CGSize(width: 200, height: 200)) {
     ZStack(alignment: .bottomTrailing) {
         box(.red, 100, 100).probe("a")
         box(.blue, 30, 30).probe("b")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "layout/zstack-fill", file: "Fixtures/Sources/Layout/LayoutFixtures.swift", firstLine: 133, lastLine: 138, declaration: #"""
+}␞layout/zstack-fill␟Fixtures/Sources/Layout/LayoutFixtures.swift␟133␟138
 public static let zstackFill = Fixture("layout/zstack-fill", size: CGSize(width: 200, height: 200)) {
     ZStack(alignment: .topLeading) {
         Color.red.probe("fill")
         box(.blue, 30, 30).probe("b")
     }
-}
-"""#),
-        FixtureSource(name: "lazy/grid-alignment", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 146, lastLine: 168, declaration: #"""
+}␞lazy/grid-alignment␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟146␟168
 /// `GridItem.alignment` against the grid's: tracks of 60 with a leading, a default and a
 /// bottom-trailing item in a `.trailing` grid; one tall cell makes the line 40.
 public static let gridAlignment = Fixture("lazy/grid-alignment", size: CGSize(width: 300, height: 200)) {
@@ -4169,9 +3696,7 @@ public static let gridAlignment = Fixture("lazy/grid-alignment", size: CGSize(wi
         .frame(width: 240)
         .probe("leading")
     }
-}
-"""#),
-        FixtureSource(name: "lazy/grid-sections", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 122, lastLine: 144, declaration: #"""
+}␞lazy/grid-sections␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟122␟144
 /// Sections in a lazy grid: headers and footers take a line of their own. The ids are unique
 /// across the sections: a lazy container drops cells whose id another cell already has.
 public static let gridSections = Fixture("lazy/grid-sections", size: CGSize(width: 300, height: 300)) {
@@ -4194,9 +3719,7 @@ public static let gridSections = Fixture("lazy/grid-sections", size: CGSize(widt
     }
     .frame(width: 240)
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "lazy/grids", file: "Fixtures/Sources/Lazy/LazyFixtures.swift", firstLine: 34, lastLine: 59, declaration: #"""
+}␞lazy/grids␟Fixtures/Sources/Lazy/LazyFixtures.swift␟34␟59
 public static let grids = Fixture("lazy/grids", size: CGSize(width: 320, height: 300)) {
     VStack(spacing: 16) {
         LazyVGrid(columns: [GridItem(.fixed(60)), GridItem(.flexible()), GridItem(.flexible(minimum: 20, maximum: 80))], spacing: 4) {
@@ -4222,9 +3745,7 @@ public static let grids = Fixture("lazy/grids", size: CGSize(width: 320, height:
         .probe("rows")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "lazy/laziness", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 113, lastLine: 120, declaration: #"""
+}␞lazy/laziness␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟113␟120
 /// 200 rows: which rows exist (probes report only created rows), at rest and scrolled.
 public static let laziness = Fixture(
     "lazy/laziness", size: CGSize(width: 300, height: 200),
@@ -4232,9 +3753,7 @@ public static let laziness = Fixture(
     steps: [FixtureStep("r100") { $0.target = "r100" }]
 ) { model in
     LazyRows(model: model)
-}
-"""#),
-        FixtureSource(name: "lazy/pinned-both", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 104, lastLine: 111, declaration: #"""
+}␞lazy/pinned-both␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟104␟111
 /// Both pinned at once.
 public static let pinnedBoth = Fixture(
     "lazy/pinned-both", size: CGSize(width: 300, height: 200),
@@ -4242,9 +3761,7 @@ public static let pinnedBoth = Fixture(
     steps: [FixtureStep("b3") { $0.target = "b3" }]
 ) { model in
     PinnedStack(model: model, pinned: [.sectionHeaders, .sectionFooters])
-}
-"""#),
-        FixtureSource(name: "lazy/pinned-footers", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 92, lastLine: 102, declaration: #"""
+}␞lazy/pinned-footers␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟92␟102
 /// Pinned section footers.
 public static let pinnedFooters = Fixture(
     "lazy/pinned-footers", size: CGSize(width: 300, height: 200),
@@ -4255,9 +3772,7 @@ public static let pinnedFooters = Fixture(
     ]
 ) { model in
     PinnedStack(model: model, pinned: .sectionFooters)
-}
-"""#),
-        FixtureSource(name: "lazy/pinned-headers", file: "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift", firstLine: 78, lastLine: 90, declaration: #"""
+}␞lazy/pinned-headers␟Fixtures/Sources/Lazy/LazyPinnedFixtures.swift␟78␟90
 /// Pinned section headers: the current section's header sticks to the top and the next
 /// pushes it away (steps scroll row b3 to the top, then the second header's row bH under the
 /// centre).
@@ -4270,9 +3785,7 @@ public static let pinnedHeaders = Fixture(
     ]
 ) { model in
     PinnedStack(model: model, pinned: .sectionHeaders)
-}
-"""#),
-        FixtureSource(name: "lazy/stacks", file: "Fixtures/Sources/Lazy/LazyFixtures.swift", firstLine: 8, lastLine: 32, declaration: #"""
+}␞lazy/stacks␟Fixtures/Sources/Lazy/LazyFixtures.swift␟8␟32
 public static let stacks = Fixture("lazy/stacks", size: CGSize(width: 320, height: 240)) {
     HStack(alignment: .top, spacing: 20) {
         LazyVStack(alignment: .leading, spacing: 6) {
@@ -4297,9 +3810,7 @@ public static let stacks = Fixture("lazy/stacks", size: CGSize(width: 320, heigh
         .probe("hstack")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "lifecycle/appear", file: "Fixtures/Sources/Lifecycle/LifecycleFixtures.swift", firstLine: 15, lastLine: 34, declaration: #"""
+}␞lifecycle/appear␟Fixtures/Sources/Lifecycle/LifecycleFixtures.swift␟15␟34
 /// The counts text follows the child's appear and disappear actions.
 public static let appear = Fixture(
     "lifecycle/appear", size: CGSize(width: 320, height: 120),
@@ -4319,9 +3830,7 @@ public static let appear = Fixture(
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "link/basic", file: "Fixtures/Sources/Link/LinkFixtures.swift", firstLine: 7, lastLine: 20, declaration: #"""
+}␞link/basic␟Fixtures/Sources/Link/LinkFixtures.swift␟7␟20
 public static let basic = Fixture("link/basic", size: CGSize(width: 320, height: 200)) {
     VStack(spacing: 12) {
         Link("Apple", destination: URL(string: "https://www.apple.com")!).probe("titled")
@@ -4335,9 +3844,7 @@ public static let basic = Fixture("link/basic", size: CGSize(width: 320, height:
         Link("Large", destination: URL(string: "https://www.apple.com")!).font(.title).probe("large")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "list/alternating", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 78, lastLine: 96, declaration: ##"""
+}␞list/alternating␟Fixtures/Sources/List/ListLooksFixtures.swift␟78␟96
 public static let alternating = Fixture("list/alternating", size: CGSize(width: 320, height: 300)) {
     VStack(spacing: 8) {
         #if !os(iOS)   // macOS-only API (true on macOS, wasm and Linux); the iOS builds render only ios/ fixtures
@@ -4356,9 +3863,7 @@ public static let alternating = Fixture("list/alternating", size: CGSize(width: 
         #endif
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "list/background", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 166, lastLine: 174, declaration: #"""
+}␞list/background␟Fixtures/Sources/List/ListLooksFixtures.swift␟166␟174
 public static let background = Fixture("list/background", size: CGSize(width: 320, height: 200)) {
     List {
         Text("Apple").probe("row1")
@@ -4367,9 +3872,7 @@ public static let background = Fixture("list/background", size: CGSize(width: 32
     .scrollContentBackground(.hidden)
     .background(Color.yellow)
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/basic", file: "Fixtures/Sources/List/ListFixtures.swift", firstLine: 23, lastLine: 34, declaration: #"""
+}␞list/basic␟Fixtures/Sources/List/ListFixtures.swift␟23␟34
 /// Row geometry: text rows, a tall row, a full-width row, a label and a toggle row.
 public static let basic = Fixture("list/basic", size: CGSize(width: 320, height: 260)) {
     List {
@@ -4381,9 +3884,7 @@ public static let basic = Fixture("list/basic", size: CGSize(width: 320, height:
         Toggle("Enabled", isOn: .constant(true)).probe("toggle")
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/modifiers", file: "Fixtures/Sources/List/ListFixtures.swift", firstLine: 73, lastLine: 83, declaration: #"""
+}␞list/modifiers␟Fixtures/Sources/List/ListFixtures.swift␟73␟83
 /// Row modifiers: insets, background, hidden separator; a data-driven list.
 public static let modifiers = Fixture("list/modifiers", size: CGSize(width: 320, height: 260)) {
     List {
@@ -4394,9 +3895,7 @@ public static let modifiers = Fixture("list/modifiers", size: CGSize(width: 320,
         ForEach(ListItem.fruits) { item in Text(item.name).probe("item\(item.id)") }
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/outline", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 115, lastLine: 134, declaration: #"""
+}␞list/outline␟Fixtures/Sources/List/ListLooksFixtures.swift␟115␟134
 public static let outline = Fixture("list/outline", size: CGSize(width: 320, height: 300)) {
     VStack(spacing: 8) {
         List(OutlineNode.tree, children: \.children) { node in
@@ -4416,9 +3915,7 @@ public static let outline = Fixture("list/outline", size: CGSize(width: 320, hei
         .probe("disclosure")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "list/pinning", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 176, lastLine: 195, declaration: #"""
+}␞list/pinning␟Fixtures/Sources/List/ListLooksFixtures.swift␟176␟195
 /// The pinned header follows the sections as the list scrolls (a step scrolls to a row of
 /// the second section).
 public static let pinning = Fixture(
@@ -4438,9 +3935,7 @@ public static let pinning = Fixture(
         .onAppear { model.proxy = proxy }
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/prominence", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 98, lastLine: 113, declaration: #"""
+}␞list/prominence␟Fixtures/Sources/List/ListLooksFixtures.swift␟98␟113
 public static let prominence = Fixture("list/prominence", size: CGSize(width: 320, height: 220)) {
     List {
         Section {
@@ -4456,9 +3951,7 @@ public static let prominence = Fixture("list/prominence", size: CGSize(width: 32
         }
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/sections", file: "Fixtures/Sources/List/ListFixtures.swift", firstLine: 36, lastLine: 58, declaration: #"""
+}␞list/sections␟Fixtures/Sources/List/ListFixtures.swift␟36␟58
 /// Sections with headers and footers, and the sectioned data forms.
 public static let sections = Fixture("list/sections", size: CGSize(width: 320, height: 300)) {
     List {
@@ -4481,9 +3974,7 @@ public static let sections = Fixture("list/sections", size: CGSize(width: 320, h
         .probe("plainSection")
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/separators", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 145, lastLine: 164, declaration: #"""
+}␞list/separators␟Fixtures/Sources/List/ListLooksFixtures.swift␟145␟164
 public static let separators = Fixture("list/separators", size: CGSize(width: 320, height: 300)) {
     List {
         Section("Hidden") {
@@ -4503,9 +3994,7 @@ public static let separators = Fixture("list/separators", size: CGSize(width: 32
         }
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/steps", file: "Fixtures/Sources/List/ListFixtures.swift", firstLine: 85, lastLine: 99, declaration: #"""
+}␞list/steps␟Fixtures/Sources/List/ListFixtures.swift␟85␟99
 /// Behaviour: selection follows the model; items can be removed.
 public static let steps = Fixture(
     "list/steps", size: CGSize(width: 320, height: 200),
@@ -4520,9 +4009,7 @@ public static let steps = Fixture(
         Text(item.name).probe("item\(item.id)")
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "list/styles", file: "Fixtures/Sources/List/ListFixtures.swift", firstLine: 60, lastLine: 71, declaration: ##"""
+}␞list/styles␟Fixtures/Sources/List/ListFixtures.swift␟60␟71
 /// The list styles, each in its own 70 pt tall frame.
 public static let styles = Fixture("list/styles", size: CGSize(width: 320, height: 320)) {
     VStack(spacing: 8) {
@@ -4534,9 +4021,7 @@ public static let styles = Fixture("list/styles", size: CGSize(width: 320, heigh
         List { Text("Apple").probe("sidebarRow1"); Text("Banana").probe("sidebarRow2") }.listStyle(.sidebar).frame(height: 70).probe("sidebar")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "list/tint", file: "Fixtures/Sources/List/ListLooksFixtures.swift", firstLine: 136, lastLine: 143, declaration: #"""
+}␞list/tint␟Fixtures/Sources/List/ListLooksFixtures.swift␟136␟143
 public static let tint = Fixture("list/tint", size: CGSize(width: 320, height: 200)) {
     List {
         Label("Wi-Fi", systemImage: "wifi").listItemTint(.green).probe("green")
@@ -4544,15 +4029,9 @@ public static let tint = Fixture("list/tint", size: CGSize(width: 320, height: 2
         Label("Mobile", systemImage: "phone").probe("plain")
     }
     .probe("list")
-}
-"""#),
-        FixtureSource(name: "matched/anchors", file: "Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift", firstLine: 90, lastLine: 90, declaration: #"""
-public static let anchors = Fixture("matched/anchors", size: CGSize(width: 620, height: 820), content: { Grid() })
-"""#),
-        FixtureSource(name: "matched/follower", file: "Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift", firstLine: 32, lastLine: 32, declaration: #"""
-public static let follower = Fixture("matched/follower", size: CGSize(width: 300, height: 140), content: { Follower() })
-"""#),
-        FixtureSource(name: "menu/basic", file: "Fixtures/Sources/Menu/MenuFixtures.swift", firstLine: 16, lastLine: 39, declaration: #"""
+}␞matched/anchors␟Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift␟90␟90
+public static let anchors = Fixture("matched/anchors", size: CGSize(width: 620, height: 820), content: { Grid() })␞matched/follower␟Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift␟32␟32
+public static let follower = Fixture("matched/follower", size: CGSize(width: 300, height: 140), content: { Follower() })␞menu/basic␟Fixtures/Sources/Menu/MenuFixtures.swift␟16␟39
 public static let basic = Fixture(
     "menu/basic", size: CGSize(width: 360, height: 240),
     model: { MenuModel() },
@@ -4576,9 +4055,7 @@ public static let basic = Fixture(
         Text("Last: \(model.last) \(model.primary)").probe("last")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "nav/basic", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 22, lastLine: 36, declaration: #"""
+}␞nav/basic␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟22␟36
 /// Links outside a list: text, custom label and value forms, and a destination registration.
 public static let basic = Fixture("nav/basic", size: CGSize(width: 320, height: 260)) {
     NavigationStack {
@@ -4593,9 +4070,7 @@ public static let basic = Fixture("nav/basic", size: CGSize(width: 320, height: 
         .probe("stack")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "nav/item", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 107, lastLine: 132, declaration: #"""
+}␞nav/item␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟107␟132
 /// Behaviour: `navigationDestination(item:)` pushes while the item is set, swaps the view
 /// for a new item, and pops when it clears.
 public static let item = Fixture(
@@ -4621,9 +4096,7 @@ public static let item = Fixture(
         .probe("stack")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "nav/list", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 38, lastLine: 51, declaration: #"""
+}␞nav/list␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟38␟51
 /// Links as list rows.
 public static let list = Fixture("nav/list", size: CGSize(width: 320, height: 200)) {
     NavigationStack {
@@ -4637,9 +4110,7 @@ public static let list = Fixture("nav/list", size: CGSize(width: 320, height: 20
         .probe("list")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "nav/path-change", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 134, lastLine: 164, declaration: #"""
+}␞nav/path-change␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟134␟164
 /// Behaviour: a presented destination pushed over a path, then the path cleared: the
 /// presented view goes with it.
 public static let pathChange = Fixture(
@@ -4670,9 +4141,7 @@ public static let pathChange = Fixture(
         .probe("stack")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "nav/sizing", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 66, lastLine: 78, declaration: #"""
+}␞nav/sizing␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟66␟78
 /// Sizing: a stack fills its proposal whatever its content.
 public static let sizing = Fixture("nav/sizing", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
@@ -4685,9 +4154,7 @@ public static let sizing = Fixture("nav/sizing", size: CGSize(width: 320, height
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "nav/steps", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 80, lastLine: 105, declaration: #"""
+}␞nav/steps␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟80␟105
 /// Behaviour: the path binding pushes and pops destinations.
 public static let steps = Fixture(
     "nav/steps", size: CGSize(width: 320, height: 200),
@@ -4713,9 +4180,7 @@ public static let steps = Fixture(
         .probe("stack")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "nav/title", file: "Fixtures/Sources/Navigation/NavigationFixtures.swift", firstLine: 53, lastLine: 64, declaration: #"""
+}␞nav/title␟Fixtures/Sources/Navigation/NavigationFixtures.swift␟53␟64
 /// The title and subtitle go to the window's title bar on macOS: the content is unchanged.
 public static let title = Fixture("nav/title", size: CGSize(width: 320, height: 120)) {
     NavigationStack {
@@ -4727,9 +4192,7 @@ public static let title = Fixture("nav/title", size: CGSize(width: 320, height: 
         .probe("stack")
     }
     .probe("nav")
-}
-"""#),
-        FixtureSource(name: "observable/object", file: "Fixtures/Sources/Observable/ObservableObjectFixtures.swift", firstLine: 23, lastLine: 32, declaration: #"""
+}␞observable/object␟Fixtures/Sources/Observable/ObservableObjectFixtures.swift␟23␟32
 public static let object = Fixture(
     "observable/object", size: CGSize(width: 320, height: 120),
     model: { CounterObject() },
@@ -4739,9 +4202,7 @@ public static let object = Fixture(
     ]
 ) { model in
     ObservedCounter(model: model).probe("view")
-}
-"""#),
-        FixtureSource(name: "paint/background-overlay", file: "Fixtures/Sources/Paint/PaintFixtures.swift", firstLine: 7, lastLine: 21, declaration: #"""
+}␞paint/background-overlay␟Fixtures/Sources/Paint/PaintFixtures.swift␟7␟21
 public static let backgroundOverlay = Fixture("paint/background-overlay", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 20) {
         Color.red.frame(width: 100, height: 60).probe("content")
@@ -4756,9 +4217,7 @@ public static let backgroundOverlay = Fixture("paint/background-overlay", size: 
             .background { Color.blue.frame(width: 80, height: 40).probe("bigBg") }
             .probe("smallOuter")
     }
-}
-"""#),
-        FixtureSource(name: "paint/clipping", file: "Fixtures/Sources/Paint/PaintFixtures.swift", firstLine: 35, lastLine: 42, declaration: #"""
+}␞paint/clipping␟Fixtures/Sources/Paint/PaintFixtures.swift␟35␟42
 public static let clipping = Fixture("paint/clipping", size: CGSize(width: 200, height: 200)) {
     VStack(spacing: 10) {
         Color.red.frame(width: 100, height: 60).probe("clipped").clipShape(RoundedRectangle(cornerRadius: 12))
@@ -4766,9 +4225,7 @@ public static let clipping = Fixture("paint/clipping", size: CGSize(width: 200, 
         Color.green.frame(width: 100, height: 40).opacity(0.5).probe("faded")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "paint/shapes", file: "Fixtures/Sources/Paint/PaintFixtures.swift", firstLine: 23, lastLine: 33, declaration: #"""
+}␞paint/shapes␟Fixtures/Sources/Paint/PaintFixtures.swift␟23␟33
 public static let shapes = Fixture("paint/shapes", size: CGSize(width: 300, height: 200)) {
     HStack(spacing: 10) {
         Circle().probe("circle")
@@ -4779,9 +4236,7 @@ public static let shapes = Fixture("paint/shapes", size: CGSize(width: 300, heig
     }
     .frame(height: 100)
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "paint/system-colors", file: "Fixtures/Sources/Paint/PaintFixtures.swift", firstLine: 44, lastLine: 61, declaration: #"""
+}␞paint/system-colors␟Fixtures/Sources/Paint/PaintFixtures.swift␟44␟61
 public static let systemColors = Fixture("paint/system-colors", size: CGSize(width: 400, height: 240)) {
     VStack(spacing: 0) {
         HStack(spacing: 0) {
@@ -4799,9 +4254,7 @@ public static let systemColors = Fixture("paint/system-colors", size: CGSize(wid
             Rectangle().probe("shapeDefault")
         }
     }
-}
-"""#),
-        FixtureSource(name: "picker/basic", file: "Fixtures/Sources/Controls/PickerFixtures.swift", firstLine: 15, lastLine: 45, declaration: ##"""
+}␞picker/basic␟Fixtures/Sources/Controls/PickerFixtures.swift␟15␟45
 public static let basic = Fixture("picker/basic", size: CGSize(width: 320, height: 320)) {
     VStack(alignment: .leading, spacing: 12) {
         Picker("Fruit", selection: .constant(1)) {
@@ -4832,9 +4285,7 @@ public static let basic = Fixture("picker/basic", size: CGSize(width: 320, heigh
         .probe("inline")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "picker/forms", file: "Fixtures/Sources/Controls/PickerFixtures.swift", firstLine: 47, lastLine: 77, declaration: #"""
+}␞picker/forms␟Fixtures/Sources/Controls/PickerFixtures.swift␟47␟77
 public static let forms = Fixture("picker/forms", size: CGSize(width: 320, height: 260)) {
     VStack(alignment: .leading, spacing: 12) {
         Picker("Fruit", selection: .constant(1)) {
@@ -4865,9 +4316,7 @@ public static let forms = Fixture("picker/forms", size: CGSize(width: 320, heigh
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "picker/options", file: "Fixtures/Sources/Controls/PickerFixtures.swift", firstLine: 100, lastLine: 152, declaration: ##"""
+}␞picker/options␟Fixtures/Sources/Controls/PickerFixtures.swift␟100␟152
 /// Options that are images or labels, dividers and sections in a pop-up's content, a
 /// `sources:` picker over agreeing and mixed bindings, and `tag(_:includeOptional:)`. Not
 /// in the golden set: on macOS 26.6 every picker stretches to the proposed width with a
@@ -4920,9 +4369,7 @@ public static let options = Fixture("picker/options", size: CGSize(width: 360, h
         .probe("sourcesMixed")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "picker/steps", file: "Fixtures/Sources/Controls/PickerFixtures.swift", firstLine: 79, lastLine: 98, declaration: ##"""
+}␞picker/steps␟Fixtures/Sources/Controls/PickerFixtures.swift␟79␟98
 public static let steps = Fixture(
     "picker/steps", size: CGSize(width: 320, height: 160),
     model: { PickerModel() },
@@ -4942,9 +4389,7 @@ public static let steps = Fixture(
         #endif
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "position/basic", file: "Fixtures/Sources/Position/PositionFixtures.swift", firstLine: 7, lastLine: 31, declaration: #"""
+}␞position/basic␟Fixtures/Sources/Position/PositionFixtures.swift␟7␟31
 public static let position = Fixture("position/basic", size: CGSize(width: 320, height: 240), content: {
     VStack(spacing: 10) {
         ZStack {
@@ -4969,9 +4414,7 @@ public static let position = Fixture("position/basic", size: CGSize(width: 320, 
         .probe("vstack")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "position/safe-area", file: "Fixtures/Sources/Position/PositionFixtures.swift", firstLine: 33, lastLine: 61, declaration: #"""
+})␞position/safe-area␟Fixtures/Sources/Position/PositionFixtures.swift␟33␟61
 /// Safe-area insets in a fixed box: plain content is laid out inside the reduced area, a
 /// scroll view keeps its frame and pads its content, `ignoresSafeArea` extends under the bar.
 public static let safeArea = Fixture("position/safe-area", size: CGSize(width: 400, height: 260), content: {
@@ -5000,9 +4443,7 @@ public static let safeArea = Fixture("position/safe-area", size: CGSize(width: 4
         .probe("ignoring")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "position/safe-area-elements", file: "Fixtures/Sources/Position/PositionFixtures.swift", firstLine: 107, lastLine: 125, declaration: #"""
+})␞position/safe-area-elements␟Fixtures/Sources/Position/PositionFixtures.swift␟107␟125
 /// A safe-area inset on a `ForEach` gives every element its own inset view (sw-safe-area),
 /// and content ignoring the safe area under insets on every edge extends on every edge.
 public static let safeAreaElements = Fixture("position/safe-area-elements", size: CGSize(width: 320, height: 220), content: {
@@ -5021,9 +4462,7 @@ public static let safeAreaElements = Fixture("position/safe-area-elements", size
             .frame(width: 100, height: 100)
             .probe("edges")
     }
-})
-"""#),
-        FixtureSource(name: "position/safe-area-geometry", file: "Fixtures/Sources/Position/PositionFixtures.swift", firstLine: 79, lastLine: 105, declaration: #"""
+})␞position/safe-area-geometry␟Fixtures/Sources/Position/PositionFixtures.swift␟79␟105
 /// `GeometryProxy.safeAreaInsets` (sw-safe-area): a reader under an inset extends into the
 /// safe area and reports it (38: the bar and the spacing), one ignoring the safe area reports
 /// none; the red bars are as tall (wide) as the reported insets.
@@ -5050,9 +4489,7 @@ public static let safeAreaGeometry = Fixture("position/safe-area-geometry", size
         .frame(width: 60, height: 200)
         .probe("leading")
     }
-})
-"""#),
-        FixtureSource(name: "position/safe-area-padding", file: "Fixtures/Sources/Position/PositionFixtures.swift", firstLine: 63, lastLine: 77, declaration: #"""
+})␞position/safe-area-padding␟Fixtures/Sources/Position/PositionFixtures.swift␟63␟77
 public static let safeAreaPadding = Fixture("position/safe-area-padding", size: CGSize(width: 320, height: 200), content: {
     HStack(spacing: 20) {
         Color.red.safeAreaPadding(20).frame(width: 100, height: 150).probe("padded")
@@ -5067,9 +4504,7 @@ public static let safeAreaPadding = Fixture("position/safe-area-padding", size: 
         .probe("paddedScroll")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "presentation/basic", file: "Fixtures/Sources/Presentation/PresentationFixtures.swift", firstLine: 27, lastLine: 45, declaration: #"""
+})␞presentation/basic␟Fixtures/Sources/Presentation/PresentationFixtures.swift␟27␟45
 public static let basic = Fixture(
     "presentation/basic", size: CGSize(width: 360, height: 240),
     model: { PresentationModel() },
@@ -5088,9 +4523,7 @@ public static let basic = Fixture(
     }
     .sheet(isPresented: Binding(get: { model.sheet }, set: { model.sheet = $0 })) { PresentationSheet() }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "presentation/mac-alert", file: "Fixtures/Sources/Presentation/PresentationFixtures.swift", firstLine: 71, lastLine: 87, declaration: #"""
+}␞presentation/mac-alert␟Fixtures/Sources/Presentation/PresentationFixtures.swift␟71␟87
 public static let macAlert = Fixture(
     "presentation/mac-alert", size: CGSize(width: 400, height: 300),
     model: { PresentationModel() },
@@ -5107,9 +4540,7 @@ public static let macAlert = Fixture(
         Text("This cannot be undone.")
     }
     .probe("stack")
-}.capturesWindow()
-"""#),
-        FixtureSource(name: "presentation/mac-popover", file: "Fixtures/Sources/Presentation/PresentationFixtures.swift", firstLine: 89, lastLine: 107, declaration: #"""
+}.capturesWindow()␞presentation/mac-popover␟Fixtures/Sources/Presentation/PresentationFixtures.swift␟89␟107
 public static let macPopover = Fixture(
     "presentation/mac-popover", size: CGSize(width: 400, height: 300),
     model: { PresentationModel() },
@@ -5128,9 +4559,7 @@ public static let macPopover = Fixture(
             .probe("button")
     }
     .probe("stack")
-}.capturesWindow()
-"""#),
-        FixtureSource(name: "presentation/mac-sheet", file: "Fixtures/Sources/Presentation/PresentationFixtures.swift", firstLine: 47, lastLine: 69, declaration: #"""
+}.capturesWindow()␞presentation/mac-sheet␟Fixtures/Sources/Presentation/PresentationFixtures.swift␟47␟69
 /// The macOS looks (sw-mac-presentation-looks, 2026-10-11): each presentation after a step
 /// presents it, the harness recording the presented window's frame as `window.<kind>` and
 /// compositing its content (`Fixture.capturesWindow` on macOS; the panels' own chrome is
@@ -5153,20 +4582,14 @@ public static let macSheet = Fixture(
         .padding()
     }
     .probe("stack")
-}.capturesWindow()
-"""#),
-        FixtureSource(name: "pressure/alone25", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 98, lastLine: 101, declaration: #"""
+}.capturesWindow()␞pressure/alone25␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟98␟101
 /// The text alone under a squeeze: what it answers to a stack's proposal of exactly 25 and 45.
 public static let alone25 = Fixture("pressure/alone25", size: CGSize(width: 300, height: 25), content: {
     VStack(spacing: 0) { Text(paragraph).frame(width: 150, alignment: .leading).probe("text") }.probe("stack")
-})
-"""#),
-        FixtureSource(name: "pressure/alone45", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 102, lastLine: 104, declaration: #"""
+})␞pressure/alone45␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟102␟104
 public static let alone45 = Fixture("pressure/alone45", size: CGSize(width: 300, height: 45), content: {
     VStack(spacing: 0) { Text(paragraph).frame(width: 150, alignment: .leading).probe("text") }.probe("stack")
-})
-"""#),
-        FixtureSource(name: "pressure/heights", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 11, lastLine: 18, declaration: #"""
+})␞pressure/heights␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟11␟18
 public static let heights = Fixture("pressure/heights", size: CGSize(width: 760, height: 200), content: {
     HStack(alignment: .top, spacing: 10) {
         ForEach([8, 20, 32, 40, 48, 70], id: \.self) { height in
@@ -5174,9 +4597,7 @@ public static let heights = Fixture("pressure/heights", size: CGSize(width: 760,
         }
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "pressure/overflow", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 20, lastLine: 28, declaration: #"""
+})␞pressure/overflow␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟20␟28
 /// A stack taller than its window: the flexible text gives up lines.
 public static let overflow = Fixture("pressure/overflow", size: CGSize(width: 200, height: 120), content: {
     VStack(spacing: 8) {
@@ -5185,9 +4606,7 @@ public static let overflow = Fixture("pressure/overflow", size: CGSize(width: 20
         Color.blue.frame(height: 40).probe("bottom")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "pressure/row-tight", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 56, lastLine: 63, declaration: #"""
+})␞pressure/row-tight␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟56␟63
 /// A text in a row: the HStack proposes the window height.
 public static let rowTight = Fixture("pressure/row-tight", size: CGSize(width: 300, height: 50), content: {
     HStack(spacing: 0) {
@@ -5195,30 +4614,14 @@ public static let rowTight = Fixture("pressure/row-tight", size: CGSize(width: 3
         Text(paragraph).frame(width: 150, alignment: .leading).probe("text")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "pressure/spacer-min0", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 94, lastLine: 94, declaration: #"""
-public static let spacerMin0 = Fixture("pressure/spacer-min0", size: CGSize(width: 200, height: 130), content: { spacerColumn(minLength: 0) })
-"""#),
-        FixtureSource(name: "pressure/spacer-min30", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 95, lastLine: 95, declaration: #"""
-public static let spacerMin30 = Fixture("pressure/spacer-min30", size: CGSize(width: 200, height: 130), content: { spacerColumn(minLength: 30) })
-"""#),
-        FixtureSource(name: "pressure/spacer-roomy", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 96, lastLine: 96, declaration: #"""
-public static let spacerRoomy = Fixture("pressure/spacer-roomy", size: CGSize(width: 200, height: 150), content: { spacerColumn(minLength: nil) })
-"""#),
-        FixtureSource(name: "pressure/stack-fits", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 42, lastLine: 42, declaration: #"""
-public static let stackFits = Fixture("pressure/stack-fits", size: CGSize(width: 200, height: 200), content: { column(spacer: false) })
-"""#),
-        FixtureSource(name: "pressure/stack-spacer-fits", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 44, lastLine: 44, declaration: #"""
-public static let stackSpacerFits = Fixture("pressure/stack-spacer-fits", size: CGSize(width: 200, height: 200), content: { column(spacer: true) })
-"""#),
-        FixtureSource(name: "pressure/stack-spacer-tight", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 45, lastLine: 45, declaration: #"""
-public static let stackSpacerTight = Fixture("pressure/stack-spacer-tight", size: CGSize(width: 200, height: 130), content: { column(spacer: true) })
-"""#),
-        FixtureSource(name: "pressure/stack-tight", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 43, lastLine: 43, declaration: #"""
-public static let stackTight = Fixture("pressure/stack-tight", size: CGSize(width: 200, height: 130), content: { column(spacer: false) })
-"""#),
-        FixtureSource(name: "pressure/three-texts", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 75, lastLine: 82, declaration: #"""
+})␞pressure/spacer-min0␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟94␟94
+public static let spacerMin0 = Fixture("pressure/spacer-min0", size: CGSize(width: 200, height: 130), content: { spacerColumn(minLength: 0) })␞pressure/spacer-min30␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟95␟95
+public static let spacerMin30 = Fixture("pressure/spacer-min30", size: CGSize(width: 200, height: 130), content: { spacerColumn(minLength: 30) })␞pressure/spacer-roomy␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟96␟96
+public static let spacerRoomy = Fixture("pressure/spacer-roomy", size: CGSize(width: 200, height: 150), content: { spacerColumn(minLength: nil) })␞pressure/stack-fits␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟42␟42
+public static let stackFits = Fixture("pressure/stack-fits", size: CGSize(width: 200, height: 200), content: { column(spacer: false) })␞pressure/stack-spacer-fits␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟44␟44
+public static let stackSpacerFits = Fixture("pressure/stack-spacer-fits", size: CGSize(width: 200, height: 200), content: { column(spacer: true) })␞pressure/stack-spacer-tight␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟45␟45
+public static let stackSpacerTight = Fixture("pressure/stack-spacer-tight", size: CGSize(width: 200, height: 130), content: { column(spacer: true) })␞pressure/stack-tight␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟43␟43
+public static let stackTight = Fixture("pressure/stack-tight", size: CGSize(width: 200, height: 130), content: { column(spacer: false) })␞pressure/three-texts␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟75␟82
 public static let threeTexts = Fixture("pressure/three-texts", size: CGSize(width: 300, height: 100), content: {
     VStack(spacing: 0) {
         Text(paragraph).frame(width: 150, alignment: .leading).probe("a")
@@ -5226,9 +4629,7 @@ public static let threeTexts = Fixture("pressure/three-texts", size: CGSize(widt
         Text(paragraph).frame(width: 150, alignment: .leading).probe("c")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "pressure/two-texts", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 47, lastLine: 54, declaration: #"""
+})␞pressure/two-texts␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟47␟54
 /// Two wrapped texts sharing a short window: which one gives up lines.
 public static let twoTexts = Fixture("pressure/two-texts", size: CGSize(width: 300, height: 90), content: {
     VStack(spacing: 0) {
@@ -5236,18 +4637,14 @@ public static let twoTexts = Fixture("pressure/two-texts", size: CGSize(width: 3
         Text("Short second text that wraps twice here").frame(width: 150, alignment: .leading).probe("second")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "pressure/two-texts-swapped", file: "Fixtures/Sources/TextPressure/TextPressureFixtures.swift", firstLine: 67, lastLine: 73, declaration: #"""
+})␞pressure/two-texts-swapped␟Fixtures/Sources/TextPressure/TextPressureFixtures.swift␟67␟73
 public static let twoTextsSwapped = Fixture("pressure/two-texts-swapped", size: CGSize(width: 300, height: 90), content: {
     VStack(spacing: 0) {
         Text(shortText).frame(width: 150, alignment: .leading).probe("second")
         Text(paragraph).frame(width: 150, alignment: .leading).probe("first")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "probe/asyncimage", file: "Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift", firstLine: 45, lastLine: 53, declaration: #"""
+})␞probe/asyncimage␟Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift␟45␟53
 public static let live = Fixture("probe/asyncimage", size: CGSize(width: 360, height: 200), content: {
     HStack(spacing: 20) {
         AsyncImage(url: URL(string: served), scale: 2) { image in image.probe("loaded") } placeholder: { Text("Loading").probe("loadingLive") }
@@ -5256,9 +4653,7 @@ public static let live = Fixture("probe/asyncimage", size: CGSize(width: 360, he
         }
         AsyncImage(url: nil) { phase in Text(phase.image == nil ? "No URL" : "Image") }
     }
-})
-"""#),
-        FixtureSource(name: "progress/basic", file: "Fixtures/Sources/Progress/ProgressFixtures.swift", firstLine: 8, lastLine: 25, declaration: #"""
+})␞progress/basic␟Fixtures/Sources/Progress/ProgressFixtures.swift␟8␟25
 public static let basic = Fixture("progress/basic", size: CGSize(width: 320, height: 400)) {
     VStack(spacing: 14) {
         ProgressView(value: 0.4).probe("bare")
@@ -5276,9 +4671,7 @@ public static let basic = Fixture("progress/basic", size: CGSize(width: 320, hei
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "progress/indeterminate", file: "Fixtures/Sources/Progress/ProgressFixtures.swift", firstLine: 27, lastLine: 35, declaration: #"""
+}␞progress/indeterminate␟Fixtures/Sources/Progress/ProgressFixtures.swift␟27␟35
 public static let indeterminate = Fixture("progress/indeterminate", size: CGSize(width: 240, height: 220)) {
     VStack(spacing: 20) {
         ProgressView().probe("spinner")
@@ -5287,9 +4680,7 @@ public static let indeterminate = Fixture("progress/indeterminate", size: CGSize
         ProgressView().controlSize(.small).probe("small")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "redacted/placeholder", file: "Fixtures/Sources/Redacted/RedactedFixtures.swift", firstLine: 7, lastLine: 28, declaration: #"""
+}␞redacted/placeholder␟Fixtures/Sources/Redacted/RedactedFixtures.swift␟7␟28
 public static let placeholder = Fixture("redacted/placeholder", size: CGSize(width: 360, height: 360), content: {
     VStack(alignment: .leading, spacing: 12) {
         Text("Plain text stays").probe("plain")
@@ -5311,9 +4702,7 @@ public static let placeholder = Fixture("redacted/placeholder", size: CGSize(wid
         .redacted(reason: .placeholder)
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "redacted/privacy", file: "Fixtures/Sources/Redacted/RedactedFixtures.swift", firstLine: 30, lastLine: 39, declaration: #"""
+})␞redacted/privacy␟Fixtures/Sources/Redacted/RedactedFixtures.swift␟30␟39
 public static let privacy = Fixture("redacted/privacy", size: CGSize(width: 360, height: 160), content: {
     VStack(alignment: .leading, spacing: 12) {
         Text("Visible under privacy").probe("visible")
@@ -5323,9 +4712,7 @@ public static let privacy = Fixture("redacted/privacy", size: CGSize(width: 360,
     }
     .redacted(reason: .privacy)
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "redacted/widths", file: "Fixtures/Sources/Redacted/RedactedFixtures.swift", firstLine: 41, lastLine: 69, declaration: #"""
+})␞redacted/widths␟Fixtures/Sources/Redacted/RedactedFixtures.swift␟41␟69
 /// Placeholder widths: the same character counts in different glyphs and sizes.
 public static let widths = Fixture("redacted/widths", size: CGSize(width: 520, height: 420), content: {
     VStack(alignment: .leading, spacing: 6) {
@@ -5354,9 +4741,7 @@ public static let widths = Fixture("redacted/widths", size: CGSize(width: 520, h
     }
     .redacted(reason: .placeholder)
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "scroll/anchor-bottom", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 139, lastLine: 146, declaration: #"""
+})␞scroll/anchor-bottom␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟139␟146
 /// `defaultScrollAnchor(.bottom)` starts at the end of the content.
 public static let anchorBottom = Fixture("scroll/anchor-bottom", size: CGSize(width: 300, height: 200)) {
     ScrollView {
@@ -5364,9 +4749,7 @@ public static let anchorBottom = Fixture("scroll/anchor-bottom", size: CGSize(wi
     }
     .defaultScrollAnchor(.bottom)
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/anchor-roles", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 227, lastLine: 235, declaration: #"""
+}␞scroll/anchor-roles␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟227␟235
 /// `defaultScrollAnchor(_:for:)`: `.alignment` for short content, `.sizeChanges` as rows are
 /// added (20 → 25).
 public static let anchorRoles = Fixture(
@@ -5375,17 +4758,13 @@ public static let anchorRoles = Fixture(
     steps: [FixtureStep("grow") { $0.count = 25 }]
 ) { model in
     AnchorRoles(model: model)
-}
-"""#),
-        FixtureSource(name: "scroll/both", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 85, lastLine: 90, declaration: #"""
+}␞scroll/both␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟85␟90
 public static let both = Fixture("scroll/both", size: CGSize(width: 300, height: 200)) {
     ScrollView([.horizontal, .vertical]) {
         Color.blue.frame(width: 500, height: 400).probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/children", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 165, lastLine: 182, declaration: #"""
+}␞scroll/children␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟165␟182
 /// Several views in a scroll view's builder: how they are arranged along each axis.
 public static let children = Fixture("scroll/children", size: CGSize(width: 300, height: 200)) {
     HStack(alignment: .top, spacing: 20) {
@@ -5403,17 +4782,13 @@ public static let children = Fixture("scroll/children", size: CGSize(width: 300,
         .probe("hScroll")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "scroll/flash", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 237, lastLine: 242, declaration: #"""
+}␞scroll/flash␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟237␟242
 /// `scrollIndicatorsFlash(onAppear: true)`: the overlay scroller, if the capture catches it.
 public static let flash = Fixture("scroll/flash", size: CGSize(width: 300, height: 200)) {
     ScrollView { VStack(spacing: 0) { IDRows(count: 20) } }
         .scrollIndicatorsFlash(onAppear: true)
         .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/geometry", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 217, lastLine: 225, declaration: #"""
+}␞scroll/geometry␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟217␟225
 /// `onScrollGeometryChange` and `onScrollPhaseChange`: the geometry at rest with a 20 pt top
 /// content margin, then after a reader scroll to row 10.
 public static let geometry = Fixture(
@@ -5422,9 +4797,7 @@ public static let geometry = Fixture(
     steps: [FixtureStep("row10") { $0.target = 10 }]
 ) { model in
     GeometryRows(model: model)
-}
-"""#),
-        FixtureSource(name: "scroll/horizontal", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 71, lastLine: 83, declaration: #"""
+}␞scroll/horizontal␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟71␟83
 public static let horizontal = Fixture("scroll/horizontal", size: CGSize(width: 300, height: 200)) {
     ScrollView(.horizontal) {
         HStack(spacing: 8) {
@@ -5437,9 +4810,7 @@ public static let horizontal = Fixture("scroll/horizontal", size: CGSize(width: 
         .probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/in-stack", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 118, lastLine: 129, declaration: #"""
+}␞scroll/in-stack␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟118␟129
 /// A scroll view between fixed siblings takes the remaining length of the stack.
 public static let inStack = Fixture("scroll/in-stack", size: CGSize(width: 300, height: 200)) {
     VStack(spacing: 0) {
@@ -5451,9 +4822,7 @@ public static let inStack = Fixture("scroll/in-stack", size: CGSize(width: 300, 
         Text("Footer").probe("footer")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "scroll/long", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 184, lastLine: 196, declaration: #"""
+}␞scroll/long␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟184␟196
 /// 500 rows without per-row probes: the frame-time measurement for scrolling long content
 /// (`Playwright/scroll-probe.mjs`) and a golden for content far beyond the viewport.
 public static let long = Fixture("scroll/long", size: CGSize(width: 300, height: 200)) {
@@ -5466,9 +4835,7 @@ public static let long = Fixture("scroll/long", size: CGSize(width: 300, height:
         .probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/margins", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 198, lastLine: 215, declaration: #"""
+}␞scroll/margins␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟198␟215
 /// `contentMargins`: for the scroll content (all edges, horizontal only), automatic, and for
 /// the indicators only.
 public static let margins = Fixture("scroll/margins", size: CGSize(width: 600, height: 200)) {
@@ -5486,9 +4853,7 @@ public static let margins = Fixture("scroll/margins", size: CGSize(width: 600, h
             .contentMargins(20, for: .scrollIndicators)
             .probe("indicators")
     }
-}
-"""#),
-        FixtureSource(name: "scroll/modifiers", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 148, lastLine: 163, declaration: #"""
+}␞scroll/modifiers␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟148␟163
 /// Indicator and interaction modifiers leave layout alone.
 public static let modifiers = Fixture("scroll/modifiers", size: CGSize(width: 300, height: 200)) {
     HStack(spacing: 20) {
@@ -5504,9 +4869,7 @@ public static let modifiers = Fixture("scroll/modifiers", size: CGSize(width: 30
         .probe("scrollB")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "scroll/narrow-content", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 92, lastLine: 100, declaration: #"""
+}␞scroll/narrow-content␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟92␟100
 /// The cross axis when the content is narrower than the space a frame proposes.
 public static let narrowContent = Fixture("scroll/narrow-content", size: CGSize(width: 300, height: 200)) {
     ScrollView {
@@ -5515,18 +4878,14 @@ public static let narrowContent = Fixture("scroll/narrow-content", size: CGSize(
     .probe("scroll")
     .frame(width: 250, height: 150)
     .probe("frame")
-}
-"""#),
-        FixtureSource(name: "scroll/padding", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 131, lastLine: 137, declaration: #"""
+}␞scroll/padding␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟131␟137
 /// Padding inside the content is part of the scrollable size.
 public static let padding = Fixture("scroll/padding", size: CGSize(width: 300, height: 200)) {
     ScrollView {
         Rows(count: 20).padding().probe("padded")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/position", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 171, lastLine: 183, declaration: #"""
+}␞scroll/position␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟171␟183
 /// `scrollPosition(id:)`: the initial value positions row 10 at the top; setting it scrolls;
 /// a reader scroll updates the binding (rows 20 tall, 200 pt viewport).
 public static let position = Fixture(
@@ -5539,9 +4898,7 @@ public static let position = Fixture(
     ]
 ) { model in
     PositionedRows(model: model)
-}
-"""#),
-        FixtureSource(name: "scroll/position-center", file: "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift", firstLine: 185, lastLine: 196, declaration: #"""
+}␞scroll/position-center␟Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift␟185␟196
 /// `scrollPosition(id:anchor: .center)` with 30 pt rows in a plain stack (Apple's lazy stack
 /// parked rows 0–5 off screen): the initial value does not scroll; row 7 at the top puts
 /// row 10 (300–330) across the centre line.
@@ -5553,9 +4910,7 @@ public static let positionCenter = Fixture(
     ]
 ) { model in
     PositionedRows(model: model, anchor: .center, rowHeight: 30, lazy: false)
-}
-"""#),
-        FixtureSource(name: "scroll/scroll-to", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 198, lastLine: 210, declaration: #"""
+}␞scroll/scroll-to␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟198␟210
 /// Behaviour: `ScrollViewReader.scrollTo` with and without an anchor.
 public static let scrollTo = Fixture(
     "scroll/scroll-to", size: CGSize(width: 300, height: 200),
@@ -5568,27 +4923,21 @@ public static let scrollTo = Fixture(
     ]
 ) { model in
     ScrollToRows(model: model)
-}
-"""#),
-        FixtureSource(name: "scroll/text", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 110, lastLine: 116, declaration: #"""
+}␞scroll/text␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟110␟116
 /// Text wraps at the width the scroll view proposes.
 public static let text = Fixture("scroll/text", size: CGSize(width: 300, height: 200)) {
     ScrollView {
         Text("Layout must wrap this sentence onto several lines inside a narrow frame.").probe("text")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/vertical", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 54, lastLine: 60, declaration: #"""
+}␞scroll/vertical␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟54␟60
 /// Content shorter than the viewport: where the scroll view and its content sit.
 public static let vertical = Fixture("scroll/vertical", size: CGSize(width: 300, height: 200)) {
     ScrollView {
         Rows(count: 3).probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/vertical-overflow", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 62, lastLine: 69, declaration: #"""
+}␞scroll/vertical-overflow␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟62␟69
 /// Content taller than the viewport; the initial offset is zero and rows below the fold keep
 /// their frames in the root space.
 public static let verticalOverflow = Fixture("scroll/vertical-overflow", size: CGSize(width: 300, height: 200)) {
@@ -5596,18 +4945,14 @@ public static let verticalOverflow = Fixture("scroll/vertical-overflow", size: C
         Rows(count: 20, spacing: 8).probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "scroll/wide-content", file: "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift", firstLine: 102, lastLine: 108, declaration: #"""
+}␞scroll/wide-content␟Fixtures/Sources/ScrollView/ScrollViewFixtures.swift␟102␟108
 /// The cross axis when the content is wider than the proposal.
 public static let wideContent = Fixture("scroll/wide-content", size: CGSize(width: 300, height: 200)) {
     ScrollView {
         Color.blue.frame(width: 400, height: 400).probe("content")
     }
     .probe("scroll")
-}
-"""#),
-        FixtureSource(name: "section/foreach", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 54, lastLine: 65, declaration: #"""
+}␞section/foreach␟Fixtures/Sources/Section/SectionFixtures.swift␟54␟65
 public static let forEach = Fixture("section/foreach", size: CGSize(width: 300, height: 250)) {
     VStack(alignment: .leading) {
         ForEach(groups) { group in
@@ -5619,9 +4964,7 @@ public static let forEach = Fixture("section/foreach", size: CGSize(width: 300, 
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "section/hstack", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 40, lastLine: 52, declaration: #"""
+}␞section/hstack␟Fixtures/Sources/Section/SectionFixtures.swift␟40␟52
 public static let hstack = Fixture("section/hstack", size: CGSize(width: 300, height: 200)) {
     HStack {
         Section {
@@ -5634,9 +4977,7 @@ public static let hstack = Fixture("section/hstack", size: CGSize(width: 300, he
         }
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "section/mixed", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 89, lastLine: 103, declaration: #"""
+}␞section/mixed␟Fixtures/Sources/Section/SectionFixtures.swift␟89␟103
 public static let mixed = Fixture("section/mixed", size: CGSize(width: 300, height: 250)) {
     VStack {
         Text("Top").probe("top")
@@ -5651,9 +4992,7 @@ public static let mixed = Fixture("section/mixed", size: CGSize(width: 300, heig
         Text("Bottom").probe("bottom")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "section/modifier", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 67, lastLine: 87, declaration: #"""
+}␞section/modifier␟Fixtures/Sources/Section/SectionFixtures.swift␟67␟87
 /// A modifier on a `Section` applies to its header, every content view and its footer.
 public static let modifier = Fixture("section/modifier", size: CGSize(width: 300, height: 250)) {
     VStack(spacing: 0) {
@@ -5674,9 +5013,7 @@ public static let modifier = Fixture("section/modifier", size: CGSize(width: 300
         .probe("framedLast")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "section/title", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 26, lastLine: 38, declaration: #"""
+}␞section/title␟Fixtures/Sources/Section/SectionFixtures.swift␟26␟38
 /// `Section("Title")` builds a `Text` header; the stack's width and the rows' y reveal its
 /// font and height.
 public static let title = Fixture("section/title", size: CGSize(width: 300, height: 250)) {
@@ -5689,9 +5026,7 @@ public static let title = Fixture("section/title", size: CGSize(width: 300, heig
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "section/vstack", file: "Fixtures/Sources/Section/SectionFixtures.swift", firstLine: 12, lastLine: 24, declaration: #"""
+}␞section/vstack␟Fixtures/Sources/Section/SectionFixtures.swift␟12␟24
 public static let vstack = Fixture("section/vstack", size: CGSize(width: 300, height: 250)) {
     VStack(alignment: .leading) {
         Section {
@@ -5704,9 +5039,7 @@ public static let vstack = Fixture("section/vstack", size: CGSize(width: 300, he
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/border", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 173, lastLine: 191, declaration: #"""
+}␞shape/border␟Fixtures/Sources/Shape/ShapeFixtures.swift␟173␟191
 /// `border` draws inside the view's bounds and changes no layout.
 public static let border = Fixture("shape/border", size: CGSize(width: 300, height: 160)) {
     VStack(spacing: 8) {
@@ -5725,9 +5058,7 @@ public static let border = Fixture("shape/border", size: CGSize(width: 300, heig
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/builtin", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 18, lastLine: 46, declaration: #"""
+}␞shape/builtin␟Fixtures/Sources/Shape/ShapeFixtures.swift␟18␟46
 /// Corner styles (continuous is the default), elliptical and uneven corners, capsules in
 /// both orientations, a circle in a wide frame, a radius larger than half the side.
 public static let builtin = Fixture("shape/builtin", size: CGSize(width: 340, height: 220)) {
@@ -5756,9 +5087,7 @@ public static let builtin = Fixture("shape/builtin", size: CGSize(width: 340, he
         .probe("row3")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/corners", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 249, lastLine: 291, declaration: #"""
+}␞shape/corners␟Fixtures/Sources/Shape/ShapeFixtures.swift␟249␟291
 /// Corners (sw-shapes): `ContainerRelativeShape` inside a `containerShape` (uniform padding
 /// shrinks the radius, horizontal-only padding keeps it, no container gives a rectangle, a
 /// nested container wins, a clip shape resolves too), a stroke of a stroked shape as a double
@@ -5801,9 +5130,7 @@ public static let corners = Fixture("shape/corners", size: CGSize(width: 360, he
         }
         .probe("row2")
     }
-}
-"""#),
-        FixtureSource(name: "shape/layout", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 193, lastLine: 227, declaration: #"""
+}␞shape/layout␟Fixtures/Sources/Shape/ShapeFixtures.swift␟193␟227
 /// Shapes in stacks: flexible, 10 × 10 ideal, the circle's square, stroked and modified
 /// shapes laid out like their base.
 public static let layout = Fixture("shape/layout", size: CGSize(width: 300, height: 200)) {
@@ -5838,9 +5165,7 @@ public static let layout = Fixture("shape/layout", size: CGSize(width: 300, heig
         .probe("row3")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/modifiers", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 141, lastLine: 171, declaration: #"""
+}␞shape/modifiers␟Fixtures/Sources/Shape/ShapeFixtures.swift␟141␟171
 /// Shape modifiers (offset, scale, rotation, transform, size, trim, inset, stroke as a
 /// shape) and the layout they produce: forwarded from the base shape, and the ideal size.
 public static let modifiers = Fixture("shape/modifiers", size: CGSize(width: 340, height: 200)) {
@@ -5871,9 +5196,7 @@ public static let modifiers = Fixture("shape/modifiers", size: CGSize(width: 340
         .probe("row3")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/path", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 85, lastLine: 129, declaration: #"""
+}␞shape/path␟Fixtures/Sources/Shape/ShapeFixtures.swift␟85␟129
 /// Custom paths: lines, arcs both ways, a relative arc, curves, a pentagram filled nonzero
 /// and even-odd, a parsed description, a rounded rect inside a path.
 public static let path = Fixture("shape/path", size: CGSize(width: 300, height: 160)) {
@@ -5918,9 +5241,7 @@ public static let path = Fixture("shape/path", size: CGSize(width: 300, height: 
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shape/steps", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 229, lastLine: 247, declaration: #"""
+}␞shape/steps␟Fixtures/Sources/Shape/ShapeFixtures.swift␟229␟247
 /// Behaviour: stroke and trim parameters follow the model (frames constant, pixels change).
 public static let steps = Fixture(
     "shape/steps", size: CGSize(width: 200, height: 120),
@@ -5939,9 +5260,7 @@ public static let steps = Fixture(
         Circle().trim(from: 0, to: model.trimEnd).stroke(Color.red, lineWidth: 4).frame(width: 40, height: 40).probe("arc")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "shape/stroke", file: "Fixtures/Sources/Shape/ShapeFixtures.swift", firstLine: 48, lastLine: 74, declaration: #"""
+}␞shape/stroke␟Fixtures/Sources/Shape/ShapeFixtures.swift␟48␟74
 /// Strokes centre on the outline and overflow the frame; `strokeBorder` stays inside; fill
 /// and stroke chain in order; dashes, caps and joins.
 public static let stroke = Fixture("shape/stroke", size: CGSize(width: 320, height: 200)) {
@@ -5968,9 +5287,7 @@ public static let stroke = Fixture("shape/stroke", size: CGSize(width: 320, heig
         .probe("row3")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "shapebool/fills", file: "Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift", firstLine: 9, lastLine: 17, declaration: #"""
+}␞shapebool/fills␟Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift␟9␟17
 public static let fills = Fixture("shapebool/fills", size: CGSize(width: 380, height: 100), content: {
     HStack(spacing: 20) {
         Circle().union(square).fill(Color.blue).frame(width: 60, height: 60).probe("union")
@@ -5979,9 +5296,7 @@ public static let fills = Fixture("shapebool/fills", size: CGSize(width: 380, he
         Circle().symmetricDifference(square).fill(Color.blue).frame(width: 60, height: 60).probe("symmetric")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "shapebool/strokes", file: "Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift", firstLine: 19, lastLine: 27, declaration: #"""
+})␞shapebool/strokes␟Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift␟19␟27
 public static let strokes = Fixture("shapebool/strokes", size: CGSize(width: 380, height: 100), content: {
     HStack(spacing: 20) {
         Circle().union(square).stroke(Color.red, lineWidth: 2).frame(width: 60, height: 60).probe("union")
@@ -5990,9 +5305,7 @@ public static let strokes = Fixture("shapebool/strokes", size: CGSize(width: 380
         Circle().lineSubtraction(square).stroke(Color.red, lineWidth: 2).frame(width: 60, height: 60).probe("lineSubtraction")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "sharelink/basic", file: "Fixtures/Sources/ShareLink/ShareLinkFixtures.swift", firstLine: 6, lastLine: 13, declaration: #"""
+})␞sharelink/basic␟Fixtures/Sources/ShareLink/ShareLinkFixtures.swift␟6␟13
 public static let basic = Fixture("sharelink/basic", size: CGSize(width: 320, height: 160)) {
     VStack(spacing: 12) {
         ShareLink(item: URL(string: "https://www.apple.com")!).probe("plain")
@@ -6000,9 +5313,7 @@ public static let basic = Fixture("sharelink/basic", size: CGSize(width: 320, he
         ShareLink(item: URL(string: "https://www.apple.com")!) { Label("Custom", image: "icon").probe("customLabel") }.probe("custom")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "slider/basic", file: "Fixtures/Sources/Controls/SliderFixtures.swift", firstLine: 14, lastLine: 31, declaration: #"""
+}␞slider/basic␟Fixtures/Sources/Controls/SliderFixtures.swift␟14␟31
 public static let basic = Fixture("slider/basic", size: CGSize(width: 320, height: 300)) {
     VStack(spacing: 12) {
         Slider(value: .constant(0.5)).probe("half")
@@ -6020,9 +5331,7 @@ public static let basic = Fixture("slider/basic", size: CGSize(width: 320, heigh
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "slider/steps", file: "Fixtures/Sources/Controls/SliderFixtures.swift", firstLine: 33, lastLine: 47, declaration: #"""
+}␞slider/steps␟Fixtures/Sources/Controls/SliderFixtures.swift␟33␟47
 public static let steps = Fixture(
     "slider/steps", size: CGSize(width: 320, height: 100),
     model: { SliderModel() },
@@ -6037,9 +5346,7 @@ public static let steps = Fixture(
         Text("\(Int((model.value * 100).rounded()))").probe("echo")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "splitview/basic", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 22, lastLine: 34, declaration: #"""
+}␞splitview/basic␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟22␟34
 /// A sidebar list and a detail text with the default column widths.
 public static let basic = Fixture("splitview/basic", size: CGSize(width: 480, height: 300)) {
     NavigationSplitView {
@@ -6052,9 +5359,7 @@ public static let basic = Fixture("splitview/basic", size: CGSize(width: 480, he
         Text("Detail").probe("detail")
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/columns", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 69, lastLine: 81, declaration: #"""
+}␞splitview/columns␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟69␟81
 /// Three columns with the defaults: a min/ideal/max sidebar and an unmodified content column.
 public static let columns = Fixture("splitview/columns", size: CGSize(width: 640, height: 300)) {
     NavigationSplitView {
@@ -6067,9 +5372,7 @@ public static let columns = Fixture("splitview/columns", size: CGSize(width: 640
         Text("Detail").probe("detail")
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/selection", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 94, lastLine: 118, declaration: #"""
+}␞splitview/selection␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟94␟118
 /// Behaviour: a sidebar selection drives the detail column.
 public static let selection = Fixture(
     "splitview/selection", size: CGSize(width: 480, height: 300),
@@ -6094,9 +5397,7 @@ public static let selection = Fixture(
         }
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/sized", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 83, lastLine: 92, declaration: #"""
+}␞splitview/sized␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟83␟92
 /// A split view fills the frame it is given.
 public static let sized = Fixture("splitview/sized", size: CGSize(width: 480, height: 300)) {
     NavigationSplitView {
@@ -6106,9 +5407,7 @@ public static let sized = Fixture("splitview/sized", size: CGSize(width: 480, he
     }
     .frame(width: 320, height: 200)
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/three", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 55, lastLine: 67, declaration: #"""
+}␞splitview/three␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟55␟67
 /// Three columns: the content column with a min/ideal/max width.
 public static let three = Fixture("splitview/three", size: CGSize(width: 640, height: 300)) {
     NavigationSplitView {
@@ -6121,9 +5420,7 @@ public static let three = Fixture("splitview/three", size: CGSize(width: 640, he
         Text("Detail").probe("detail")
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/visibility", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 120, lastLine: 135, declaration: #"""
+}␞splitview/visibility␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟120␟135
 /// Behaviour: the column visibility binding hides and shows the sidebar.
 public static let visibility = Fixture(
     "splitview/visibility", size: CGSize(width: 480, height: 300),
@@ -6139,9 +5436,7 @@ public static let visibility = Fixture(
         Text("Detail").probe("detail")
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "splitview/widths", file: "Fixtures/Sources/SplitView/SplitViewFixtures.swift", firstLine: 36, lastLine: 53, declaration: #"""
+}␞splitview/widths␟Fixtures/Sources/SplitView/SplitViewFixtures.swift␟36␟53
 /// An explicit sidebar width, a non-list sidebar, and a stack in the detail.
 public static let widths = Fixture("splitview/widths", size: CGSize(width: 480, height: 300)) {
     NavigationSplitView {
@@ -6159,9 +5454,7 @@ public static let widths = Fixture("splitview/widths", size: CGSize(width: 480, 
         .probe("detailStack")
     }
     .probe("split")
-}
-"""#),
-        FixtureSource(name: "stepper/basic", file: "Fixtures/Sources/Controls/StepperFixtures.swift", firstLine: 14, lastLine: 31, declaration: #"""
+}␞stepper/basic␟Fixtures/Sources/Controls/StepperFixtures.swift␟14␟31
 public static let basic = Fixture("stepper/basic", size: CGSize(width: 320, height: 320)) {
     VStack(alignment: .leading, spacing: 12) {
         Stepper("Count", value: .constant(1)).probe("basic")
@@ -6179,9 +5472,7 @@ public static let basic = Fixture("stepper/basic", size: CGSize(width: 320, heig
         Stepper("Count", value: .constant(1)).frame(width: 200).probe("fixed")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "stepper/steps", file: "Fixtures/Sources/Controls/StepperFixtures.swift", firstLine: 33, lastLine: 47, declaration: #"""
+}␞stepper/steps␟Fixtures/Sources/Controls/StepperFixtures.swift␟33␟47
 public static let steps = Fixture(
     "stepper/steps", size: CGSize(width: 320, height: 80),
     model: { StepperModel() },
@@ -6196,9 +5487,7 @@ public static let steps = Fixture(
         Text("\(model.count)").probe("echo")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "symbol/basic", file: "Fixtures/Sources/Symbol/SymbolFixtures.swift", firstLine: 70, lastLine: 142, declaration: #"""
+}␞symbol/basic␟Fixtures/Sources/Symbol/SymbolFixtures.swift␟70␟142
 /// The rules; rows whose sizes are measured come first, the last row holds sizes the table
 /// can only scale to (Tier A allows them half a point).
 public static let basic = Fixture("symbol/basic", size: CGSize(width: 400, height: 420)) {
@@ -6271,9 +5560,7 @@ public static let basic = Fixture("symbol/basic", size: CGSize(width: 400, heigh
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "symbol/extended", file: "Fixtures/Sources/Symbol/SymbolFixtures.swift", firstLine: 176, lastLine: 195, declaration: #"""
+}␞symbol/extended␟Fixtures/Sources/Symbol/SymbolFixtures.swift␟176␟195
 /// Symbols outside the built-in table (sw-symbols): their sizes come from the full catalog
 /// (`symbol-metrics.txt`, fetched by the browser host on first use); a symbol without a
 /// stand-in glyph draws the dashed square; a legacy alias (`doc`) lays out like its new name.
@@ -6293,9 +5580,7 @@ public static let extended = Fixture("symbol/extended", size: CGSize(width: 420,
         }
         .font(.system(size: 22))
     }
-}
-"""#),
-        FixtureSource(name: "symbol/variants", file: "Fixtures/Sources/Symbol/SymbolFixtures.swift", firstLine: 144, lastLine: 174, declaration: #"""
+}␞symbol/variants␟Fixtures/Sources/Symbol/SymbolFixtures.swift␟144␟174
 /// `symbolVariant` and `symbolRenderingMode`: variants resolve to the named symbols; rendering
 /// modes on single-layer stand-ins keep the first colour.
 public static let variants = Fixture("symbol/variants", size: CGSize(width: 400, height: 200), content: {
@@ -6326,9 +5611,7 @@ public static let variants = Fixture("symbol/variants", size: CGSize(width: 400,
         .probe("row3")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "symboleffect/basic", file: "Fixtures/Sources/SymbolEffect/SymbolEffectFixtures.swift", firstLine: 6, lastLine: 14, declaration: #"""
+})␞symboleffect/basic␟Fixtures/Sources/SymbolEffect/SymbolEffectFixtures.swift␟6␟14
 public static let basic = Fixture("symboleffect/basic", size: CGSize(width: 240, height: 80), content: {
     HStack(spacing: 24) {
         Image(systemName: "star").symbolEffect(.pulse, isActive: false).probe("pulse")
@@ -6337,9 +5620,7 @@ public static let basic = Fixture("symboleffect/basic", size: CGSize(width: 240,
         Image(systemName: "star").symbolEffect(.variableColor.iterative, options: .repeating, isActive: false).probe("variable")
     }
     .probe("row")
-})
-"""#),
-        FixtureSource(name: "table/basic", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 38, lastLine: 45, declaration: #"""
+})␞table/basic␟Fixtures/Sources/Table/TableFixtures.swift␟38␟45
 public static let basic = Fixture("table/basic", size: CGSize(width: 360, height: 220)) {
     Table(fruits) {
         TableColumn("Name", value: \.name)
@@ -6347,9 +5628,7 @@ public static let basic = Fixture("table/basic", size: CGSize(width: 360, height
         TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
     }
     .probe("table")
-}
-"""#),
-        FixtureSource(name: "table/corners", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 133, lastLine: 164, declaration: ##"""
+}␞table/corners␟Fixtures/Sources/Table/TableFixtures.swift␟133␟164
 /// Corners (sw-table, macOS 27): hidden headers, no alternating bands, the bordered style,
 /// `TableRow` builders and a group of columns, all in one window.
 public static let corners = Fixture("table/corners", size: CGSize(width: 360, height: 360)) {
@@ -6381,9 +5660,7 @@ public static let corners = Fixture("table/corners", size: CGSize(width: 360, he
         }
         .probe("rows")
     }
-}
-"""##),
-        FixtureSource(name: "table/outline", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 166, lastLine: 173, declaration: #"""
+}␞table/outline␟Fixtures/Sources/Table/TableFixtures.swift␟166␟173
 /// Outline rows: a tree with disclosure triangles, the first group expanded by a step.
 public static let outline = Fixture("table/outline", size: CGSize(width: 360, height: 160)) {
     Table(tree, children: \.children) {
@@ -6391,9 +5668,7 @@ public static let outline = Fixture("table/outline", size: CGSize(width: 360, he
         TableColumn("ID") { Text("\($0.id)").probe("id\($0.id)") }
     }
     .probe("outline")
-}
-"""#),
-        FixtureSource(name: "table/regimes", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 99, lastLine: 118, declaration: #"""
+}␞table/regimes␟Fixtures/Sources/Table/TableFixtures.swift␟99␟118
 /// The other two width regimes: two automatic columns that do not fit 200 pt keep their
 /// 117 pt pitch and overflow; four columns in 600 pt grow into it by half points.
 public static let regimes = Fixture("table/regimes", size: CGSize(width: 600, height: 300)) {
@@ -6413,9 +5688,7 @@ public static let regimes = Fixture("table/regimes", size: CGSize(width: 600, he
         .probe("grow")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "table/selection", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 69, lastLine: 83, declaration: #"""
+}␞table/selection␟Fixtures/Sources/Table/TableFixtures.swift␟69␟83
 public static let selection = Fixture(
     "table/selection", size: CGSize(width: 360, height: 220),
     model: { TableSelectionModel() },
@@ -6430,9 +5703,7 @@ public static let selection = Fixture(
         TableColumn("Color", value: \.color)
     }
     .probe("table")
-}
-"""#),
-        FixtureSource(name: "table/sized", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 56, lastLine: 67, declaration: #"""
+}␞table/sized␟Fixtures/Sources/Table/TableFixtures.swift␟56␟67
 public static let sized = Fixture("table/sized", size: CGSize(width: 360, height: 220)) {
     VStack(spacing: 8) {
         Text("Above").probe("above")
@@ -6444,9 +5715,7 @@ public static let sized = Fixture("table/sized", size: CGSize(width: 360, height
         .probe("table")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "table/sorting", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 85, lastLine: 97, declaration: #"""
+}␞table/sorting␟Fixtures/Sources/Table/TableFixtures.swift␟85␟97
 public static let sorting = Fixture(
     "table/sorting", size: CGSize(width: 360, height: 220),
     model: { TableSortModel() },
@@ -6459,9 +5728,7 @@ public static let sorting = Fixture(
         TableColumn("Count", value: \.count) { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
     }
     .probe("table")
-}
-"""#),
-        FixtureSource(name: "table/widths", file: "Fixtures/Sources/Table/TableFixtures.swift", firstLine: 47, lastLine: 54, declaration: #"""
+}␞table/widths␟Fixtures/Sources/Table/TableFixtures.swift␟47␟54
 public static let widths = Fixture("table/widths", size: CGSize(width: 360, height: 220)) {
     Table(fruits) {
         TableColumn("Name") { fruit in Text(fruit.name).probe("name\(fruit.id)") }.width(80)
@@ -6469,9 +5736,7 @@ public static let widths = Fixture("table/widths", size: CGSize(width: 360, heig
         TableColumn("Count") { fruit in Text("\(fruit.count)").probe("count\(fruit.id)") }
     }
     .probe("table")
-}
-"""#),
-        FixtureSource(name: "tabview/basic", file: "Fixtures/Sources/TabView/TabViewFixtures.swift", firstLine: 13, lastLine: 26, declaration: #"""
+}␞tabview/basic␟Fixtures/Sources/TabView/TabViewFixtures.swift␟13␟26
 public static let basic = Fixture(
     "tabview/basic", size: CGSize(width: 360, height: 260),
     model: { TabModel() },
@@ -6485,9 +5750,7 @@ public static let basic = Fixture(
         Color.red.frame(width: 60, height: 40).tabItem { Text("Three") }.tag(2)
     }
     .probe("tabs")
-}
-"""#),
-        FixtureSource(name: "tabview/sized", file: "Fixtures/Sources/TabView/TabViewFixtures.swift", firstLine: 28, lastLine: 35, declaration: #"""
+}␞tabview/sized␟Fixtures/Sources/TabView/TabViewFixtures.swift␟28␟35
 public static let sized = Fixture("tabview/sized", size: CGSize(width: 360, height: 260)) {
     TabView {
         Text("Alpha").probe("alpha").tabItem { Text("A") }
@@ -6495,9 +5758,7 @@ public static let sized = Fixture("tabview/sized", size: CGSize(width: 360, heig
     }
     .frame(width: 240, height: 160)
     .probe("tabs")
-}
-"""#),
-        FixtureSource(name: "tabview/tab-api", file: "Fixtures/Sources/TabView/TabViewFixtures.swift", firstLine: 37, lastLine: 58, declaration: #"""
+}␞tabview/tab-api␟Fixtures/Sources/TabView/TabViewFixtures.swift␟37␟58
 /// The Tab API: three tabs with symbols (ignored by the macOS bar), one disabled, one with a
 /// badge; a step selects the second.
 public static let tabAPI = Fixture(
@@ -6519,9 +5780,7 @@ public static let tabAPI = Fixture(
         .disabled(true)
     }
     .probe("tabs")
-}
-"""#),
-        FixtureSource(name: "text/alignment", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 57, lastLine: 67, declaration: #"""
+}␞text/alignment␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟57␟67
 public static let alignment = Fixture("text/alignment", size: CGSize(width: 400, height: 300)) {
     VStack(spacing: 0) {
         Text(R.paragraph).multilineTextAlignment(.leading).probe("leading").frame(width: 200, alignment: .top)
@@ -6532,9 +5791,7 @@ public static let alignment = Fixture("text/alignment", size: CGSize(width: 400,
         Text("Hi").multilineTextAlignment(.trailing).probe("single").frame(width: 200, alignment: .leading)
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/attributed", file: "Fixtures/Sources/Text/TextRichFixtures.swift", firstLine: 27, lastLine: 34, declaration: #"""
+}␞text/attributed␟Fixtures/Sources/Text/TextRichFixtures.swift␟27␟34
 public static let attributed = Fixture("text/attributed", size: CGSize(width: 400, height: 200)) {
     VStack(alignment: .leading, spacing: 4) {
         Text(fixtureRichString()).probe("attributed")
@@ -6542,9 +5799,7 @@ public static let attributed = Fixture("text/attributed", size: CGSize(width: 40
         Text(AttributedString("Plain attributed")).probe("plain")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/baseline-wrapped", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 93, lastLine: 109, declaration: #"""
+}␞text/baseline-wrapped␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟93␟109
 public static let baselineWrapped = Fixture("text/baseline-wrapped", size: CGSize(width: 400, height: 200)) {
     VStack(alignment: .leading, spacing: 0) {
         HStack(alignment: .lastTextBaseline, spacing: 0) {
@@ -6561,9 +5816,7 @@ public static let baselineWrapped = Fixture("text/baseline-wrapped", size: CGSiz
         .probe("first")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/bold-trait", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 101, lastLine: 119, declaration: #"""
+}␞text/bold-trait␟Fixtures/Sources/Text/TextFixtures.swift␟101␟119
 /// The bold trait resolves to a different weight per text style (decision 0010).
 public static let boldTrait = Fixture("text/bold-trait", size: CGSize(width: 300, height: 320)) {
     VStack(alignment: .leading, spacing: 0) {
@@ -6582,9 +5835,7 @@ public static let boldTrait = Fixture("text/bold-trait", size: CGSize(width: 300
         Text("Bold").font(.system(size: 20).bold()).probe("size20")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/concatenation", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 9, lastLine: 27, declaration: #"""
+}␞text/concatenation␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟9␟27
 public static let concatenation = Fixture("text/concatenation", size: CGSize(width: 400, height: 300)) {
     VStack(alignment: .leading, spacing: 0) {
         (Text("Hello, ").bold() + Text("World")).probe("boldPlain")
@@ -6603,9 +5854,7 @@ public static let concatenation = Fixture("text/concatenation", size: CGSize(wid
             .frame(width: 150, alignment: .topLeading).probe("wrappedRich")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/custom-font", file: "Fixtures/Sources/Text/TextRichFixtures.swift", firstLine: 68, lastLine: 86, declaration: #"""
+}␞text/custom-font␟Fixtures/Sources/Text/TextRichFixtures.swift␟68␟86
 /// `Font.custom` with the bundled Abel face (Fixtures/Fonts, OFL): sizes, the bold and
 /// italic traits, a wrapped paragraph and the baseline next to the system font.
 public static let customFont = Fixture("text/custom-font", size: CGSize(width: 400, height: 300)) {
@@ -6624,9 +5873,7 @@ public static let customFont = Fixture("text/custom-font", size: CGSize(width: 4
         .probe("row")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/dates", file: "Fixtures/Sources/Text/TextRichFixtures.swift", firstLine: 36, lastLine: 54, declaration: ##"""
+}␞text/dates␟Fixtures/Sources/Text/TextRichFixtures.swift␟36␟54
 public static let dates = Fixture("text/dates", size: CGSize(width: 400, height: 200)) {
     VStack(alignment: .leading, spacing: 4) {
         Text(instant, style: .date).probe("date")
@@ -6645,9 +5892,7 @@ public static let dates = Fixture("text/dates", size: CGSize(width: 400, height:
     .environment(\.timeZone, TimeZone(identifier: "UTC")!)
     .environment(\.locale, Locale(identifier: "en_US"))
     .probe("column")
-}
-"""##),
-        FixtureSource(name: "text/dynamic-type", file: "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift", firstLine: 43, lastLine: 53, declaration: #"""
+}␞text/dynamic-type␟Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift␟43␟53
 /// macOS has no Dynamic Type: the same modifiers on the Mac (what happens is measured here).
 public static let mac = Fixture("text/dynamic-type", size: CGSize(width: 320, height: 240)) {
     VStack(alignment: .leading, spacing: 8) {
@@ -6658,9 +5903,7 @@ public static let mac = Fixture("text/dynamic-type", size: CGSize(width: 320, he
         ScaledBox().dynamicTypeSize(.accessibility5).probe("scaledAX5")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "text/fit", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 113, lastLine: 133, declaration: #"""
+}␞text/fit␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟113␟133
 /// `minimumScaleFactor` and `allowsTightening`: the sample shrunk into narrowing frames at
 /// two factors, with and without a line limit, a title, and tightening alone and combined.
 public static let fit = Fixture("text/fit", size: CGSize(width: 400, height: 520)) {
@@ -6681,14 +5924,10 @@ public static let fit = Fixture("text/fit", size: CGSize(width: 400, height: 520
         Text(R.paragraph).lineLimit(2).allowsTightening(true).probe("tightPara").frame(width: 150, alignment: .topLeading)
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/hello", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 5, lastLine: 7, declaration: #"""
+}␞text/hello␟Fixtures/Sources/Text/TextFixtures.swift␟5␟7
 public static let hello = Fixture("text/hello", size: CGSize(width: 200, height: 100)) {
     Text("Hello").probe("hello")
-}
-"""#),
-        FixtureSource(name: "text/hstack-baseline", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 85, lastLine: 99, declaration: #"""
+}␞text/hstack-baseline␟Fixtures/Sources/Text/TextFixtures.swift␟85␟99
 public static let hstackBaseline = Fixture("text/hstack-baseline", size: CGSize(width: 300, height: 100)) {
     VStack(spacing: 0) {
         HStack(alignment: .firstTextBaseline) {
@@ -6703,9 +5942,7 @@ public static let hstackBaseline = Fixture("text/hstack-baseline", size: CGSize(
         }
         .probe("last")
     }
-}
-"""#),
-        FixtureSource(name: "text/hstack-spacing", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 75, lastLine: 83, declaration: #"""
+}␞text/hstack-spacing␟Fixtures/Sources/Text/TextFixtures.swift␟75␟83
 public static let hstackSpacing = Fixture("text/hstack-spacing", size: CGSize(width: 300, height: 100)) {
     HStack {
         Text("One").probe("one")
@@ -6714,9 +5951,7 @@ public static let hstackSpacing = Fixture("text/hstack-spacing", size: CGSize(wi
         Text("Three").probe("three")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "text/inline-image", file: "Fixtures/Sources/Text/TextRichFixtures.swift", firstLine: 56, lastLine: 66, declaration: #"""
+}␞text/inline-image␟Fixtures/Sources/Text/TextRichFixtures.swift␟56␟66
 public static let inlineImage = Fixture("text/inline-image", size: CGSize(width: 400, height: 200)) {
     VStack(alignment: .leading, spacing: 4) {
         Text(Image(systemName: "star")).probe("star")
@@ -6727,9 +5962,7 @@ public static let inlineImage = Fixture("text/inline-image", size: CGSize(width:
         (Text(Image(systemName: "star")) + Text(" Bold")).bold().probe("boldStar")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/line-limit", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 29, lastLine: 43, declaration: #"""
+}␞text/line-limit␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟29␟43
 public static let lineLimit = Fixture("text/line-limit", size: CGSize(width: 400, height: 420)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(R.paragraph).lineLimit(1).probe("limit1").frame(width: 150, alignment: .topLeading)
@@ -6744,9 +5977,7 @@ public static let lineLimit = Fixture("text/line-limit", size: CGSize(width: 400
         Text("Hello").lineLimit(3...).probe("atLeast3")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/line-spacing", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 69, lastLine: 77, declaration: #"""
+}␞text/line-spacing␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟69␟77
 public static let lineSpacing = Fixture("text/line-spacing", size: CGSize(width: 400, height: 320)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(R.paragraph).lineSpacing(4).probe("s4").frame(width: 150, alignment: .topLeading)
@@ -6755,9 +5986,7 @@ public static let lineSpacing = Fixture("text/line-spacing", size: CGSize(width:
         Text("Hello").lineSpacing(10).probe("single")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/markdown", file: "Fixtures/Sources/Text/TextRichFixtures.swift", firstLine: 10, lastLine: 25, declaration: #"""
+}␞text/markdown␟Fixtures/Sources/Text/TextRichFixtures.swift␟10␟25
 public static let markdown = Fixture("text/markdown", size: CGSize(width: 400, height: 300)) {
     VStack(alignment: .leading, spacing: 4) {
         Text("Plain **bold** and _italic_ and ***both*** done").probe("mixed")
@@ -6773,9 +6002,7 @@ public static let markdown = Fixture("text/markdown", size: CGSize(width: 400, h
         Text("Mono `code` and plain").font(.title3).probe("codeTitle")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/modifiers", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 121, lastLine: 136, declaration: #"""
+}␞text/modifiers␟Fixtures/Sources/Text/TextFixtures.swift␟121␟136
 public static let modifiers = Fixture("text/modifiers", size: CGSize(width: 300, height: 200)) {
     VStack(alignment: .leading, spacing: 0) {
         Text("Bold").bold().probe("bold")
@@ -6791,9 +6018,7 @@ public static let modifiers = Fixture("text/modifiers", size: CGSize(width: 300,
         Text("Count: \(0)").font(.title).probe("interpolated")
         Text("Count: \(0)").probe("interpolatedBody")
     }
-}
-"""#),
-        FixtureSource(name: "text/paragraphs", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 79, lastLine: 91, declaration: #"""
+}␞text/paragraphs␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟79␟91
 public static let paragraphs = Fixture("text/paragraphs", size: CGSize(width: 400, height: 420)) {
     VStack(alignment: .leading, spacing: 0) {
         // 134 fits the drawn width of "Layout must wrap this" (133.5) but not its trailing space (137).
@@ -6806,9 +6031,7 @@ public static let paragraphs = Fixture("text/paragraphs", size: CGSize(width: 40
         Text(R.paragraph).font(.title).probe("titleWrap").frame(width: 300, alignment: .topLeading)
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/styles", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 9, lastLine: 24, declaration: #"""
+}␞text/styles␟Fixtures/Sources/Text/TextFixtures.swift␟9␟24
 public static let styles = Fixture("text/styles", size: CGSize(width: 400, height: 400)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(TextMetricsRequests.sample).font(.largeTitle).probe("largeTitle")
@@ -6824,9 +6047,7 @@ public static let styles = Fixture("text/styles", size: CGSize(width: 400, heigh
         Text(TextMetricsRequests.sample).font(.caption2).probe("caption2")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/system-fonts", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 26, lastLine: 41, declaration: #"""
+}␞text/system-fonts␟Fixtures/Sources/Text/TextFixtures.swift␟26␟41
 public static let systemFonts = Fixture("text/system-fonts", size: CGSize(width: 400, height: 400)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(TextMetricsRequests.sample).font(.system(size: 10)).probe("s10")
@@ -6842,9 +6063,7 @@ public static let systemFonts = Fixture("text/system-fonts", size: CGSize(width:
         Text(TextMetricsRequests.sample).font(.system(size: 20, design: .serif)).probe("serif")
         Text(TextMetricsRequests.sample).font(.system(size: 20, design: .monospaced)).probe("monospaced")
     }
-}
-"""#),
-        FixtureSource(name: "text/truncation", file: "Fixtures/Sources/Text/TextCompletenessFixtures.swift", firstLine: 45, lastLine: 55, declaration: #"""
+}␞text/truncation␟Fixtures/Sources/Text/TextCompletenessFixtures.swift␟45␟55
 public static let truncation = Fixture("text/truncation", size: CGSize(width: 400, height: 200)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(R.paragraph).lineLimit(1).truncationMode(.head).probe("head").frame(width: 150, alignment: .topLeading)
@@ -6855,9 +6074,7 @@ public static let truncation = Fixture("text/truncation", size: CGSize(width: 40
         Text("Hello").truncationMode(.head).probe("fits")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "text/vstack-spacing", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 52, lastLine: 60, declaration: #"""
+}␞text/vstack-spacing␟Fixtures/Sources/Text/TextFixtures.swift␟52␟60
 public static let vstackSpacing = Fixture("text/vstack-spacing", size: CGSize(width: 200, height: 200)) {
     VStack {
         Text("One").probe("one")
@@ -6866,9 +6083,7 @@ public static let vstackSpacing = Fixture("text/vstack-spacing", size: CGSize(wi
         Text("Three").probe("three")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "text/vstack-spacing-mixed", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 62, lastLine: 73, declaration: #"""
+}␞text/vstack-spacing-mixed␟Fixtures/Sources/Text/TextFixtures.swift␟62␟73
 public static let vstackSpacingMixed = Fixture("text/vstack-spacing-mixed", size: CGSize(width: 200, height: 300)) {
     VStack {
         Text("Hg").font(.largeTitle).probe("large1")
@@ -6880,9 +6095,7 @@ public static let vstackSpacingMixed = Fixture("text/vstack-spacing-mixed", size
         Text("Hg").probe("body2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "text/wrapped", file: "Fixtures/Sources/Text/TextFixtures.swift", firstLine: 43, lastLine: 50, declaration: #"""
+}␞text/wrapped␟Fixtures/Sources/Text/TextFixtures.swift␟43␟50
 public static let wrapped = Fixture("text/wrapped", size: CGSize(width: 400, height: 300)) {
     VStack(alignment: .leading, spacing: 0) {
         Text(TextMetricsRequests.paragraph).probe("narrow").frame(width: 150, alignment: .topLeading).probe("narrowFrame")
@@ -6890,9 +6103,7 @@ public static let wrapped = Fixture("text/wrapped", size: CGSize(width: 400, hei
         Text(TextMetricsRequests.paragraph).probe("free")
     }
     .probe("column")
-}
-"""#),
-        FixtureSource(name: "texteditor/basic", file: "Fixtures/Sources/TextEditor/TextEditorFixtures.swift", firstLine: 15, lastLine: 24, declaration: #"""
+}␞texteditor/basic␟Fixtures/Sources/TextEditor/TextEditorFixtures.swift␟15␟24
 public static let basic = Fixture("texteditor/basic", size: CGSize(width: 320, height: 320)) {
     VStack(spacing: 12) {
         TextEditor(text: .constant("Hello\nWorld")).frame(height: 60).probe("lines")
@@ -6902,9 +6113,7 @@ public static let basic = Fixture("texteditor/basic", size: CGSize(width: 320, h
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "texteditor/corners", file: "Fixtures/Sources/TextEditor/TextEditorFixtures.swift", firstLine: 68, lastLine: 78, declaration: #"""
+}␞texteditor/corners␟Fixtures/Sources/TextEditor/TextEditorFixtures.swift␟68␟78
 /// Corners (sw-texteditor): a presented find navigator, `lineLimit` on an editor, long
 /// content (twenty lines in a 60 pt frame: the editor scrolls, the first lines show), and a
 /// selection binding (its layout is the plain editor's).
@@ -6915,9 +6124,7 @@ public static let corners = Fixture("texteditor/corners", size: CGSize(width: 36
         TextEditor(text: .constant((1...20).map { "Line \($0)" }.joined(separator: "\n"))).frame(width: 300, height: 60).probe("long")
         Text("Below").probe("below")
     }
-}
-"""#),
-        FixtureSource(name: "texteditor/sizing", file: "Fixtures/Sources/TextEditor/TextEditorFixtures.swift", firstLine: 26, lastLine: 38, declaration: #"""
+}␞texteditor/sizing␟Fixtures/Sources/TextEditor/TextEditorFixtures.swift␟26␟38
 public static let sizing = Fixture("texteditor/sizing", size: CGSize(width: 320, height: 240)) {
     VStack(spacing: 8) {
         Text("Above").probe("above")
@@ -6930,9 +6137,7 @@ public static let sizing = Fixture("texteditor/sizing", size: CGSize(width: 320,
         .probe("row")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "texteditor/steps", file: "Fixtures/Sources/TextEditor/TextEditorFixtures.swift", firstLine: 52, lastLine: 66, declaration: #"""
+}␞texteditor/steps␟Fixtures/Sources/TextEditor/TextEditorFixtures.swift␟52␟66
 public static let steps = Fixture(
     "texteditor/steps", size: CGSize(width: 320, height: 160),
     model: { TextEditorModel() },
@@ -6947,9 +6152,7 @@ public static let steps = Fixture(
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "texteditor/styles", file: "Fixtures/Sources/TextEditor/TextEditorFixtures.swift", firstLine: 40, lastLine: 50, declaration: #"""
+}␞texteditor/styles␟Fixtures/Sources/TextEditor/TextEditorFixtures.swift␟40␟50
 public static let styles = Fixture("texteditor/styles", size: CGSize(width: 320, height: 320)) {
     VStack(spacing: 12) {
         TextEditor(text: .constant("Hello")).font(.title).frame(height: 60).probe("title")
@@ -6960,9 +6163,7 @@ public static let styles = Fixture("texteditor/styles", size: CGSize(width: 320,
     }
     .padding(20)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textfield/basic", file: "Fixtures/Sources/TextField/TextFieldFixtures.swift", firstLine: 15, lastLine: 27, declaration: #"""
+}␞textfield/basic␟Fixtures/Sources/TextField/TextFieldFixtures.swift␟15␟27
 /// Field geometry: default style with placeholder and with text, labels, secure fields.
 public static let basic = Fixture("textfield/basic", size: CGSize(width: 320, height: 260)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -6975,9 +6176,7 @@ public static let basic = Fixture("textfield/basic", size: CGSize(width: 320, he
         TextField("Placeholder", text: .constant("Hello")).frame(width: 120).probe("narrow")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textfield/formatted", file: "Fixtures/Sources/TextField/TextFieldFormsFixtures.swift", firstLine: 25, lastLine: 38, declaration: #"""
+}␞textfield/formatted␟Fixtures/Sources/TextField/TextFieldFormsFixtures.swift␟25␟38
 /// Values through format styles and a formatter; `fixedSize` so the frames carry the text.
 public static let formatted = Fixture("textfield/formatted", size: CGSize(width: 300, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -6991,9 +6190,7 @@ public static let formatted = Fixture("textfield/formatted", size: CGSize(width:
     }
     .textFieldStyle(.plain)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textfield/steps", file: "Fixtures/Sources/TextField/TextFieldFixtures.swift", firstLine: 53, lastLine: 67, declaration: #"""
+}␞textfield/steps␟Fixtures/Sources/TextField/TextFieldFixtures.swift␟53␟67
 /// Behaviour: the field shows the model's text; a text next to it echoes it.
 public static let steps = Fixture(
     "textfield/steps", size: CGSize(width: 320, height: 120),
@@ -7008,9 +6205,7 @@ public static let steps = Fixture(
         Text(model.text.isEmpty ? "Off" : "On").probe("echo")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "textfield/styles", file: "Fixtures/Sources/TextField/TextFieldFixtures.swift", firstLine: 29, lastLine: 51, declaration: ##"""
+}␞textfield/styles␟Fixtures/Sources/TextField/TextFieldFixtures.swift␟29␟51
 /// Styles and layout next to other controls.
 public static let styles = Fixture("textfield/styles", size: CGSize(width: 320, height: 260)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -7033,9 +6228,7 @@ public static let styles = Fixture("textfield/styles", size: CGSize(width: 320, 
         .probe("halves")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "textfield/vertical", file: "Fixtures/Sources/TextField/TextFieldFormsFixtures.swift", firstLine: 11, lastLine: 23, declaration: #"""
+}␞textfield/vertical␟Fixtures/Sources/TextField/TextFieldFormsFixtures.swift␟11␟23
 /// `axis: .vertical`: a wrapped note, a short one, reserved lines, a line limit and a range.
 public static let vertical = Fixture("textfield/vertical", size: CGSize(width: 300, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -7048,9 +6241,7 @@ public static let vertical = Fixture("textfield/vertical", size: CGSize(width: 3
     }
     .textFieldStyle(.plain)
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textscale/selection", file: "Fixtures/Sources/TextScale/TextScaleFixtures.swift", firstLine: 36, lastLine: 43, declaration: #"""
+}␞textscale/selection␟Fixtures/Sources/TextScale/TextScaleFixtures.swift␟36␟43
 /// Selection does not change layout; the environment value is readable.
 public static let selection = Fixture("textscale/selection", size: CGSize(width: 300, height: 100), content: {
     VStack(spacing: 8) {
@@ -7058,9 +6249,7 @@ public static let selection = Fixture("textscale/selection", size: CGSize(width:
         Text("Plain text").textSelection(.disabled).probe("disabled")
     }
     .probe("column")
-})
-"""#),
-        FixtureSource(name: "textscale/styles", file: "Fixtures/Sources/TextScale/TextScaleFixtures.swift", firstLine: 9, lastLine: 24, declaration: #"""
+})␞textscale/styles␟Fixtures/Sources/TextScale/TextScaleFixtures.swift␟9␟24
 /// Every text style at the default and the secondary scale, side by side.
 public static let styles = Fixture("textscale/styles", size: CGSize(width: 520, height: 420), content: {
     let styles: [(String, Font)] = [("largeTitle", .largeTitle), ("title", .title), ("title2", .title2), ("title3", .title3),
@@ -7076,9 +6265,7 @@ public static let styles = Fixture("textscale/styles", size: CGSize(width: 520, 
         }
     }
     .probe("column")
-})
-"""#),
-        FixtureSource(name: "textscale/wrapped", file: "Fixtures/Sources/TextScale/TextScaleFixtures.swift", firstLine: 26, lastLine: 34, declaration: #"""
+})␞textscale/wrapped␟Fixtures/Sources/TextScale/TextScaleFixtures.swift␟26␟34
 /// A wrapped paragraph at the secondary scale: line pitch and wrap width follow the scaled font.
 public static let wrapped = Fixture("textscale/wrapped", size: CGSize(width: 400, height: 200), content: {
     VStack(alignment: .leading, spacing: 8) {
@@ -7087,9 +6274,7 @@ public static let wrapped = Fixture("textscale/wrapped", size: CGSize(width: 400
         Text(paragraph).textScale(.secondary, isEnabled: false).frame(width: 150, alignment: .leading).probe("disabled")
     }
     .probe("column")
-})
-"""#),
-        FixtureSource(name: "textstyle/baseline", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 62, lastLine: 78, declaration: #"""
+})␞textstyle/baseline␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟62␟78
 public static let baseline = Fixture("textstyle/baseline", size: CGSize(width: 260, height: 160)) {
     VStack(alignment: .leading, spacing: 16) {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -7106,9 +6291,7 @@ public static let baseline = Fixture("textstyle/baseline", size: CGSize(width: 2
         Text("Raised").baselineOffset(8).probe("raised")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textstyle/case", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 52, lastLine: 60, declaration: #"""
+}␞textstyle/case␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟52␟60
 public static let textCase = Fixture("textstyle/case", size: CGSize(width: 260, height: 140)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("mixed Case").textCase(.uppercase).probe("upper")
@@ -7117,9 +6300,7 @@ public static let textCase = Fixture("textstyle/case", size: CGSize(width: 260, 
         VStack(alignment: .leading) { Text("mixed Case").probe("inherited") }.textCase(.uppercase).probe("group")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textstyle/kerning", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 81, lastLine: 101, declaration: #"""
+}␞textstyle/kerning␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟81␟101
 /// Kerning and tracking: letters spread or tightened, on the text and through the environment.
 public static let kerning = Fixture("textstyle/kerning", size: CGSize(width: 360, height: 320), content: {
     VStack(alignment: .leading, spacing: 8) {
@@ -7140,9 +6321,7 @@ public static let kerning = Fixture("textstyle/kerning", size: CGSize(width: 360
         Text("Wrapped kerned words fill the line").kerning(2).frame(width: 160, alignment: .leading).probe("wrapped")
     }
     .probe("stack")
-})
-"""#),
-        FixtureSource(name: "textstyle/patterns", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 39, lastLine: 50, declaration: #"""
+})␞textstyle/patterns␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟39␟50
 public static let patterns = Fixture("textstyle/patterns", size: CGSize(width: 260, height: 260)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("Solid").underline(true, pattern: .solid).probe("solid")
@@ -7154,9 +6333,7 @@ public static let patterns = Fixture("textstyle/patterns", size: CGSize(width: 2
         Text("Dotted title").font(.title).underline(true, pattern: .dot).probe("dotTitle")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textstyle/strikethrough", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 26, lastLine: 37, declaration: #"""
+}␞textstyle/strikethrough␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟26␟37
 public static let strikethrough = Fixture("textstyle/strikethrough", size: CGSize(width: 260, height: 240)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("Struck").strikethrough().probe("body")
@@ -7168,9 +6345,7 @@ public static let strikethrough = Fixture("textstyle/strikethrough", size: CGSiz
         Text("Large strike").font(.largeTitle).strikethrough().probe("large")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "textstyle/underline", file: "Fixtures/Sources/TextStyle/TextStyleFixtures.swift", firstLine: 7, lastLine: 24, declaration: #"""
+}␞textstyle/underline␟Fixtures/Sources/TextStyle/TextStyleFixtures.swift␟7␟24
 public static let underline = Fixture("textstyle/underline", size: CGSize(width: 260, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
         Text("Underlined").underline().probe("body")
@@ -7188,9 +6363,7 @@ public static let underline = Fixture("textstyle/underline", size: CGSize(width:
         Text("Both").underline().strikethrough().probe("both")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "timeline/basic", file: "Fixtures/Sources/Timeline/TimelineFixtures.swift", firstLine: 16, lastLine: 26, declaration: #"""
+}␞timeline/basic␟Fixtures/Sources/Timeline/TimelineFixtures.swift␟16␟26
 public static let basic = Fixture("timeline/basic", size: CGSize(width: 320, height: 100)) {
     VStack(spacing: 8) {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -7201,9 +6374,7 @@ public static let basic = Fixture("timeline/basic", size: CGSize(width: 320, hei
         }
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "toggle/basic", file: "Fixtures/Sources/Toggle/ToggleFixtures.swift", firstLine: 14, lastLine: 31, declaration: #"""
+}␞toggle/basic␟Fixtures/Sources/Toggle/ToggleFixtures.swift␟14␟31
 /// Checkbox geometry: control, label spacing, baseline alignment with plain text, hidden
 /// label, disabled appearance.
 public static let basic = Fixture("toggle/basic", size: CGSize(width: 320, height: 240)) {
@@ -7221,9 +6392,7 @@ public static let basic = Fixture("toggle/basic", size: CGSize(width: 320, heigh
         Toggle("Enabled", isOn: .constant(false)).disabled(true).probe("disabledOff")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "toggle/looks", file: "Fixtures/Sources/Toggle/ToggleFixtures.swift", firstLine: 80, lastLine: 105, declaration: #"""
+}␞toggle/looks␟Fixtures/Sources/Toggle/ToggleFixtures.swift␟80␟105
 /// Mixed state from disagreeing sources, control sizes, tints. Out of the golden set: macOS
 /// 26.6 draws a 14 pt checkbox in a white bezel and a 22 pt switch with a round knob (the
 /// 26.2 goldens above have 16 and 24 with a pill knob), and an inactive window shows no tint;
@@ -7249,9 +6418,7 @@ public static let looks = Fixture("toggle/looks", size: CGSize(width: 320, heigh
         Toggle("Tinted", isOn: .constant(true)).toggleStyle(.switch).tint(.red).probe("tintedSwitch")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "toggle/steps", file: "Fixtures/Sources/Toggle/ToggleFixtures.swift", firstLine: 54, lastLine: 68, declaration: #"""
+}␞toggle/steps␟Fixtures/Sources/Toggle/ToggleFixtures.swift␟54␟68
 /// Behaviour: the checkbox and a text follow the model.
 public static let steps = Fixture(
     "toggle/steps", size: CGSize(width: 240, height: 120),
@@ -7266,9 +6433,7 @@ public static let steps = Fixture(
         Text(model.isOn ? "On" : "Off").probe("state")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "toggle/styles", file: "Fixtures/Sources/Toggle/ToggleFixtures.swift", firstLine: 33, lastLine: 52, declaration: ##"""
+}␞toggle/styles␟Fixtures/Sources/Toggle/ToggleFixtures.swift␟33␟52
 /// Switch, button and explicit checkbox styles; a switch next to a bordered button.
 public static let styles = Fixture("toggle/styles", size: CGSize(width: 320, height: 300)) {
     VStack(alignment: .leading, spacing: 12) {
@@ -7288,15 +6453,9 @@ public static let styles = Fixture("toggle/styles", size: CGSize(width: 320, hei
         .probe("row")
     }
     .probe("stack")
-}
-"""##),
-        FixtureSource(name: "toolbar/basic", file: "Fixtures/Sources/Toolbar/ToolbarFixtures.swift", firstLine: 45, lastLine: 45, declaration: #"""
-public static let basic = Fixture("toolbar/basic", size: CGSize(width: 400, height: 200), content: { ToolbarDemo() })
-"""#),
-        FixtureSource(name: "toolbar/searchable", file: "Fixtures/Sources/Toolbar/ToolbarFixtures.swift", firstLine: 46, lastLine: 46, declaration: #"""
-public static let searchable = Fixture("toolbar/searchable", size: CGSize(width: 400, height: 200), content: { SearchableDemo() })
-"""#),
-        FixtureSource(name: "transform/3d", file: "Fixtures/Sources/Transform/TransformFixtures.swift", firstLine: 45, lastLine: 61, declaration: #"""
+}␞toolbar/basic␟Fixtures/Sources/Toolbar/ToolbarFixtures.swift␟45␟45
+public static let basic = Fixture("toolbar/basic", size: CGSize(width: 400, height: 200), content: { ToolbarDemo() })␞toolbar/searchable␟Fixtures/Sources/Toolbar/ToolbarFixtures.swift␟46␟46
+public static let searchable = Fixture("toolbar/searchable", size: CGSize(width: 400, height: 200), content: { SearchableDemo() })␞transform/3d␟Fixtures/Sources/Transform/TransformFixtures.swift␟45␟61
 /// A 3D rotation about the depth axis, a projection and a custom `GeometryEffect`. Rotations
 /// about the x and y axes are not capturable (the harness's `cacheDisplay` drops or misplaces
 /// the layers Apple turns in perspective), so they stay out and are unit-tested only.
@@ -7313,9 +6472,7 @@ public static let threeD = Fixture("transform/3d", size: CGSize(width: 320, heig
         .probe("row2")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "transform/basic", file: "Fixtures/Sources/Transform/TransformFixtures.swift", firstLine: 13, lastLine: 30, declaration: #"""
+}␞transform/basic␟Fixtures/Sources/Transform/TransformFixtures.swift␟13␟30
 public static let basic = Fixture("transform/basic", size: CGSize(width: 320, height: 260)) {
     VStack(spacing: 24) {
         HStack(spacing: 40) {
@@ -7333,9 +6490,7 @@ public static let basic = Fixture("transform/basic", size: CGSize(width: 320, he
         Color.gray.frame(width: 60, height: 20).transformEffect(CGAffineTransform(translationX: 20, y: -4)).probe("affine")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "transform/steps", file: "Fixtures/Sources/Transform/TransformFixtures.swift", firstLine: 32, lastLine: 43, declaration: #"""
+}␞transform/steps␟Fixtures/Sources/Transform/TransformFixtures.swift␟32␟43
 public static let steps = Fixture(
     "transform/steps", size: CGSize(width: 320, height: 120),
     model: { TransformModel() },
@@ -7347,9 +6502,7 @@ public static let steps = Fixture(
         Color.green.frame(width: 40, height: 40).offset(x: model.turned ? 20 : 0).probe("slide")
     }
     .probe("row")
-}
-"""#),
-        FixtureSource(name: "uikit/accessibility/basic", file: "Fixtures/UIKit/Controls/AccessibilityFixtures.swift", firstLine: 20, lastLine: 130, declaration: #"""
+}␞uikit/accessibility/basic␟Fixtures/UIKit/Controls/AccessibilityFixtures.swift␟20␟130
 public static let basic = UIKitFixture("uikit/accessibility/basic", size: CGSize(width: 320, height: 300),
                                        model: { Model() },
                                        steps: [UIKitFixtureStep("modal") { $0.modal?.isHidden = false }]) { model in
@@ -7460,9 +6613,7 @@ public static let basic = UIKitFixture("uikit/accessibility/basic", size: CGSize
     root.addSubview(modal.probe("modal"))
     model.modal = modal
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/alert/anchored", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 74, lastLine: 93, declaration: #"""
+}␞uikit/alert/anchored␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟74␟93
 /// An action sheet anchored to a button (its popover presentation controller's source).
 public static let anchoredSheet = UIKitFixture("uikit/alert/anchored", size: CGSize(width: 320, height: 500),
                                                model: { PresentationModel() },
@@ -7482,9 +6633,7 @@ public static let anchoredSheet = UIKitFixture("uikit/alert/anchored", size: CGS
     let controller = SourceController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/alert/basic", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 151, lastLine: 167, declaration: #"""
+}).capturesWindow()␞uikit/alert/basic␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟151␟167
 /// An alert with a title, a message, a cancel action and a destructive one.
 public static let alert = UIKitFixture("uikit/alert/basic", size: CGSize(width: 320, height: 500),
                                        model: { PresentationModel() },
@@ -7501,9 +6650,7 @@ public static let alert = UIKitFixture("uikit/alert/basic", size: CGSize(width: 
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/alert/sheet", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 210, lastLine: 226, declaration: #"""
+}).capturesWindow()␞uikit/alert/sheet␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟210␟226
 /// An action sheet with two actions and cancel.
 public static let actionSheet = UIKitFixture("uikit/alert/sheet", size: CGSize(width: 320, height: 500),
                                              model: { PresentationModel() },
@@ -7520,9 +6667,7 @@ public static let actionSheet = UIKitFixture("uikit/alert/sheet", size: CGSize(w
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/alert/textfield", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 169, lastLine: 186, declaration: #"""
+}).capturesWindow()␞uikit/alert/textfield␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟169␟186
 /// An alert with one text field (a rename prompt).
 public static let alertField = UIKitFixture("uikit/alert/textfield", size: CGSize(width: 320, height: 500),
                                             model: { PresentationModel() },
@@ -7540,9 +6685,7 @@ public static let alertField = UIKitFixture("uikit/alert/textfield", size: CGSiz
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/alert/textfields", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 188, lastLine: 208, declaration: #"""
+}).capturesWindow()␞uikit/alert/textfields␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟188␟208
 /// An alert with two text fields (a sign-in prompt), the second secure with text.
 public static let alertFields = UIKitFixture("uikit/alert/textfields", size: CGSize(width: 320, height: 500),
                                              model: { PresentationModel() },
@@ -7563,9 +6706,7 @@ public static let alertFields = UIKitFixture("uikit/alert/textfields", size: CGS
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/autolayout/baseline", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 206, lastLine: 240, declaration: #"""
+}).capturesWindow()␞uikit/autolayout/baseline␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟206␟240
 /// Baselines: labels of 11, 13, 20, 28 and 34 pt with their first baselines on a 17 pt
 /// label's, a box on the 17 pt label's last baseline.
 public static let baseline = UIKitFixture("uikit/autolayout/baseline", size: CGSize(width: 320, height: 300)) {
@@ -7600,9 +6741,7 @@ public static let baseline = UIKitFixture("uikit/autolayout/baseline", size: CGS
         hung.lastBaselineAnchor.constraint(equalTo: square.bottomAnchor),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/fitting", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 164, lastLine: 204, declaration: #"""
+}␞uikit/autolayout/fitting␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟164␟204
 /// A card sized by `systemLayoutSizeFitting` from the labels it constrains inside it.
 public static let fitting = UIKitFixture("uikit/autolayout/fitting", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
@@ -7643,9 +6782,7 @@ public static let fitting = UIKitFixture("uikit/autolayout/fitting", size: CGSiz
     wide.frame = CGRect(origin: CGPoint(x: 16, y: 120), size: wideSize)
     root.addSubview(wide.probe("wide"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/guides", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 133, lastLine: 162, declaration: #"""
+}␞uikit/autolayout/guides␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟133␟162
 /// The layout guides: a view filling the root's margins (a controller's view keeps the
 /// system minimum), one at the safe area's top leading corner, one filling a plain
 /// container's margins.
@@ -7675,9 +6812,7 @@ public static let guides = UIKitFixture("uikit/autolayout/guides", size: CGSize(
         inner.bottomAnchor.constraint(equalTo: container.layoutMarginsGuide.bottomAnchor),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/hugging", file: "Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift", firstLine: 101, lastLine: 164, declaration: #"""
+}␞uikit/autolayout/hugging␟Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift␟101␟164
 /// Every common control at its fitting size down the left, and beside each a row of four
 /// 1 pt probes whose widths are its horizontal hugging, vertical hugging, horizontal
 /// compression resistance and vertical compression resistance priorities over 4 (250 →
@@ -7741,9 +6876,7 @@ public static let hugging = UIKitFixture("uikit/autolayout/hugging", size: CGSiz
         pinnedSwitch.topAnchor.constraint(equalTo: root.topAnchor, constant: 48),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/layoutguides", file: "Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift", firstLine: 13, lastLine: 99, declaration: #"""
+}␞uikit/autolayout/layoutguides␟Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift␟13␟99
 /// Spacer guides sharing the room between three boxes, a guide centred in the root with a
 /// view inset in it, and a guide owned by a container holding a box at its centre; the
 /// `reveal` views pin to the guides' edges so the goldens carry their frames.
@@ -7830,9 +6963,7 @@ public static let layoutGuides = UIKitFixture("uikit/autolayout/layoutguides", s
         dot.centerYAnchor.constraint(equalTo: owned.centerYAnchor),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/pins", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 27, lastLine: 72, declaration: #"""
+}␞uikit/autolayout/pins␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟27␟72
 /// Edges pinned with constants, centring (on and off the pixel grid), an aspect ratio, labels
 /// at their intrinsic size and stretched between the edges, a view at the bottom right.
 public static let pins = UIKitFixture("uikit/autolayout/pins", size: CGSize(width: 320, height: 300)) {
@@ -7878,9 +7009,7 @@ public static let pins = UIKitFixture("uikit/autolayout/pins", size: CGSize(widt
         corner.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/priorities", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 74, lastLine: 131, declaration: #"""
+}␞uikit/autolayout/priorities␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟74␟131
 /// Priorities: an optional width clamped by a required inequality, two widths at different
 /// priorities, inequalities against equalities, and two labels sharing a row with one that
 /// resists compression less.
@@ -7938,9 +7067,7 @@ public static let priorities = UIKitFixture("uikit/autolayout/priorities", size:
         right.firstBaselineAnchor.constraint(equalTo: left.firstBaselineAnchor),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/stacks", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 290, lastLine: 333, declaration: #"""
+}␞uikit/autolayout/stacks␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟290␟333
 /// Stack views placed by constraints: a filled column pinned to the edges, rows aligned on
 /// their first and last baselines, and a centred row with a box.
 public static let stacks = UIKitFixture("uikit/autolayout/stacks", size: CGSize(width: 320, height: 300)) {
@@ -7984,9 +7111,7 @@ public static let stacks = UIKitFixture("uikit/autolayout/stacks", size: CGSize(
         centred.topAnchor.constraint(equalTo: lasts.bottomAnchor, constant: 24),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/update", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 249, lastLine: 270, declaration: #"""
+}␞uikit/autolayout/update␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟249␟270
 /// Constraints changed after the first layout: a constant moves a view, swapping the active
 /// width constraint resizes it.
 public static let update = UIKitFixture("uikit/autolayout/update", size: CGSize(width: 320, height: 300),
@@ -8008,9 +7133,7 @@ public static let update = UIKitFixture("uikit/autolayout/update", size: CGSize(
         mover.heightAnchor.constraint(equalToConstant: 40),
     ])
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/autolayout/visualformat", file: "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift", firstLine: 272, lastLine: 288, declaration: #"""
+}␞uikit/autolayout/visualformat␟Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift␟272␟288
 /// The visual format language: superview and inter-view spacing (default 20 and 8, metrics,
 /// inequalities), sizes with relations and priorities, and alignment options.
 public static let visualFormat = UIKitFixture("uikit/autolayout/visualformat", size: CGSize(width: 320, height: 300)) {
@@ -8027,9 +7150,7 @@ public static let visualFormat = UIKitFixture("uikit/autolayout/visualformat", s
     constraints += NSLayoutConstraint.constraints(withVisualFormat: "H:|-(>=20)-[d(120@750)]-20-|", options: [], metrics: nil, views: views)
     NSLayoutConstraint.activate(constraints)
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/button/basic", file: "Fixtures/UIKit/Button/ButtonFixtures.swift", firstLine: 78, lastLine: 105, declaration: #"""
+}␞uikit/button/basic␟Fixtures/UIKit/Button/ButtonFixtures.swift␟78␟105
 public static let basic = UIKitFixture("uikit/button/basic", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     @MainActor func place(_ button: UIButton, y: CGFloat, id: String) {
@@ -8057,9 +7178,7 @@ public static let basic = UIKitFixture("uikit/button/basic", size: CGSize(width:
     filled.title = "Filled"
     place(UIButton(configuration: filled), y: 228, id: "filled")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/button/looks", file: "Fixtures/UIKit/Button/ButtonFixtures.swift", firstLine: 10, lastLine: 76, declaration: #"""
+}␞uikit/button/looks␟Fixtures/UIKit/Button/ButtonFixtures.swift␟10␟76
 /// A custom-type button's title, images beside and above titles, a subtitle, the button
 /// sizes, and the highlighted and disabled looks of a filled button (uk-button).
 public static let looks = UIKitFixture("uikit/button/looks", size: CGSize(width: 320, height: 420)) {
@@ -8126,9 +7245,7 @@ public static let looks = UIKitFixture("uikit/button/looks", size: CGSize(width:
     image.setTitle("Heart", for: .normal)
     place(image, x: 16, y: 340, id: "systemImage")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/compositional", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 349, lastLine: 378, declaration: #"""
+}␞uikit/collection/compositional␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟349␟378
 /// A compositional layout: a section of full-width 44 pt rows 8 apart with a 30 pt header,
 /// then a three-column grid of 60 pt cells 8 apart inside 16 pt content insets.
 public static let compositional = UIKitFixture("uikit/collection/compositional", size: CGSize(width: 320, height: 400)) {
@@ -8158,9 +7275,7 @@ public static let compositional = UIKitFixture("uikit/collection/compositional",
     let collection = root.subviews.first { $0 is UICollectionView } as! UICollectionView
     collection.register(SectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "header")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/decoration", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 436, lastLine: 455, declaration: #"""
+}␞uikit/collection/decoration␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟436␟455
 /// Section background decoration items: full-width 44 pt rows 8 apart in 16 pt insets, the
 /// second section's background inset 8 sideways.
 public static let decoration = UIKitFixture("uikit/collection/decoration", size: CGSize(width: 320, height: 400)) {
@@ -8180,9 +7295,7 @@ public static let decoration = UIKitFixture("uikit/collection/decoration", size:
     source.counts = [2, 3]
     source.probes = [IndexPath(item: 0, section: 0): "item0", IndexPath(item: 1, section: 0): "item1", IndexPath(item: 0, section: 1): "item2", IndexPath(item: 2, section: 1): "item4"]
     return make(layout: layout, source: source)
-}
-"""#),
-        FixtureSource(name: "uikit/collection/firstitem", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 419, lastLine: 432, declaration: #"""
+}␞uikit/collection/firstitem␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟419␟432
 /// A list whose first item in each section is its header (`headerMode == .firstItemInSection`).
 public static let firstItem = UIKitFixture("uikit/collection/firstitem", size: CGSize(width: 320, height: 400)) {
     var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
@@ -8196,9 +7309,7 @@ public static let firstItem = UIKitFixture("uikit/collection/firstitem", size: C
     collection.dataSource = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/grid", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 302, lastLine: 314, declaration: #"""
+}␞uikit/collection/grid␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟302␟314
 /// 90 × 60 items in 16 pt insets with 8 pt spacing: three per row in 320, wrapping.
 public static let grid = UIKitFixture("uikit/collection/grid", size: CGSize(width: 320, height: 400)) {
     let layout = UICollectionViewFlowLayout()
@@ -8211,9 +7322,7 @@ public static let grid = UIKitFixture("uikit/collection/grid", size: CGSize(widt
     source.probes = [IndexPath(item: 0, section: 0): "item0", IndexPath(item: 2, section: 0): "item2", IndexPath(item: 3, section: 0): "item3",
                      IndexPath(item: 6, section: 0): "item6", IndexPath(item: 0, section: 1): "second0", IndexPath(item: 1, section: 1): "second1"]
     return make(layout: layout, source: source)
-}
-"""#),
-        FixtureSource(name: "uikit/collection/headers", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 666, lastLine: 685, declaration: #"""
+}␞uikit/collection/headers␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟666␟685
 /// Section headers (44 tall) and footers (30 tall) from the flow layout's reference sizes.
 public static let headers = UIKitFixture("uikit/collection/headers", size: CGSize(width: 320, height: 400)) {
     let layout = UICollectionViewFlowLayout()
@@ -8233,9 +7342,7 @@ public static let headers = UIKitFixture("uikit/collection/headers", size: CGSiz
     collection.register(SectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "header")
     collection.register(SectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "header")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/horizontal", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 316, lastLine: 327, declaration: #"""
+}␞uikit/collection/horizontal␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟316␟327
 /// A horizontal flow: 120 × 80 items in one line, 12 apart, 20 pt insets.
 public static let horizontal = UIKitFixture("uikit/collection/horizontal", size: CGSize(width: 320, height: 400)) {
     let layout = UICollectionViewFlowLayout()
@@ -8247,9 +7354,7 @@ public static let horizontal = UIKitFixture("uikit/collection/horizontal", size:
     source.counts = [4]
     source.probes = [IndexPath(item: 0, section: 0): "item0", IndexPath(item: 1, section: 0): "item1", IndexPath(item: 3, section: 0): "item3"]
     return make(layout: layout, source: source, frame: CGRect(x: 0, y: 0, width: 320, height: 120))
-}
-"""#),
-        FixtureSource(name: "uikit/collection/list", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 380, lastLine: 394, declaration: #"""
+}␞uikit/collection/list␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟380␟394
 /// A list layout in the inset grouped appearance: list cells with text, secondary text and
 /// a disclosure accessory in two sections.
 public static let list = UIKitFixture("uikit/collection/list", size: CGSize(width: 320, height: 400)) {
@@ -8264,9 +7369,7 @@ public static let list = UIKitFixture("uikit/collection/list", size: CGSize(widt
     collection.dataSource = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/listheaders", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 398, lastLine: 415, declaration: #"""
+}␞uikit/collection/listheaders␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟398␟415
 /// A list with supplementary headers and a footer made from list cells' default header and
 /// footer content configurations.
 public static let listHeaders = UIKitFixture("uikit/collection/listheaders", size: CGSize(width: 320, height: 400)) {
@@ -8284,9 +7387,7 @@ public static let listHeaders = UIKitFixture("uikit/collection/listheaders", siz
     collection.dataSource = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/listpadding", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 766, lastLine: 784, declaration: #"""
+}␞uikit/collection/listpadding␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟766␟784
 /// Supplementary headers with `headerTopPadding` (8 instead of the default) in the inset
 /// grouped appearance, over the list headers fixture's rows.
 public static let listPadding = UIKitFixture("uikit/collection/listpadding", size: CGSize(width: 320, height: 400)) {
@@ -8305,9 +7406,7 @@ public static let listPadding = UIKitFixture("uikit/collection/listpadding", siz
     collection.dataSource = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/orthogonal", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 490, lastLine: 513, declaration: #"""
+}␞uikit/collection/orthogonal␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟490␟513
 /// An orthogonally scrolling section (a carousel of 200 × 100 groups 12 apart, inset 16)
 /// above a plain vertical section of full-width rows.
 public static let orthogonal = UIKitFixture("uikit/collection/orthogonal", size: CGSize(width: 320, height: 400)) {
@@ -8331,9 +7430,7 @@ public static let orthogonal = UIKitFixture("uikit/collection/orthogonal", size:
     source.counts = [4, 2]
     source.probes = [IndexPath(item: 0, section: 0): "item0", IndexPath(item: 1, section: 0): "item1", IndexPath(item: 2, section: 0): "item2", IndexPath(item: 0, section: 1): "item4", IndexPath(item: 1, section: 1): "item5"]
     return make(layout: layout, source: source)
-}
-"""#),
-        FixtureSource(name: "uikit/collection/outline", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 702, lastLine: 739, declaration: #"""
+}␞uikit/collection/outline␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟702␟739
 /// An outline in a list: parents with an outline disclosure, children under an expanded
 /// parent; the steps collapse the first parent and expand the second.
 public static let outline = UIKitFixture("uikit/collection/outline", size: CGSize(width: 320, height: 400),
@@ -8371,9 +7468,7 @@ public static let outline = UIKitFixture("uikit/collection/outline", size: CGSiz
     model.source = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/paging", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 569, lastLine: 612, declaration: #"""
+}␞uikit/collection/paging␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟569␟612
 /// Centred group paging: 240 × 120 groups 12 apart whose items shrink with their distance
 /// from the centre (the section's `visibleItemsInvalidationHandler`), over a background
 /// decoration; the step scrolls the carousel one group on. Two plain rows follow.
@@ -8417,9 +7512,7 @@ public static let paging = UIKitFixture("uikit/collection/paging", size: CGSize(
     let root = make(layout: layout, source: source, frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     model.collection = (root.subviews.first { $0 is UICollectionView } as! UICollectionView)
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/pinned", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 457, lastLine: 488, declaration: #"""
+}␞uikit/collection/pinned␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟457␟488
 /// Boundary headers pinned to the visible bounds: each stays at the top while its section
 /// scrolls under it and the next section's header pushes it away.
 public static let pinned = UIKitFixture("uikit/collection/pinned", size: CGSize(width: 320, height: 300),
@@ -8451,9 +7544,7 @@ public static let pinned = UIKitFixture("uikit/collection/pinned", size: CGSize(
     collection.register(SectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "header")
     model.collection = collection
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/plainfooters", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 786, lastLine: 803, declaration: #"""
+}␞uikit/collection/plainfooters␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟786␟803
 /// Plain-appearance headers and footers over the list headers fixture's rows.
 public static let plainFooters = UIKitFixture("uikit/collection/plainfooters", size: CGSize(width: 320, height: 400)) {
     var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
@@ -8471,9 +7562,7 @@ public static let plainFooters = UIKitFixture("uikit/collection/plainfooters", s
     collection.dataSource = source
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/plainlist", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 741, lastLine: 762, declaration: #"""
+}␞uikit/collection/plainlist␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟741␟762
 /// The plain appearance: full-width rows with supplementary headers, which pin while their
 /// section scrolls under them.
 public static let plainList = UIKitFixture("uikit/collection/plainlist", size: CGSize(width: 320, height: 300),
@@ -8495,9 +7584,7 @@ public static let plainList = UIKitFixture("uikit/collection/plainlist", size: C
     model.collection = collection
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/rest", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 515, lastLine: 567, declaration: #"""
+}␞uikit/collection/rest␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟515␟567
 /// The rest of the compositional layout: notes with an estimated height (the second wraps),
 /// 90 pt squares with a 20 pt badge anchored past their top trailing corner, and six rows
 /// under a 30 pt footer pinned to the visible bottom; the step scrolls 40, keeping every
@@ -8550,9 +7637,7 @@ public static let rest = UIKitFixture("uikit/collection/rest", size: CGSize(widt
     collection.register(SectionHeaderView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "header")
     model.collection = collection
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/selfsizing", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 332, lastLine: 347, declaration: #"""
+}␞uikit/collection/selfsizing␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟332␟347
 public static let selfSizing = UIKitFixture("uikit/collection/selfsizing", size: CGSize(width: 320, height: 200)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
     let layout = UICollectionViewFlowLayout()
@@ -8568,22 +7653,16 @@ public static let selfSizing = UIKitFixture("uikit/collection/selfsizing", size:
     collection.backgroundColor = .systemBackground
     root.addSubview(collection.probe("collection"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/collection/sidebar", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 614, lastLine: 618, declaration: #"""
+}␞uikit/collection/sidebar␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟614␟618
 /// The sidebar appearance: an outline of header-style parents (first-item headers) over
 /// sidebar cells, the first expanded.
 public static let sidebar = UIKitFixture("uikit/collection/sidebar", size: CGSize(width: 320, height: 400)) {
     makeSidebar(appearance: .sidebar)
-}
-"""#),
-        FixtureSource(name: "uikit/collection/sidebarplain", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 620, lastLine: 623, declaration: #"""
+}␞uikit/collection/sidebarplain␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟620␟623
 /// The plain sidebar appearance over the same outline.
 public static let sidebarPlain = UIKitFixture("uikit/collection/sidebarplain", size: CGSize(width: 320, height: 400)) {
     makeSidebar(appearance: .sidebarPlain)
-}
-"""#),
-        FixtureSource(name: "uikit/collection/sized", file: "Fixtures/UIKit/Collection/CollectionFixtures.swift", firstLine: 687, lastLine: 700, declaration: #"""
+}␞uikit/collection/sized␟Fixtures/UIKit/Collection/CollectionFixtures.swift␟687␟700
 /// Items sized by the delegate: widths 60, 100, 140, 60, 60; a row breaks where the next
 /// item does not fit.
 public static let sized = UIKitFixture("uikit/collection/sized", size: CGSize(width: 320, height: 400)) {
@@ -8597,9 +7676,7 @@ public static let sized = UIKitFixture("uikit/collection/sized", size: CGSize(wi
     source.probes = [IndexPath(item: 0, section: 0): "item0", IndexPath(item: 1, section: 0): "item1", IndexPath(item: 2, section: 0): "item2",
                      IndexPath(item: 3, section: 0): "item3", IndexPath(item: 4, section: 0): "item4"]
     return make(layout: layout, source: source)
-}
-"""#),
-        FixtureSource(name: "uikit/controls/basic", file: "Fixtures/UIKit/Controls/ControlFixtures.swift", firstLine: 93, lastLine: 135, declaration: #"""
+}␞uikit/controls/basic␟Fixtures/UIKit/Controls/ControlFixtures.swift␟93␟135
 public static let basic = UIKitFixture("uikit/controls/basic", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     let off = UISwitch()
@@ -8642,9 +7719,7 @@ public static let basic = UIKitFixture("uikit/controls/basic", size: CGSize(widt
     secure.frame = CGRect(x: 16, y: 208, width: 250, height: secure.frame.height)
     root.addSubview(secure.probe("secure"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/controls/intrinsic", file: "Fixtures/UIKit/Controls/ControlFixtures.swift", firstLine: 137, lastLine: 176, declaration: #"""
+}␞uikit/controls/intrinsic␟Fixtures/UIKit/Controls/ControlFixtures.swift␟137␟176
 /// Each control's `intrinsicContentSize` and compressed `systemLayoutSizeFitting`, as frames
 /// (a metric the view does not have, `noIntrinsicMetric`, is shown as 1): what SwiftUI's
 /// representables size from (Docs/elements/Representable.md).
@@ -8684,9 +7759,7 @@ public static let intrinsic = UIKitFixture("uikit/controls/intrinsic", size: CGS
     plain.backgroundColor = .systemBlue
     add(plain, "plain")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/controls/more", file: "Fixtures/UIKit/Controls/MoreControlFixtures.swift", firstLine: 46, lastLine: 98, declaration: #"""
+}␞uikit/controls/more␟Fixtures/UIKit/Controls/MoreControlFixtures.swift␟46␟98
 public static let controls = UIKitFixture("uikit/controls/more", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
     let slider = UISlider()
@@ -8739,9 +7812,7 @@ public static let controls = UIKitFixture("uikit/controls/more", size: CGSize(wi
     disabledSlider.frame = CGRect(x: 16, y: 336, width: 200, height: disabledSlider.frame.height)
     root.addSubview(disabledSlider.probe("disabledSlider"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/controls/rest", file: "Fixtures/UIKit/Controls/MoreControlFixtures.swift", firstLine: 11, lastLine: 44, declaration: #"""
+}␞uikit/controls/rest␟Fixtures/UIKit/Controls/MoreControlFixtures.swift␟11␟44
 /// The rest of the controls (uk-controls-rest): a slider with minimum and maximum images,
 /// a segmented control of images, one with a fixed first segment width and one apportioned
 /// by content, measured against UIKit on the simulator.
@@ -8775,9 +7846,7 @@ public static let rest = UIKitFixture("uikit/controls/rest", size: CGSize(width:
     apportioned.frame.origin = CGPoint(x: 16, y: 184)
     root.addSubview(apportioned.probe("apportioned"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/calendar", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 63, lastLine: 83, declaration: #"""
+}␞uikit/datepicker/calendar␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟63␟83
 /// A calendar view limited to 5–25 September 2026 with the 11th selected.
 public static let calendar = UIKitFixture("uikit/datepicker/calendar", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -8798,9 +7867,7 @@ public static let calendar = UIKitFixture("uikit/datepicker/calendar", size: CGS
     view.frame.origin = CGPoint(x: 0, y: 8)
     root.addSubview(view.probe("calendar"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/compact", file: "Fixtures/UIKit/DatePicker/DatePickerFixtures.swift", firstLine: 21, lastLine: 45, declaration: #"""
+}␞uikit/datepicker/compact␟Fixtures/UIKit/DatePicker/DatePickerFixtures.swift␟21␟45
 public static let compact = UIKitFixture("uikit/datepicker/compact", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
     root.backgroundColor = .white
@@ -8825,9 +7892,7 @@ public static let compact = UIKitFixture("uikit/datepicker/compact", size: CGSiz
     picker(.date, .compact, y: 160, probe: "disabled", enabled: false)
     picker(.dateAndTime, .compact, y: 208, width: 200, probe: "narrow")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/countdown", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 85, lastLine: 97, declaration: #"""
+}␞uikit/datepicker/countdown␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟85␟97
 /// The count-down timer: hours and minutes wheels with their unit labels.
 public static let countdown = UIKitFixture("uikit/datepicker/countdown", size: CGSize(width: 320, height: 240)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
@@ -8840,9 +7905,7 @@ public static let countdown = UIKitFixture("uikit/datepicker/countdown", size: C
     picker.frame.origin = CGPoint(x: 0, y: 12)
     root.addSubview(picker.probe("countdown"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/inline", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 35, lastLine: 47, declaration: #"""
+}␞uikit/datepicker/inline␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟35␟47
 /// The inline style for a date: a calendar with a month header, weekday row and day grid.
 public static let inline = UIKitFixture("uikit/datepicker/inline", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -8855,9 +7918,7 @@ public static let inline = UIKitFixture("uikit/datepicker/inline", size: CGSize(
     picker.frame.origin = CGPoint(x: 0, y: 8)
     root.addSubview(picker.probe("inline"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/inline-time", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 49, lastLine: 61, declaration: #"""
+}␞uikit/datepicker/inline-time␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟49␟61
 /// The inline style for a date and time: the time capsule row above the calendar.
 public static let inlineTime = UIKitFixture("uikit/datepicker/inline-time", size: CGSize(width: 320, height: 440)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 440))
@@ -8870,9 +7931,7 @@ public static let inlineTime = UIKitFixture("uikit/datepicker/inline-time", size
     picker.frame.origin = CGPoint(x: 0, y: 8)
     root.addSubview(picker.probe("inlineTime"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/locales", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 99, lastLine: 124, declaration: #"""
+}␞uikit/datepicker/locales␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟99␟124
 /// Compact date-and-time pickers in en_GB, de_DE, fr_FR and ja_JP, each 300 wide.
 public static let locales = UIKitFixture("uikit/datepicker/locales", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -8898,9 +7957,7 @@ public static let locales = UIKitFixture("uikit/datepicker/locales", size: CGSiz
     range.frame = CGRect(x: 10, y: y, width: 300, height: range.frame.height)
     root.addSubview(range.probe("clamped"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/datepicker/wheels", file: "Fixtures/UIKit/DatePicker/DatePickerFixtures.swift", firstLine: 47, lastLine: 60, declaration: #"""
+}␞uikit/datepicker/wheels␟Fixtures/UIKit/DatePicker/DatePickerFixtures.swift␟47␟60
 /// The wheels style: three columns of 21 pt rows on a 32 pt pitch under a selection band.
 /// The frame is pinned; the wheel's perspective is approximated, so the pixels are not.
 public static let wheels = UIKitFixture("uikit/datepicker/wheels", size: CGSize(width: 320, height: 240)) {
@@ -8914,9 +7971,7 @@ public static let wheels = UIKitFixture("uikit/datepicker/wheels", size: CGSize(
     picker.frame.origin = CGPoint(x: 0, y: 12)
     root.addSubview(picker.probe("wheels"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/draw/basic", file: "Fixtures/UIKit/Draw/DrawFixtures.swift", firstLine: 160, lastLine: 169, declaration: #"""
+}␞uikit/draw/basic␟Fixtures/UIKit/Draw/DrawFixtures.swift␟160␟169
 public static let basic = UIKitFixture("uikit/draw/basic", size: CGSize(width: 320, height: 420)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 420))
     let shapes = ShapesView(frame: CGRect(x: 20, y: 10, width: 280, height: 190))
@@ -8926,18 +7981,14 @@ public static let basic = UIKitFixture("uikit/draw/basic", size: CGSize(width: 3
     context.backgroundColor = .clear
     root.addSubview(context.probe("context"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/draw/gradient", file: "Fixtures/UIKit/Draw/DrawFixtures.swift", firstLine: 179, lastLine: 185, declaration: #"""
+}␞uikit/draw/gradient␟Fixtures/UIKit/Draw/DrawFixtures.swift␟179␟185
 public static let gradient = UIKitFixture("uikit/draw/gradient", size: CGSize(width: 320, height: 200)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
     let view = GradientView(frame: CGRect(x: 20, y: 10, width: 280, height: 180))
     view.backgroundColor = .clear
     root.addSubview(view.probe("gradient"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/draw/rest", file: "Fixtures/UIKit/Draw/DrawRestFixtures.swift", firstLine: 95, lastLine: 110, declaration: #"""
+}␞uikit/draw/rest␟Fixtures/UIKit/Draw/DrawRestFixtures.swift␟95␟110
 public static let rest = UIKitFixture("uikit/draw/rest", size: CGSize(width: 320, height: 420)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 420))
     let band = UIView(frame: CGRect(x: 0, y: 100, width: 320, height: 80))
@@ -8953,18 +8004,14 @@ public static let rest = UIKitFixture("uikit/draw/rest", size: CGSize(width: 320
     paths.backgroundColor = .clear
     root.addSubview(paths.probe("paths"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/draw/text", file: "Fixtures/UIKit/Draw/DrawFixtures.swift", firstLine: 171, lastLine: 177, declaration: #"""
+}␞uikit/draw/text␟Fixtures/UIKit/Draw/DrawFixtures.swift␟171␟177
 public static let text = UIKitFixture("uikit/draw/text", size: CGSize(width: 320, height: 260)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 260))
     let view = TextDrawingView(frame: CGRect(x: 20, y: 10, width: 280, height: 240))
     view.backgroundColor = .clear
     root.addSubview(view.probe("text"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/events/dragdrop", file: "Fixtures/UIKit/View/DragDropFixtures.swift", firstLine: 53, lastLine: 80, declaration: #"""
+}␞uikit/events/dragdrop␟Fixtures/UIKit/View/DragDropFixtures.swift␟53␟80
 /// A draggable card over a drop well, the status line under them.
 public static let basic = UIKitFixture("uikit/events/dragdrop", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
@@ -8992,9 +8039,7 @@ public static let basic = UIKitFixture("uikit/events/dragdrop", size: CGSize(wid
     model.status.sizeToFit()
     root.addSubview(model.status.probe("status"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/imageview/modes", file: "Fixtures/UIKit/View/ImageFixtures.swift", firstLine: 14, lastLine: 40, declaration: #"""
+}␞uikit/imageview/modes␟Fixtures/UIKit/View/ImageFixtures.swift␟14␟40
 /// The 80 × 60 photo in 100 × 70 clipped views, one per content mode, on a grey ground.
 public static let modes = UIKitFixture("uikit/imageview/modes", size: CGSize(width: 320, height: 420)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 420))
@@ -9021,9 +8066,7 @@ public static let modes = UIKitFixture("uikit/imageview/modes", size: CGSize(wid
     unclipped.frame = CGRect(x: 153, y: 358, width: 20, height: 8)
     root.addSubview(unclipped.probe("unclipped"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/imageview/tints", file: "Fixtures/UIKit/View/ImageFixtures.swift", firstLine: 42, lastLine: 70, declaration: #"""
+}␞uikit/imageview/tints␟Fixtures/UIKit/View/ImageFixtures.swift␟42␟70
 /// Rendering modes and tints: the template icon with the view's tint and as original, the
 /// badge as a template in red and tinted green as original, a bold symbol in orange, a
 /// checker from PNG data scaled up, and the badge through pngData() and back.
@@ -9052,9 +8095,7 @@ public static let tints = UIKitFixture("uikit/imageview/tints", size: CGSize(wid
     sized.frame.origin = CGPoint(x: 232, y: 96)
     root.addSubview(sized.probe("sized"))   // an image view sized to its image (64 × 40)
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/label/basic", file: "Fixtures/UIKit/Label/LabelFixtures.swift", firstLine: 82, lastLine: 108, declaration: #"""
+}␞uikit/label/basic␟Fixtures/UIKit/Label/LabelFixtures.swift␟82␟108
 /// Labels sized to fit: the default 17 pt system font, text styles, weights.
 public static let basic = UIKitFixture("uikit/label/basic", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
@@ -9081,9 +8122,7 @@ public static let basic = UIKitFixture("uikit/label/basic", size: CGSize(width: 
     centred.backgroundColor = UIColor.systemGray5
     root.addSubview(centred.probe("centred"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/label/fitting", file: "Fixtures/UIKit/Label/LabelFixtures.swift", firstLine: 36, lastLine: 80, declaration: #"""
+}␞uikit/label/fitting␟Fixtures/UIKit/Label/LabelFixtures.swift␟36␟80
 /// Font scaling to fit, tightening before truncation, and attributed text with per-range
 /// fonts and colours (uk-label).
 public static let fitting = UIKitFixture("uikit/label/fitting", size: CGSize(width: 320, height: 260)) {
@@ -9128,9 +8167,7 @@ public static let fitting = UIKitFixture("uikit/label/fitting", size: CGSize(wid
     let size = wrapped.sizeThatFits(CGSize(width: 140, height: CGFloat.greatestFiniteMagnitude))
     add(wrapped, frame: CGRect(x: 170, y: 136, width: 140, height: size.height), id: "wrapped")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/label/fonts", file: "Fixtures/UIKit/Label/LabelFixtures.swift", firstLine: 10, lastLine: 34, declaration: #"""
+}␞uikit/label/fonts␟Fixtures/UIKit/Label/LabelFixtures.swift␟10␟34
 /// Italic, monospaced and bundled fonts, and text styles at other content size categories
 /// (uk-fonts): labels sized to fit.
 public static let fonts = UIKitFixture("uikit/label/fonts", size: CGSize(width: 320, height: 400)) {
@@ -9155,9 +8192,7 @@ public static let fonts = UIKitFixture("uikit/label/fonts", size: CGSize(width: 
     label("Headline AXXXXL", .scaledStyle("headline", category: "AXXXXL"), x: 16, y: 270, id: "headlineAX5")
     label("Scaled 16", .scaled(size: 16, style: "body", category: "XXL"), x: 16, y: 350, id: "scaled16")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/label/tabular", file: "Fixtures/UIKit/Label/LabelFixtures.swift", firstLine: 131, lastLine: 154, declaration: #"""
+}␞uikit/label/tabular␟Fixtures/UIKit/Label/LabelFixtures.swift␟131␟154
 /// Tabular figures: the same digit strings in the proportional system font and in
 /// `monospacedDigitSystemFont`, where every digit takes the same advance.
 public static let tabular = UIKitFixture("uikit/label/tabular", size: CGSize(width: 320, height: 220)) {
@@ -9181,9 +8216,7 @@ public static let tabular = UIKitFixture("uikit/label/tabular", size: CGSize(wid
     label("Total 1,234.56", .monospacedDigitSystemFont(ofSize: 15, weight: .semibold), x: 160, y: 112, id: "tabularTotal")
     label("Score 71 / 99", .monospacedDigitSystemFont(ofSize: 22, weight: .bold), x: 16, y: 150, id: "tabularScore")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/label/wrapping", file: "Fixtures/UIKit/Label/LabelFixtures.swift", firstLine: 110, lastLine: 129, declaration: #"""
+}␞uikit/label/wrapping␟Fixtures/UIKit/Label/LabelFixtures.swift␟110␟129
 /// Wrapping at a width, and truncation in a narrow one-line frame.
 public static let wrapping = UIKitFixture("uikit/label/wrapping", size: CGSize(width: 320, height: 200)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
@@ -9203,9 +8236,7 @@ public static let wrapping = UIKitFixture("uikit/label/wrapping", size: CGSize(w
     truncated.text = "The quick brown fox jumps over the lazy dog"
     root.addSubview(truncated.probe("truncated"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/layer/content", file: "Fixtures/UIKit/View/LayerContentFixtures.swift", firstLine: 11, lastLine: 69, declaration: #"""
+}␞uikit/layer/content␟Fixtures/UIKit/View/LayerContentFixtures.swift␟11␟69
 public static let content = UIKitFixture("uikit/layer/content", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     root.backgroundColor = .white
@@ -9264,9 +8295,7 @@ public static let content = UIKitFixture("uikit/layer/content", size: CGSize(wid
     wrapped.contentsScale = 2
     host(wrapped, frame: CGRect(x: 172, y: 208, width: 120, height: 60), probe: "wrapped")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/nav/basic", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 41, lastLine: 48, declaration: #"""
+}␞uikit/nav/basic␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟41␟48
 /// An inline title bar over a screen.
 public static let basic = UIKitFixture("uikit/nav/basic", size: CGSize(width: 320, height: 400)) {
     let root = ScreenController.make(title: "Settings", text: "Content", probe: "label")
@@ -9274,9 +8303,7 @@ public static let basic = UIKitFixture("uikit/nav/basic", size: CGSize(width: 32
     navigation.navigationBar.probe("bar")
     root.view.probe("content")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/nav/items", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 78, lastLine: 87, declaration: #"""
+}␞uikit/nav/items␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟78␟87
 /// Bar button items: a titled right item, a system left item.
 public static let items = UIKitFixture("uikit/nav/items", size: CGSize(width: 320, height: 400)) {
     let root = ScreenController.make(title: "Inbox", text: "Content", probe: "label")
@@ -9286,9 +8313,7 @@ public static let items = UIKitFixture("uikit/nav/items", size: CGSize(width: 32
     navigation.navigationBar.probe("bar")
     root.view.probe("content")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/nav/large", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 50, lastLine: 58, declaration: #"""
+}␞uikit/nav/large␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟50␟58
 /// A large title bar.
 public static let large = UIKitFixture("uikit/nav/large", size: CGSize(width: 320, height: 400)) {
     let root = ScreenController.make(title: "Settings", text: "Content", probe: "label")
@@ -9297,9 +8322,7 @@ public static let large = UIKitFixture("uikit/nav/large", size: CGSize(width: 32
     navigation.navigationBar.probe("bar")
     root.view.probe("content")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/nav/push", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 60, lastLine: 76, declaration: #"""
+}␞uikit/nav/push␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟60␟76
 /// A push shows the pushed screen under a bar with a back button; a pop returns.
 public static let push = UIKitFixture("uikit/nav/push", size: CGSize(width: 320, height: 400),
                                       model: { NavigationModel() },
@@ -9316,9 +8339,7 @@ public static let push = UIKitFixture("uikit/nav/push", size: CGSize(width: 320,
     root.view.probe("content")
     model.navigation = navigation
     return navigation
-})
-"""#),
-        FixtureSource(name: "uikit/nav/scroll-inset", file: "Fixtures/UIKit/Controls/ScrollRestFixtures.swift", firstLine: 73, lastLine: 103, declaration: #"""
+})␞uikit/nav/scroll-inset␟Fixtures/UIKit/Controls/ScrollRestFixtures.swift␟73␟103
 /// A navigation controller's screen whose view is a scroll view with content shorter than
 /// the screen: `.automatic` still starts it under the bar (`.never` does not).
 public static let navigationInset = UIKitFixture("uikit/nav/scroll-inset", size: CGSize(width: 320, height: 400)) {
@@ -9349,9 +8370,7 @@ public static let navigationInset = UIKitFixture("uikit/nav/scroll-inset", size:
     let navigation = UINavigationController(rootViewController: screen)
     navigation.navigationBar.probe("bar")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/nav/search", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 138, lastLine: 153, declaration: #"""
+}␞uikit/nav/search␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟138␟153
 /// A search controller in the navigation item under a large title.
 public static let search = UIKitFixture("uikit/nav/search", size: CGSize(width: 320, height: 400)) {
     let root = ScreenController.make(title: "Items", text: "Content", probe: "label")
@@ -9367,9 +8386,7 @@ public static let search = UIKitFixture("uikit/nav/search", size: CGSize(width: 
     // (which never joins the hierarchy): the pixels pin it.
     root.view.probe("content")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/nav/search-results", file: "Fixtures/UIKit/Bars/SearchLooksFixtures.swift", firstLine: 81, lastLine: 114, declaration: #"""
+}␞uikit/nav/search-results␟Fixtures/UIKit/Bars/SearchLooksFixtures.swift␟81␟114
 /// A large-titled navigation controller over a table with a search controller that presents
 /// a results controller, hides its bar on scroll and shares the bottom bar with toolbar items.
 public static let searchResults = UIKitFixture("uikit/nav/search-results", size: CGSize(width: 320, height: 480), model: { SearchResultsModel() }, steps: [
@@ -9403,9 +8420,7 @@ public static let searchResults = UIKitFixture("uikit/nav/search-results", size:
     model.searchController = searchController
     model.rows = rows
     return navigation
-}.capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/nav/toolbar", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 119, lastLine: 136, declaration: #"""
+}.capturesWindow()␞uikit/nav/toolbar␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟119␟136
 /// A navigation controller's toolbar under the screen (`toolbarItems`, `isToolbarHidden`).
 public static let toolbar = UIKitFixture("uikit/nav/toolbar", size: CGSize(width: 320, height: 400)) {
     let root = ScreenController.make(title: "Files", text: "Content", probe: "label")
@@ -9423,9 +8438,7 @@ public static let toolbar = UIKitFixture("uikit/nav/toolbar", size: CGSize(width
     // hosted bar), so the golden has no toolbar probe; the pixels pin the platters.
     root.view.probe("content")
     return navigation
-}
-"""#),
-        FixtureSource(name: "uikit/page/curl", file: "Fixtures/UIKit/Navigation/PageFixtures.swift", firstLine: 79, lastLine: 98, declaration: #"""
+}␞uikit/page/curl␟Fixtures/UIKit/Navigation/PageFixtures.swift␟79␟98
 /// The page-curl style scrolling vertically, without an indicator (no counts).
 public static let curl = UIKitFixture("uikit/page/curl", size: CGSize(width: 320, height: 400)) {
     final class Source: NSObject, UIPageViewControllerDataSource {
@@ -9445,9 +8458,7 @@ public static let curl = UIKitFixture("uikit/page/curl", size: CGSize(width: 320
     controller.loadViewIfNeeded()
     controller.view.probe("curl")
     return controller
-}
-"""#),
-        FixtureSource(name: "uikit/page/scroll", file: "Fixtures/UIKit/Navigation/PageFixtures.swift", firstLine: 63, lastLine: 77, declaration: #"""
+}␞uikit/page/scroll␟Fixtures/UIKit/Navigation/PageFixtures.swift␟63␟77
 /// The scroll style with a 20 pt inter-page spacing and the indicator at the bottom.
 public static let scroll = UIKitFixture("uikit/page/scroll", size: CGSize(width: 320, height: 400), model: { PageModel() }, steps: [
     UIKitFixtureStep("forward") { model in
@@ -9462,9 +8473,7 @@ public static let scroll = UIKitFixture("uikit/page/scroll", size: CGSize(width:
     controller.loadViewIfNeeded()
     controller.view.probe("pager")
     return controller
-}
-"""#),
-        FixtureSource(name: "uikit/picker/basic", file: "Fixtures/UIKit/Picker/PickerFixtures.swift", firstLine: 21, lastLine: 35, declaration: #"""
+}␞uikit/picker/basic␟Fixtures/UIKit/Picker/PickerFixtures.swift␟21␟35
 public static let basic = UIKitFixture("uikit/picker/basic", size: CGSize(width: 320, height: 240)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
     root.backgroundColor = .white
@@ -9479,9 +8488,7 @@ public static let basic = UIKitFixture("uikit/picker/basic", size: CGSize(width:
     picker.selectRow(4, inComponent: 1, animated: false)
     root.addSubview(picker.probe("picker"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/picker/custom", file: "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift", firstLine: 128, lastLine: 143, declaration: #"""
+}␞uikit/picker/custom␟Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift␟128␟143
 /// Custom row views (coloured bold labels in a 44 pt row, 180 wide) beside plain titles.
 public static let custom = UIKitFixture("uikit/picker/custom", size: CGSize(width: 320, height: 240)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
@@ -9497,9 +8504,7 @@ public static let custom = UIKitFixture("uikit/picker/custom", size: CGSize(widt
     picker.selectRow(3, inComponent: 1, animated: false)
     root.addSubview(picker.probe("custom"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/popover/adapted", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 124, lastLine: 149, declaration: #"""
+}␞uikit/popover/adapted␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟124␟149
 /// A popover left to adapt on the iPhone (a sheet).
 public static let adaptedPopover = UIKitFixture("uikit/popover/adapted", size: CGSize(width: 320, height: 500),
                                                 model: { PresentationModel() },
@@ -9525,9 +8530,7 @@ public static let adaptedPopover = UIKitFixture("uikit/popover/adapted", size: C
     let controller = SourceController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/popover/basic", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 95, lastLine: 122, declaration: #"""
+}).capturesWindow()␞uikit/popover/basic␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟95␟122
 /// A popover kept a popover on the iPhone: an arrowed panel of its preferred content size.
 public static let popover = UIKitFixture("uikit/popover/basic", size: CGSize(width: 320, height: 500),
                                          model: { PresentationModel() },
@@ -9555,9 +8558,7 @@ public static let popover = UIKitFixture("uikit/popover/basic", size: CGSize(wid
     let controller = SourceController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/scroll/refresh", file: "Fixtures/UIKit/Controls/RefreshFixtures.swift", firstLine: 31, lastLine: 71, declaration: #"""
+}).capturesWindow()␞uikit/scroll/refresh␟Fixtures/UIKit/Controls/RefreshFixtures.swift␟31␟71
 public static let refresh = UIKitFixture("uikit/scroll/refresh", size: CGSize(width: 320, height: 480), model: { RefreshModel() }, steps: [
     UIKitFixtureStep("refreshing") { model in
         // beginRefreshing does not scroll: the content is moved down by the control's
@@ -9598,9 +8599,7 @@ public static let refresh = UIKitFixture("uikit/scroll/refresh", size: CGSize(wi
     root.addSubview(model.scroll.probe("scroll"))
     model.scrollControl.probe("scrollControl")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/scroll/zoom", file: "Fixtures/UIKit/Controls/ScrollRestFixtures.swift", firstLine: 25, lastLine: 71, declaration: #"""
+}␞uikit/scroll/zoom␟Fixtures/UIKit/Controls/ScrollRestFixtures.swift␟25␟71
 /// The 80 × 60 photo zoomed to 2 in a 200 × 150 scroll view, a 200 × 150 panel zoomed to a
 /// 100 × 75 rectangle, and a scroll view scrolled 100 with its indicator insets set; the
 /// step zooms the photo out to a half.
@@ -9647,9 +8646,7 @@ public static let zoom = UIKitFixture("uikit/scroll/zoom", size: CGSize(width: 3
     root.addSubview(indicators.probe("indicators"))
     indicators.flashScrollIndicators()
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/search/basic", file: "Fixtures/UIKit/Bars/BarFixtures.swift", firstLine: 75, lastLine: 102, declaration: #"""
+}␞uikit/search/basic␟Fixtures/UIKit/Bars/BarFixtures.swift␟75␟102
 public static let search = UIKitFixture("uikit/search/basic", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     root.backgroundColor = .white
@@ -9677,9 +8674,7 @@ public static let search = UIKitFixture("uikit/search/basic", size: CGSize(width
     root.addSubview(minimal.probe("minimal"))
     minimal.searchTextField.probe("minimalField")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/search/looks", file: "Fixtures/UIKit/Bars/SearchLooksFixtures.swift", firstLine: 48, lastLine: 79, declaration: #"""
+}␞uikit/search/looks␟Fixtures/UIKit/Bars/SearchLooksFixtures.swift␟48␟79
 /// A prompt above the field, the bookmark button beside the placeholder, and a bar with text
 /// whose clear button appears once it edits (the simulator paints clear buttons only while
 /// editing).
@@ -9711,9 +8706,7 @@ public static let searchLooks = UIKitFixture("uikit/search/looks", size: CGSize(
     root.addSubview(model.editing.probe("editing"))
     model.editing.searchTextField.probe("editingField")
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/search/scope", file: "Fixtures/UIKit/Bars/BarFixtures.swift", firstLine: 49, lastLine: 73, declaration: #"""
+}␞uikit/search/scope␟Fixtures/UIKit/Bars/BarFixtures.swift␟49␟73
 /// A search bar with a scope bar (three scopes, the second selected) under its field, and
 /// one whose scope bar is hidden although titles are set.
 public static let scope = UIKitFixture("uikit/search/scope", size: CGSize(width: 320, height: 240)) {
@@ -9738,9 +8731,7 @@ public static let scope = UIKitFixture("uikit/search/scope", size: CGSize(width:
     hidden.frame = CGRect(x: 0, y: 160, width: 320, height: hidden.frame.height)
     root.addSubview(hidden.probe("hidden"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/sheet/medium", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 48, lastLine: 72, declaration: #"""
+}␞uikit/sheet/medium␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟48␟72
 /// A presented controller at the medium detent with the grabber (uk-sheets).
 public static let mediumSheet = UIKitFixture("uikit/sheet/medium", size: CGSize(width: 320, height: 500),
                                              model: { PresentationModel() },
@@ -9765,9 +8756,7 @@ public static let mediumSheet = UIKitFixture("uikit/sheet/medium", size: CGSize(
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/sheet/page", file: "Fixtures/UIKit/Presentation/PresentationFixtures.swift", firstLine: 228, lastLine: 248, declaration: #"""
+}).capturesWindow()␞uikit/sheet/page␟Fixtures/UIKit/Presentation/PresentationFixtures.swift␟228␟248
 /// A view controller presented as a page sheet (the iPhone default).
 public static let pageSheet = UIKitFixture("uikit/sheet/page", size: CGSize(width: 320, height: 500),
                                            model: { PresentationModel() },
@@ -9788,14 +8777,10 @@ public static let pageSheet = UIKitFixture("uikit/sheet/page", size: CGSize(widt
     let controller = PresentingController()
     model.presenter = controller
     return controller
-}).capturesWindow()
-"""#),
-        FixtureSource(name: "uikit/sheets/pickers", file: "Fixtures/UIKit/Presentation/SystemSheetFixtures.swift", firstLine: 81, lastLine: 83, declaration: #"""
+}).capturesWindow()␞uikit/sheets/pickers␟Fixtures/UIKit/Presentation/SystemSheetFixtures.swift␟81␟83
 public static let pickers = UIKitFixture("uikit/sheets/pickers", size: CGSize(width: 320, height: 220)) {
     SystemSheetController()
-}
-"""#),
-        FixtureSource(name: "uikit/split/collapsed", file: "Fixtures/UIKit/Navigation/SplitFixtures.swift", firstLine: 121, lastLine: 130, declaration: #"""
+}␞uikit/split/collapsed␟Fixtures/UIKit/Navigation/SplitFixtures.swift␟121␟130
 /// The compact width without a compact column: the primary's stack shows, and
 /// `show(.secondary)` pushes the secondary onto it.
 public static let collapsed = UIKitFixture("uikit/split/collapsed", size: CGSize(width: 320, height: 480),
@@ -9805,9 +8790,7 @@ public static let collapsed = UIKitFixture("uikit/split/collapsed", size: CGSize
                                                        model.split?.view.layoutIfNeeded()
                                                    }]) { model in
     makeSplit(style: .doubleColumn, model: model, compactColumn: false)
-}
-"""#),
-        FixtureSource(name: "uikit/split/columns", file: "Fixtures/UIKit/Navigation/SplitFixtures.swift", firstLine: 65, lastLine: 76, declaration: #"""
+}␞uikit/split/columns␟Fixtures/UIKit/Navigation/SplitFixtures.swift␟65␟76
 /// Two columns side by side in 800 × 600: the sidebar at the split view's default width,
 /// the detail beside it.
 public static let columns = UIKitFixture("uikit/split/columns", size: CGSize(width: 800, height: 600),
@@ -9819,9 +8802,7 @@ public static let columns = UIKitFixture("uikit/split/columns", size: CGSize(wid
     let split = makeSplit(style: .doubleColumn, model: model)
     split.preferredDisplayMode = .oneBesideSecondary
     return split
-}
-"""#),
-        FixtureSource(name: "uikit/split/compact", file: "Fixtures/UIKit/Navigation/SplitFixtures.swift", firstLine: 110, lastLine: 119, declaration: #"""
+}␞uikit/split/compact␟Fixtures/UIKit/Navigation/SplitFixtures.swift␟110␟119
 /// The compact width (the iPhone): the split view shows its compact column alone
 /// (`show(.secondary)` does nothing then: the compact column stands in for the others).
 public static let compact = UIKitFixture("uikit/split/compact", size: CGSize(width: 320, height: 480),
@@ -9831,9 +8812,7 @@ public static let compact = UIKitFixture("uikit/split/compact", size: CGSize(wid
                                                      model.split?.view.layoutIfNeeded()
                                                  }]) { model in
     makeSplit(style: .doubleColumn, model: model)
-}
-"""#),
-        FixtureSource(name: "uikit/split/modes", file: "Fixtures/UIKit/Navigation/SplitFixtures.swift", firstLine: 90, lastLine: 108, declaration: #"""
+}␞uikit/split/modes␟Fixtures/UIKit/Navigation/SplitFixtures.swift␟90␟108
 /// The overlay and displace modes, and a custom primary width, in 800 × 600.
 public static let modes = UIKitFixture("uikit/split/modes", size: CGSize(width: 800, height: 600),
                                        model: { SplitModel() },
@@ -9852,9 +8831,7 @@ public static let modes = UIKitFixture("uikit/split/modes", size: CGSize(width: 
     split.preferredSplitBehavior = .overlay
     split.preferredDisplayMode = .oneOverSecondary
     return split
-}
-"""#),
-        FixtureSource(name: "uikit/split/triple", file: "Fixtures/UIKit/Navigation/SplitFixtures.swift", firstLine: 78, lastLine: 88, declaration: #"""
+}␞uikit/split/triple␟Fixtures/UIKit/Navigation/SplitFixtures.swift␟78␟88
 /// Three columns in 1000 × 600.
 public static let triple = UIKitFixture("uikit/split/triple", size: CGSize(width: 1000, height: 600),
                                         model: { SplitModel() },
@@ -9865,9 +8842,7 @@ public static let triple = UIKitFixture("uikit/split/triple", size: CGSize(width
     let split = makeSplit(style: .tripleColumn, model: model)
     split.preferredDisplayMode = .twoBesideSecondary
     return split
-}
-"""#),
-        FixtureSource(name: "uikit/stack/basic", file: "Fixtures/UIKit/Stack/StackFixtures.swift", firstLine: 10, lastLine: 45, declaration: #"""
+}␞uikit/stack/basic␟Fixtures/UIKit/Stack/StackFixtures.swift␟10␟45
 public static let basic = UIKitFixture("uikit/stack/basic", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     @MainActor func label(_ text: String, _ id: String) -> UILabel {
@@ -9903,9 +8878,7 @@ public static let basic = UIKitFixture("uikit/stack/basic", size: CGSize(width: 
     centred.frame = CGRect(x: (320 - centredSize.width) / 2, y: 180, width: centredSize.width, height: centredSize.height)
     root.addSubview(centred.probe("centred"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/stack/distribution", file: "Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift", firstLine: 166, lastLine: 217, declaration: #"""
+}␞uikit/stack/distribution␟Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift␟166␟217
 /// Stack distributions against UIKit: fill proportionally (labels and a column), fill with
 /// too little room (equal and unequal compression resistances), equal spacing and equal
 /// centring with too little room, and the spacing after hidden views (custom or not).
@@ -9957,9 +8930,7 @@ public static let distribution = UIKitFixture("uikit/stack/distribution", size: 
     spread.frame = CGRect(x: 160, y: 180, width: 120, height: 112)
     root.addSubview(spread.probe("spread"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/configured", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 328, lastLine: 337, declaration: #"""
+}␞uikit/table/configured␟Fixtures/UIKit/Table/TableFixtures.swift␟328␟337
 /// Table cells driven by list content configurations in a plain table.
 public static let configured = UIKitFixture("uikit/table/configured", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
@@ -9969,9 +8940,7 @@ public static let configured = UIKitFixture("uikit/table/configured", size: CGSi
     table.dataSource = source
     root.addSubview(table.probe("table"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/editing", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 288, lastLine: 310, declaration: #"""
+}␞uikit/table/editing␟Fixtures/UIKit/Table/TableFixtures.swift␟288␟310
 /// Editing mode: the rows shift right behind delete and insert controls, movable rows show
 /// a reorder handle, a row that cannot be edited stays put.
 public static let editing = UIKitFixture("uikit/table/editing", size: CGSize(width: 320, height: 300),
@@ -9994,18 +8963,14 @@ public static let editing = UIKitFixture("uikit/table/editing", size: CGSize(wid
     root.addSubview(table.probe("table"))
     model.table = table
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/grouped", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 232, lastLine: 238, declaration: #"""
+}␞uikit/table/grouped␟Fixtures/UIKit/Table/TableFixtures.swift␟232␟238
 /// The inset grouped style: two sections with headers and a footer, value1 cells.
 public static let grouped = UIKitFixture("uikit/table/grouped", size: CGSize(width: 320, height: 400)) {
     make(style: .insetGrouped, cellStyle: .value1, sections: [
         .init(header: "General", footer: "A footer note.", rows: [("Name", "iPhone", .disclosureIndicator), ("Software", "26.0", .none)]),
         .init(header: "Display", footer: nil, rows: [("Brightness", nil, .none)]),
     ], probes: [IndexPath(row: 0, section: 0): "row0", IndexPath(row: 1, section: 0): "row1", IndexPath(row: 0, section: 1): "row2"])
-}
-"""#),
-        FixtureSource(name: "uikit/table/indexed", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 314, lastLine: 324, declaration: #"""
+}␞uikit/table/indexed␟Fixtures/UIKit/Table/TableFixtures.swift␟314␟324
 /// A plain table with lettered section headers and the section index strip.
 public static let indexed = UIKitFixture("uikit/table/indexed", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -10016,9 +8981,7 @@ public static let indexed = UIKitFixture("uikit/table/indexed", size: CGSize(wid
     table.dataSource = source
     root.addSubview(table.probe("table"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/pinned", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 240, lastLine: 260, declaration: #"""
+}␞uikit/table/pinned␟Fixtures/UIKit/Table/TableFixtures.swift␟240␟260
 /// Plain-style section headers pin to the top while their section scrolls under them and
 /// are pushed away by the next header.
 public static let pinned = UIKitFixture("uikit/table/pinned", size: CGSize(width: 320, height: 300),
@@ -10039,17 +9002,13 @@ public static let pinned = UIKitFixture("uikit/table/pinned", size: CGSize(width
         .init(header: "Alpha", footer: nil, rows: [("One", nil, .none), ("Two", nil, .none), ("Three", nil, .none), ("Four", nil, .none)]),
         .init(header: "Beta", footer: nil, rows: [("Five", nil, .none), ("Six", nil, .none), ("Seven", nil, .none), ("Eight", nil, .none)]),
     ], probes: [IndexPath(row: 0, section: 0): "row0", IndexPath(row: 0, section: 1): "row4"], model: model)
-}
-"""#),
-        FixtureSource(name: "uikit/table/plain", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 218, lastLine: 223, declaration: #"""
+}␞uikit/table/plain␟Fixtures/UIKit/Table/TableFixtures.swift␟218␟223
 /// A plain table: one section without a header, default cells with and without accessories.
 public static let plain = UIKitFixture("uikit/table/plain", size: CGSize(width: 320, height: 400)) {
     make(style: .plain, cellStyle: .default, sections: [
         .init(header: nil, footer: nil, rows: [("First row", nil, .none), ("Second row", nil, .disclosureIndicator), ("Third row", nil, .checkmark), ("Fourth row", nil, .none)]),
     ], probes: [IndexPath(row: 0, section: 0): "row0", IndexPath(row: 1, section: 0): "row1", IndexPath(row: 3, section: 0): "row3"])
-}
-"""#),
-        FixtureSource(name: "uikit/table/rest", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 341, lastLine: 350, declaration: #"""
+}␞uikit/table/rest␟Fixtures/UIKit/Table/TableFixtures.swift␟341␟350
 /// The non-inset grouped style with image properties and the sidebar configuration (uk-table-rest).
 public static let rest = UIKitFixture("uikit/table/rest", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -10059,9 +9018,7 @@ public static let rest = UIKitFixture("uikit/table/rest", size: CGSize(width: 32
     table.dataSource = source
     root.addSubview(table.probe("table"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/rtl", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 354, lastLine: 363, declaration: #"""
+}␞uikit/table/rtl␟Fixtures/UIKit/Table/TableFixtures.swift␟354␟363
 /// A plain table laid out right-to-left: the text at the trailing (right) edge, accessories
 /// at the left, the separator inset mirrored.
 public static let rightToLeft = UIKitFixture("uikit/table/rtl", size: CGSize(width: 320, height: 300)) {
@@ -10071,9 +9028,7 @@ public static let rightToLeft = UIKitFixture("uikit/table/rtl", size: CGSize(wid
     root.semanticContentAttribute = .forceRightToLeft
     root.subviews.first?.semanticContentAttribute = .forceRightToLeft
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/selection", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 262, lastLine: 270, declaration: #"""
+}␞uikit/table/selection␟Fixtures/UIKit/Table/TableFixtures.swift␟262␟270
 /// Selecting a row highlights it; deselecting clears it.
 public static let selection = UIKitFixture("uikit/table/selection", size: CGSize(width: 320, height: 400),
                                            model: { TableModel() },
@@ -10082,9 +9037,7 @@ public static let selection = UIKitFixture("uikit/table/selection", size: CGSize
     make(style: .plain, cellStyle: .default, sections: [
         .init(header: nil, footer: nil, rows: [("First row", nil, .none), ("Second row", nil, .none), ("Third row", nil, .none)]),
     ], probes: [IndexPath(row: 1, section: 0): "row1"], model: model)
-}
-"""#),
-        FixtureSource(name: "uikit/table/selfsizing", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 272, lastLine: 284, declaration: #"""
+}␞uikit/table/selfsizing␟Fixtures/UIKit/Table/TableFixtures.swift␟272␟284
 /// Automatic row heights from an estimate: wrapping text labels in default cells and a
 /// custom cell with a constrained label.
 public static let selfSizing = UIKitFixture("uikit/table/selfsizing", size: CGSize(width: 320, height: 400)) {
@@ -10097,17 +9050,13 @@ public static let selfSizing = UIKitFixture("uikit/table/selfsizing", size: CGSi
     table.dataSource = source
     root.addSubview(table.probe("table"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/table/subtitle", file: "Fixtures/UIKit/Table/TableFixtures.swift", firstLine: 225, lastLine: 230, declaration: #"""
+}␞uikit/table/subtitle␟Fixtures/UIKit/Table/TableFixtures.swift␟225␟230
 /// Subtitle cells with a header, under the plain style.
 public static let subtitle = UIKitFixture("uikit/table/subtitle", size: CGSize(width: 320, height: 400)) {
     make(style: .plain, cellStyle: .subtitle, sections: [
         .init(header: "Header", footer: nil, rows: [("Title", "Detail text", .none), ("Another title", "More detail", .disclosureIndicator)]),
     ], probes: [IndexPath(row: 0, section: 0): "row0", IndexPath(row: 1, section: 0): "row1"])
-}
-"""#),
-        FixtureSource(name: "uikit/tabs/basic", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 89, lastLine: 100, declaration: #"""
+}␞uikit/tabs/basic␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟89␟100
 /// Two tabs; the first is selected.
 public static let tabs = UIKitFixture("uikit/tabs/basic", size: CGSize(width: 320, height: 400)) {
     let home = ScreenController.make(title: "Home", text: "Home content", probe: "label")
@@ -10119,9 +9068,7 @@ public static let tabs = UIKitFixture("uikit/tabs/basic", size: CGSize(width: 32
     tabs.tabBar.probe("tabBar")
     home.view.probe("content")
     return tabs
-}
-"""#),
-        FixtureSource(name: "uikit/tabs/more", file: "Fixtures/UIKit/Navigation/NavigationFixtures.swift", firstLine: 101, lastLine: 117, declaration: #"""
+}␞uikit/tabs/more␟Fixtures/UIKit/Navigation/NavigationFixtures.swift␟101␟117
 /// Badges and the More tab (uk-tabbar): six tabs, a count badge on the second and a text
 /// badge on the third; UIKit shows four and a More tab holding the rest.
 public static let tabsMore = UIKitFixture("uikit/tabs/more", size: CGSize(width: 320, height: 400)) {
@@ -10138,9 +9085,7 @@ public static let tabsMore = UIKitFixture("uikit/tabs/more", size: CGSize(width:
     tabs.tabBar.probe("tabBar")
     controllers[0].view.probe("content")
     return tabs
-}
-"""#),
-        FixtureSource(name: "uikit/textfield/looks", file: "Fixtures/UIKit/Controls/ControlFixtures.swift", firstLine: 21, lastLine: 87, declaration: #"""
+}␞uikit/textfield/looks␟Fixtures/UIKit/Controls/ControlFixtures.swift␟21␟87
 public static let looks = UIKitFixture("uikit/textfield/looks", size: CGSize(width: 320, height: 340), model: { LooksModel() }, steps: [
     // The simulator only paints clear buttons once a field has been edited: the modes that
     // show one outside editing are set in the step, so the first frame shows none.
@@ -10207,9 +9152,7 @@ public static let looks = UIKitFixture("uikit/textfield/looks", size: CGSize(wid
     add(centered, y: 280, width: 120, id: "centered")
     centered.frame.origin.x = 184
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/textview/basic", file: "Fixtures/UIKit/TextView/TextViewFixtures.swift", firstLine: 11, lastLine: 59, declaration: #"""
+}␞uikit/textview/basic␟Fixtures/UIKit/TextView/TextViewFixtures.swift␟11␟59
 public static let basic = UIKitFixture("uikit/textview/basic", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
     root.backgroundColor = .white
@@ -10258,9 +9201,7 @@ public static let basic = UIKitFixture("uikit/textview/basic", size: CGSize(widt
     readOnly.backgroundColor = .clear
     root.addSubview(readOnly.probe("readOnly"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/textview/heights", file: "Fixtures/UIKit/TextView/TextViewFixtures.swift", firstLine: 61, lastLine: 77, declaration: #"""
+}␞uikit/textview/heights␟Fixtures/UIKit/TextView/TextViewFixtures.swift␟61␟77
 /// One-line text views at the sizes an app uses, each as tall as `sizeThatFits` says.
 public static let heights = UIKitFixture("uikit/textview/heights", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
@@ -10277,9 +9218,7 @@ public static let heights = UIKitFixture("uikit/textview/heights", size: CGSize(
         y += view.frame.height + 4
     }
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/textview/looks", file: "Fixtures/UIKit/TextView/TextViewLooksFixtures.swift", firstLine: 15, lastLine: 68, declaration: #"""
+}␞uikit/textview/looks␟Fixtures/UIKit/TextView/TextViewLooksFixtures.swift␟15␟68
 public static let looks = UIKitFixture("uikit/textview/looks", size: CGSize(width: 320, height: 420), model: { LooksModel() }, steps: [
     UIKitFixtureStep("edit") { model in
         model.selected.becomeFirstResponder()
@@ -10333,9 +9272,7 @@ public static let looks = UIKitFixture("uikit/textview/looks", size: CGSize(widt
     selected.backgroundColor = .systemGray6
     root.addSubview(selected.probe("selected"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/toolbar/basic", file: "Fixtures/UIKit/Bars/BarFixtures.swift", firstLine: 12, lastLine: 47, declaration: #"""
+}␞uikit/toolbar/basic␟Fixtures/UIKit/Bars/BarFixtures.swift␟12␟47
 public static let toolbar = UIKitFixture("uikit/toolbar/basic", size: CGSize(width: 320, height: 400)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
     root.backgroundColor = .white
@@ -10371,9 +9308,7 @@ public static let toolbar = UIKitFixture("uikit/toolbar/basic", size: CGSize(wid
     compact.frame = CGRect(x: 16, y: 120, width: compact.frame.width, height: compact.frame.height)
     root.addSubview(compact.probe("compact"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/view/autoresizing", file: "Fixtures/UIKit/View/ViewFixtures.swift", firstLine: 59, lastLine: 79, declaration: #"""
+}␞uikit/view/autoresizing␟Fixtures/UIKit/View/ViewFixtures.swift␟59␟79
 /// Autoresizing masks against a container that is resized after the subviews are placed.
 public static let autoresizing = UIKitFixture("uikit/view/autoresizing", size: CGSize(width: 320, height: 200)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
@@ -10394,9 +9329,7 @@ public static let autoresizing = UIKitFixture("uikit/view/autoresizing", size: C
     root.addSubview(container.probe("container"))
     container.frame = CGRect(x: 16, y: 16, width: 288, height: 160)
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/view/layers", file: "Fixtures/UIKit/View/ViewFixtures.swift", firstLine: 10, lastLine: 57, declaration: #"""
+}␞uikit/view/layers␟Fixtures/UIKit/View/ViewFixtures.swift␟10␟57
 public static let layers = UIKitFixture("uikit/view/layers", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     let plain = UIView(frame: CGRect(x: 16, y: 16, width: 80, height: 60))
@@ -10444,9 +9377,7 @@ public static let layers = UIKitFixture("uikit/view/layers", size: CGSize(width:
     corners.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMaxYCorner]
     root.addSubview(corners.probe("corners"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/view/looks", file: "Fixtures/UIKit/View/LookFixtures.swift", firstLine: 12, lastLine: 88, declaration: #"""
+}␞uikit/view/looks␟Fixtures/UIKit/View/LookFixtures.swift␟12␟88
 public static let looks = UIKitFixture("uikit/view/looks", size: CGSize(width: 320, height: 300)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
     root.backgroundColor = .white
@@ -10523,9 +9454,7 @@ public static let looks = UIKitFixture("uikit/view/looks", size: CGSize(width: 3
     continuousBorder.layer.borderColor = UIColor.black.cgColor
     root.addSubview(continuousBorder.probe("continuousBorder"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/view/materials", file: "Fixtures/UIKit/View/MaterialFixtures.swift", firstLine: 11, lastLine: 62, declaration: #"""
+}␞uikit/view/materials␟Fixtures/UIKit/View/MaterialFixtures.swift␟11␟62
 public static let materials = UIKitFixture("uikit/view/materials", size: CGSize(width: 320, height: 440)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 440))
     root.backgroundColor = .white
@@ -10577,9 +9506,7 @@ public static let materials = UIKitFixture("uikit/view/materials", size: CGSize(
     rounded.clipsToBounds = true
     root.addSubview(rounded.probe("rounded"))
     return root
-}
-"""#),
-        FixtureSource(name: "uikit/view/traits", file: "Fixtures/UIKit/View/TraitFixtures.swift", firstLine: 41, lastLine: 70, declaration: #"""
+}␞uikit/view/traits␟Fixtures/UIKit/View/TraitFixtures.swift␟41␟70
 public static let overrides = UIKitFixture("uikit/view/traits", size: CGSize(width: 320, height: 320)) {
     let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 320))
     root.backgroundColor = .systemBackground
@@ -10609,9 +9536,7 @@ public static let overrides = UIKitFixture("uikit/view/traits", size: CGSize(wid
     outer.addSubview(inner.probe("inner"))
     root.addSubview(outer.probe("outer"))
     return root
-}
-"""#),
-        FixtureSource(name: "unavailable/basic", file: "Fixtures/Sources/Unavailable/UnavailableFixtures.swift", firstLine: 6, lastLine: 14, declaration: #"""
+}␞unavailable/basic␟Fixtures/Sources/Unavailable/UnavailableFixtures.swift␟6␟14
 /// 640 tall: each view gets 208, enough for its icon (at 128 each, every icon went).
 public static let basic = Fixture("unavailable/basic", size: CGSize(width: 360, height: 640)) {
     VStack(spacing: 8) {
@@ -10620,9 +9545,7 @@ public static let basic = Fixture("unavailable/basic", size: CGSize(width: 360, 
         ContentUnavailableView.search.probe("search")
     }
     .probe("stack")
-}
-"""#),
-        FixtureSource(name: "unavailable/corners", file: "Fixtures/Sources/Unavailable/UnavailableFixtures.swift", firstLine: 16, lastLine: 49, declaration: #"""
+}␞unavailable/corners␟Fixtures/Sources/Unavailable/UnavailableFixtures.swift␟16␟49
 /// Corners (sw-content-unavailable): inside a list (the view fills the list's space) and
 /// inside a navigation stack with a title.
 public static let corners = Fixture("unavailable/corners", size: CGSize(width: 360, height: 600)) {
@@ -10657,11 +9580,10 @@ public static let corners = Fixture("unavailable/corners", size: CGSize(width: 3
         .probe("plain")
     }
 }
-"""#),
-    ]
+"""##
 
-    static let files: [String: String] = [
-        "Fixtures/Sources/Accessibility/AccessibilityFixtures.swift": #"""
+    private static let fileTable = ##"""
+␞Fixtures/Sources/Accessibility/AccessibilityFixtures.swift
 // Accessibility fixture: static text, an image with a label, a heading trait, a hidden view,
 // a combined element, and the controls whose roles the overlay exposes. The golden is layout
 // only; Playwright/accessibility-probe.mjs checks the DOM overlay's roles and labels.
@@ -10738,9 +9660,7 @@ struct AccessibilityActionsDemo: View {
         }
         .probe("stack")
     }
-}
-"""#,
-        "Fixtures/Sources/Animation/AnimationFixtures.swift": #"""
+}␞Fixtures/Sources/Animation/AnimationFixtures.swift
 // Animation fixtures: goldens hold the end states (the harness disables animations); the
 // motion between them is checked by unit tests and the browser probe.
 import SwiftUI
@@ -10811,9 +9731,7 @@ public enum AnimationFixtures {
     }
 
     public static let all: [Fixture] = [frame, transition, implicit]
-}
-"""#,
-        "Fixtures/Sources/Animator/AnimatorFixtures.swift": #"""
+}␞Fixtures/Sources/Animator/AnimatorFixtures.swift
 // PhaseAnimator and KeyframeAnimator at rest: triggered animators show their first phase and
 // initial value until the trigger changes, so the goldens capture plain layout.
 import SwiftUI
@@ -10863,9 +9781,7 @@ public enum AnimatorFixtures {
     })
 
     public static let all: [Fixture] = [phase, keyframe]
-}
-"""#,
-        "Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift": #"""
+}␞Fixtures/Sources/AsyncImage/AsyncImageFixtures.swift
 // `AsyncImage`: a golden can only hold the empty phase deterministically (a URL on a non-routable
 // address never resolves, and a nil URL stays empty); loaded and failed images are checked in the
 // browser by Playwright/asyncimage-probe.mjs against the gallery's server.
@@ -10921,9 +9837,7 @@ public enum AsyncImageFixtures {
     })
 
     public static let all: [Fixture] = [phases, live]
-}
-"""#,
-        "Fixtures/Sources/Button/ButtonFixtures.swift": #"""
+}␞Fixtures/Sources/Button/ButtonFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -10984,9 +9898,7 @@ public enum ButtonFixtures {
     }
 
     public static let all: [Fixture] = [basic, styles]
-}
-"""#,
-        "Fixtures/Sources/Canvas/CanvasFixtures.swift": #"""
+}␞Fixtures/Sources/Canvas/CanvasFixtures.swift
 // Canvas fixtures: immediate-mode drawing through GraphicsContext (fills, strokes, text,
 // transforms, opacity, clipping) and the canvas's sizing in a stack and a frame.
 import SwiftUI
@@ -11069,9 +9981,7 @@ public enum CanvasFixtures {
     }
 
     public static let all: [Fixture] = [basic, sizing, images]
-}
-"""#,
-        "Fixtures/Sources/Charts/ChartFixtures.swift": ##"""
+}␞Fixtures/Sources/Charts/ChartFixtures.swift
 // Swift Charts fixtures (sw-frameworks, Docs/elements/Charts.md): the marks apps reach for first
 // with the default axes and legend, measured against Apple's Charts on macOS. The harness
 // builds these against the real framework; the web build against `Sources/Charts`.
@@ -11158,9 +10068,7 @@ public enum ChartFixtures {
 public enum ChartFixtures {
     public static let all: [Fixture] = []
 }
-#endif
-"""##,
-        "Fixtures/Sources/Color/ColorFixtures.swift": #"""
+#endif␞Fixtures/Sources/Color/ColorFixtures.swift
 // Named colours from Fixtures/Assets.xcassets colour sets (float, hex and integer components;
 // the light variant of a set that also has a dark one).
 import SwiftUI
@@ -11179,9 +10087,7 @@ public enum ColorFixtures {
     }
 
     public static let all: [Fixture] = [named]
-}
-"""#,
-        "Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift": #"""
+}␞Fixtures/Sources/ColorPicker/ColorPickerFixtures.swift
 // ColorPicker fixtures: the macOS colour well with its label, opacity support, translucent
 // colours, hidden labels, the disabled look, custom labels and baseline alignment, form rows,
 // sizing, and a behaviour fixture whose colour follows the model.
@@ -11257,9 +10163,7 @@ public enum ColorPickerFixtures {
     }
 
     public static let all: [Fixture] = [basic, labels, form, sized, steps]
-}
-"""#,
-        "Fixtures/Sources/Controls/PickerFixtures.swift": ##"""
+}␞Fixtures/Sources/Controls/PickerFixtures.swift
 // Picker fixtures: the macOS pop-up button (default), hidden labels, segmented, radio group and
 // inline styles, data-driven options, custom labels, disabled, and a behaviour fixture whose
 // selection follows the model.
@@ -11420,9 +10324,7 @@ public enum PickerFixtures {
 public struct PickerSource {
     public var value: Binding<Int>
     public init(value: Binding<Int>) { self.value = value }
-}
-"""##,
-        "Fixtures/Sources/Controls/SliderFixtures.swift": #"""
+}␞Fixtures/Sources/Controls/SliderFixtures.swift
 // Slider fixtures: values along the track, ranges and steps, labels, widths, disabled, and a
 // behaviour fixture whose knob follows the model.
 import SwiftUI
@@ -11472,9 +10374,7 @@ public enum SliderFixtures {
     }
 
     public static let all: [Fixture] = [basic, steps]
-}
-"""#,
-        "Fixtures/Sources/Controls/StepperFixtures.swift": #"""
+}␞Fixtures/Sources/Controls/StepperFixtures.swift
 // Stepper fixtures: label forms, ranges, hidden labels, custom labels, closures, rows, disabled,
 // and a behaviour fixture whose echo text follows the model.
 import SwiftUI
@@ -11524,9 +10424,7 @@ public enum StepperFixtures {
     }
 
     public static let all: [Fixture] = [basic, steps]
-}
-"""#,
-        "Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift": #"""
+}␞Fixtures/Sources/CustomLayout/CustomLayoutFixtures.swift
 // Custom Layout fixtures: layouts written against the public Layout API (a wrapping flow, a
 // radial ring, one reading layout values, priorities and spacing) and AnyLayout switching.
 import SwiftUI
@@ -11728,9 +10626,7 @@ public enum CustomLayoutFixtures {
     }
 
     public static let all: [Fixture] = [flow, radial, values, any, gridLayout]
-}
-"""#,
-        "Fixtures/Sources/Dark/DarkFixtures.swift": #"""
+}␞Fixtures/Sources/Dark/DarkFixtures.swift
 // Dark appearance fixtures: the same views as their light fixtures, rendered with
 // `colorScheme == .dark` (the harness gives the window the dark appearance).
 import SwiftUI
@@ -11846,9 +10742,7 @@ public enum DarkFixtures {
     }.colorScheme(.dark)
 
     public static let all: [Fixture] = [systemColors, text, controls, list, images, chrome]
-}
-"""#,
-        "Fixtures/Sources/DatePicker/DatePickerFixtures.swift": ##"""
+}␞Fixtures/Sources/DatePicker/DatePickerFixtures.swift
 // DatePicker fixtures: the macOS field with a stepper (default), the displayed components,
 // hidden labels, a range, disabled, the compact/field/stepperField styles, the graphical
 // calendar and clock, and a behaviour fixture whose date follows the model. Every fixture pins
@@ -11963,9 +10857,7 @@ public enum DatePickerFixtures {
     }
 
     public static let all: [Fixture] = [basic, styles, graphical, clock, steps, looks]
-}
-"""##,
-        "Fixtures/Sources/Demo/DemoFixtures.swift": ##"""
+}␞Fixtures/Sources/Demo/DemoFixtures.swift
 // Golden-less demonstrations (decision 0016, `demo/` prefix): behaviour no golden can capture,
 // shown in the gallery and named by a support row. Like `probe/`, no tier enables the prefix.
 import SwiftUI
@@ -12015,9 +10907,7 @@ public struct PreviewCard: View {
 
 #Preview("Card, fixed", traits: .fixedLayout(width: 240, height: 120)) {
     PreviewCard(title: "Fixed 240 × 120")
-}
-"""##,
-        "Fixtures/Sources/Disclosure/DisclosureFixtures.swift": #"""
+}␞Fixtures/Sources/Disclosure/DisclosureFixtures.swift
 // DisclosureGroup fixtures: a collapsed group that expands in a step, an expanded group, a
 // custom label, and nested groups.
 import SwiftUI
@@ -12060,9 +10950,7 @@ public enum DisclosureFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/DragDrop/DragDropFixtures.swift": #"""
+}␞Fixtures/Sources/DragDrop/DragDropFixtures.swift
 // draggable / dropDestination at rest: the modifiers do not change layout.
 import SwiftUI
 import FixtureKit
@@ -12102,9 +10990,7 @@ public final class DragDropModel {
     public var dropped = ""
     public var targeted = false
     public init() {}
-}
-"""#,
-        "Fixtures/Sources/Effects/EffectsFixtures.swift": #"""
+}␞Fixtures/Sources/Effects/EffectsFixtures.swift
 // Layer effect fixtures: `shadow` paints outside the frame without changing layout, `zIndex`
 // reorders overlapping siblings, and `hidden` keeps a view's space while drawing nothing.
 import SwiftUI
@@ -12437,9 +11323,7 @@ public enum EffectsFixtures {
     }.rasterized()
 
     public static let all: [Fixture] = [shadow, shadowProfile, shadowOffset, zIndex, hidden, brightness, saturation, colorMap, colorText, blur, blend, mask, compositing, corners]
-}
-"""#,
-        "Fixtures/Sources/Focus/FocusFixtures.swift": #"""
+}␞Fixtures/Sources/Focus/FocusFixtures.swift
 // FocusState fixture: two fields bound to a focus state through `focused(_:equals:)`, a text
 // showing which is focused and a button moving focus programmatically. The golden holds the
 // unfocused base state (the hosted window is not key); Playwright/focus-probe.mjs drives focus.
@@ -12485,9 +11369,7 @@ public enum FocusFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/ForEach/ForEachFixtures.swift": #"""
+}␞Fixtures/Sources/ForEach/ForEachFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -12643,9 +11525,7 @@ public enum ForEachFixtures {
     }
 
     public static let all: [Fixture] = [range, identifiable, idKeyPath, modifier, nested, empty, binding, identity]
-}
-"""#,
-        "Fixtures/Sources/ForEach/SubviewsFixtures.swift": #"""
+}␞Fixtures/Sources/ForEach/SubviewsFixtures.swift
 // The container APIs (sw-subviews, Docs/elements/ForEach.md): `Group(subviews:)` and
 // `ForEach(subviews:)` iterate a view's structural children (tuple elements, `ForEach`
 // elements, a conditional's branch, a modifier on the container applied to each child),
@@ -12774,9 +11654,7 @@ struct ValuesContent: View {
         .containerValue(\.fixtureHighlighted, true)
         .tag(12)
     }
-}
-"""#,
-        "Fixtures/Sources/Form/FormFixtures.swift": #"""
+}␞Fixtures/Sources/Form/FormFixtures.swift
 // Form fixtures: the macOS grouped form (default) with control rows and sections, the columns
 // style, plain text and buttons in a form, and a behaviour fixture whose rows change.
 import SwiftUI
@@ -12909,9 +11787,7 @@ public enum FormFixtures {
     }
 
     public static let all: [Fixture] = [basic, sections, styles, steps, grouped, groupedBackground]
-}
-"""#,
-        "Fixtures/Sources/Frameworks/FrameworkFixtures.swift": ##"""
+}␞Fixtures/Sources/Frameworks/FrameworkFixtures.swift
 // Map, VideoPlayer and WebView (sw-frameworks, Docs/elements/Frameworks.md): the frames are
 // compared; the pixels are Apple's frameworks' on macOS and the stand-ins' or OpenStreetMap's
 // here, so the pixel tiers skip these (`frameworks/` is frames-only).
@@ -12974,9 +11850,7 @@ public enum FrameworkFixtures {
 public enum FrameworkFixtures {
     public static let all: [Fixture] = []
 }
-#endif
-"""##,
-        "Fixtures/Sources/Gauge/GaugeFixtures.swift": #"""
+#endif␞Fixtures/Sources/Gauge/GaugeFixtures.swift
 // Gauge fixtures: the default (linear capacity) gauge with its label forms, bounds and sizing,
 // and the accessory styles (linear, linear capacity, circular, circular capacity).
 import SwiftUI
@@ -13022,9 +11896,7 @@ public enum GaugeFixtures {
     }
 
     public static let all: [Fixture] = [basic, accessory]
-}
-"""#,
-        "Fixtures/Sources/Gesture/GestureFixtures.swift": #"""
+}␞Fixtures/Sources/Gesture/GestureFixtures.swift
 // Gestures: drag, long press, double tap and a sequenced long press + drag. The golden is the
 // resting state; Playwright/gesture-probe.mjs drives the browser.
 import SwiftUI
@@ -13104,9 +11976,7 @@ public enum GestureFixtures {
     public static let basic = Fixture("gesture/basic", size: CGSize(width: 320, height: 340), content: { GestureDemo() })
     public static let pinch = Fixture("gesture/pinch", size: CGSize(width: 320, height: 240), content: { PinchDemo() })
     public static let all: [Fixture] = [basic, pinch]
-}
-"""#,
-        "Fixtures/Sources/Gradient/GradientFixtures.swift": #"""
+}␞Fixtures/Sources/Gradient/GradientFixtures.swift
 // Gradient fixtures: linear, radial and angular gradients filling shapes and backgrounds.
 import SwiftUI
 import FixtureKit
@@ -13188,9 +12058,7 @@ public enum GradientFixtures {
     }
 
     public static let all: [Fixture] = [basic, text, corners]
-}
-"""#,
-        "Fixtures/Sources/Grid/GridFixtures.swift": #"""
+}␞Fixtures/Sources/Grid/GridFixtures.swift
 // Grid fixtures: rows of cells, spacing, cell modifiers (column span, column alignment, anchor,
 // unsized axes), grid alignment, flexible cells and a non-row child spanning the columns.
 import SwiftUI
@@ -13325,9 +12193,7 @@ public enum GridFixtures {
     }
 
     public static let all: [Fixture] = [basic, spacing, modifiers, alignment, flexible, growingSpans]
-}
-"""#,
-        "Fixtures/Sources/GroupBox/GroupBoxFixtures.swift": #"""
+}␞Fixtures/Sources/GroupBox/GroupBoxFixtures.swift
 // GroupBox fixtures: a titled box, an untitled box, a custom label, a box stretched by its
 // content, and nested boxes.
 import SwiftUI
@@ -13356,9 +12222,7 @@ public enum GroupBoxFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/Hover/HoverFixtures.swift": ##"""
+}␞Fixtures/Sources/Hover/HoverFixtures.swift
 // Hover: `onHover`, `onContinuousHover`, `help` tooltips and `pointerStyle`. The golden is the
 // resting state; the browser behaviour is checked by Playwright/hover-probe.mjs.
 import SwiftUI
@@ -13406,9 +12270,7 @@ struct HoverDemo: View {
 public enum HoverFixtures {
     public static let basic = Fixture("hover/basic", size: CGSize(width: 320, height: 240), content: { HoverDemo() })
     public static let all: [Fixture] = [basic]
-}
-"""##,
-        "Fixtures/Sources/Image/ImageFixtures.swift": #"""
+}␞Fixtures/Sources/Image/ImageFixtures.swift
 // Image fixtures: named images from Fixtures/Assets.xcassets (the asset catalog format Xcode
 // writes), intrinsic sizes, resizing, aspect ratio, template tinting, stack spacing, tiling and
 // cap insets, and a behaviour fixture that swaps the image name.
@@ -13615,9 +12477,7 @@ public enum ImageFixtures {
     }.rasterized()
 
     public static let all: [Fixture] = [intrinsic, resizable, aspectRatio, template, stackSpacing, tiling, swap, corners]
-}
-"""#,
-        "Fixtures/Sources/Keyboard/KeyboardFixtures.swift": ##"""
+}␞Fixtures/Sources/Keyboard/KeyboardFixtures.swift
 // Keyboard fixture: a selectable list (arrow keys), a focusable view with onKeyPress and
 // onMoveCommand, buttons with keyboard shortcuts (⌘S, the default and cancel actions), a sheet
 // (Escape) and a menu (arrows and Return). The golden holds the base state only; keys cannot be
@@ -13692,9 +12552,7 @@ public enum KeyboardFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""##,
-        "Fixtures/Sources/Label/LabelFixtures.swift": #"""
+}␞Fixtures/Sources/Label/LabelFixtures.swift
 // Label fixtures: icon and title from a catalog image, the label styles, custom title and icon
 // views, a tall icon, baseline alignment, and a label inside a bordered button.
 import SwiftUI
@@ -13743,9 +12601,7 @@ public enum LabelFixtures {
     }
 
     public static let all: [Fixture] = [basic, corners]
-}
-"""#,
-        "Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift": #"""
+}␞Fixtures/Sources/LabeledContent/LabeledContentFixtures.swift
 // LabeledContent fixtures: label/value pairs in a stack and in a form (the label column), custom
 // labels and content, hidden labels.
 import SwiftUI
@@ -13776,9 +12632,7 @@ public enum LabeledContentFixtures {
     }
 
     public static let all: [Fixture] = [basic, form]
-}
-"""#,
-        "Fixtures/Sources/Layout/LayoutFixtures.swift": #"""
+}␞Fixtures/Sources/Layout/LayoutFixtures.swift
 // Layout fixtures: only Color, stacks, Spacer, Divider and layout modifiers, so they hold
 // before text exists. Each also pins one undocumented constant (see PlatformMetrics).
 import SwiftUI
@@ -14039,9 +12893,7 @@ public enum LayoutFixtures {
         zstack, zstackFill, frameFixed, frameFlex, fixedSize, alignmentGuide, groupModifier,
         nestedStacks, hstackIdeal,
     ]
-}
-"""#,
-        "Fixtures/Sources/Layout/RTLFixtures.swift": #"""
+}␞Fixtures/Sources/Layout/RTLFixtures.swift
 // Right-to-left layout fixtures (sw-rtl, Docs/elements/Layout.md): `layoutDirection` set on a
 // subtree mirrors every container's placements (stacks, Spacer, padding, frame alignment,
 // ZStack, grids, a custom Layout), a left-to-right island inside stays as written, text and
@@ -14194,9 +13046,7 @@ public enum RTLFixtures {
     }
 
     public static let all: [Fixture] = [stacks, grid, text, shapes, scroll, custom]
-}
-"""#,
-        "Fixtures/Sources/Lazy/LazyFixtures.swift": #"""
+}␞Fixtures/Sources/Lazy/LazyFixtures.swift
 // Lazy stacks and grids: LazyVStack/LazyHStack with alignment and spacing and section headers,
 // LazyVGrid with fixed, flexible and adaptive columns, LazyHGrid rows. Everything is laid out
 // eagerly here; the fixtures measure the layouts.
@@ -14258,9 +13108,7 @@ public enum LazyFixtures {
     }
 
     public static let all: [Fixture] = [stacks, grids]
-}
-"""#,
-        "Fixtures/Sources/Lazy/LazyPinnedFixtures.swift": #"""
+}␞Fixtures/Sources/Lazy/LazyPinnedFixtures.swift
 // Laziness, pinned section headers and footers, sections and cell alignment in lazy grids
 // (Docs/elements/Lazy.md, "Laziness and pinning").
 import SwiftUI
@@ -14431,9 +13279,7 @@ public enum LazyPinnedFixtures {
     }
 
     public static let all: [Fixture] = [pinnedHeaders, pinnedFooters, pinnedBoth, laziness, gridSections, gridAlignment]
-}
-"""#,
-        "Fixtures/Sources/Lifecycle/LifecycleFixtures.swift": #"""
+}␞Fixtures/Sources/Lifecycle/LifecycleFixtures.swift
 // Lifecycle fixtures: onAppear/onDisappear counts as a child comes and goes.
 import SwiftUI
 import FixtureKit
@@ -14472,9 +13318,7 @@ public enum LifecycleFixtures {
     // `.task` has no golden: the harness captures before the task's turn, the browser after it.
 
     public static let all: [Fixture] = [appear]
-}
-"""#,
-        "Fixtures/Sources/Link/LinkFixtures.swift": #"""
+}␞Fixtures/Sources/Link/LinkFixtures.swift
 // Link fixtures: a titled link, a link with a custom label, links in a stack next to text
 // (colour and spacing) and a disabled link.
 import SwiftUI
@@ -14497,9 +13341,7 @@ public enum LinkFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/List/ListFixtures.swift": ##"""
+}␞Fixtures/Sources/List/ListFixtures.swift
 // List fixtures: the macOS inset list (default) with plain rows, taller rows, rows with
 // controls, sections with headers and footers, list styles, row modifiers, data-driven lists
 // and a behaviour fixture that changes the selection.
@@ -14601,9 +13443,7 @@ public enum ListFixtures {
     }
 
     public static let all: [Fixture] = [basic, sections, styles, modifiers, steps]
-}
-"""##,
-        "Fixtures/Sources/List/ListLooksFixtures.swift": ##"""
+}␞Fixtures/Sources/List/ListLooksFixtures.swift
 // List looks (`ios/list/spacing`, `list/alternating`, `list/prominence`, `list/outline`, `list/tint`,
 // `list/separators`, `list/background`, `list/pinning`): row and section spacing, alternating
 // row fills, header prominence, outline lists and disclosure groups in a list, item tints, the
@@ -14801,9 +13641,7 @@ public enum ListLooksFixtures {
     }
 
     public static let all: [Fixture] = [spacing, compactSections, customSections, alternating, prominence, outline, tint, separators, background, pinning]
-}
-"""##,
-        "Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift": #"""
+}␞Fixtures/Sources/MatchedGeometry/MatchedGeometryFixtures.swift
 // matchedGeometryEffect at rest: non-source views take their source's geometry (frame,
 // position or size); their own layout slots stay where the stack put them.
 import SwiftUI
@@ -14896,9 +13734,7 @@ public enum MatchedGeometryFixtures {
     public static let anchors = Fixture("matched/anchors", size: CGSize(width: 620, height: 820), content: { Grid() })
 
     public static let all: [Fixture] = [follower, anchors]
-}
-"""#,
-        "Fixtures/Sources/Menu/MenuFixtures.swift": #"""
+}␞Fixtures/Sources/Menu/MenuFixtures.swift
 // Menu fixture: pull-down menus with a title, a custom label, a primary action, the button style
 // and a hidden indicator, plus a context menu. The golden holds the base state only (macOS opens
 // menus in separate windows the hosted golden window cannot capture); Playwright/menu-probe.mjs
@@ -14940,9 +13776,7 @@ public enum MenuFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/Navigation/NavigationFixtures.swift": #"""
+}␞Fixtures/Sources/Navigation/NavigationFixtures.swift
 // NavigationStack fixtures: links outside and inside a list, the title (window chrome on
 // macOS, so nothing in the content), sizing, and a behaviour fixture that pushes and pops
 // through a path binding.
@@ -15109,9 +13943,7 @@ public enum NavigationFixtures {
     }
 
     public static let all: [Fixture] = [basic, list, title, sizing, steps, item, pathChange]
-}
-"""#,
-        "Fixtures/Sources/Observable/ObservableObjectFixtures.swift": #"""
+}␞Fixtures/Sources/Observable/ObservableObjectFixtures.swift
 // ObservableObject fixture: a view observing a class with @Published properties through
 // @ObservedObject re-renders when they change; a Toggle binds through the projected value.
 import SwiftUI
@@ -15146,9 +13978,7 @@ public enum ObservableObjectFixtures {
     }
 
     public static let all: [Fixture] = [object]
-}
-"""#,
-        "Fixtures/Sources/Paint/PaintFixtures.swift": #"""
+}␞Fixtures/Sources/Paint/PaintFixtures.swift
 // Paint fixtures: background/overlay layout, shapes, and a colour swatch grid whose pixels
 // give the macOS system colour table (sampled by scripts/sample-colors.py).
 import SwiftUI
@@ -15212,9 +14042,7 @@ public enum PaintFixtures {
     }
 
     public static let all: [Fixture] = [backgroundOverlay, shapes, clipping, systemColors]
-}
-"""#,
-        "Fixtures/Sources/Position/PositionFixtures.swift": #"""
+}␞Fixtures/Sources/Position/PositionFixtures.swift
 // `position` (the view's centre at a point in its parent's space, taking the proposed size) and
 // safe-area modifiers (`safeAreaInset`, `safeAreaPadding`, `ignoresSafeArea`).
 import SwiftUI
@@ -15342,9 +14170,7 @@ public enum PositionFixtures {
     })
 
     public static let all: [Fixture] = [position, safeArea, safeAreaPadding, safeAreaGeometry, safeAreaElements]
-}
-"""#,
-        "Fixtures/Sources/Presentation/PresentationFixtures.swift": #"""
+}␞Fixtures/Sources/Presentation/PresentationFixtures.swift
 // Presentation fixture: buttons that present a sheet, a popover and an alert, and a pop-up
 // picker. The golden holds the base state only (macOS presents these in separate windows the
 // hosted golden window cannot capture); Playwright/presentation-probe.mjs drives them in the browser.
@@ -15454,9 +14280,7 @@ public enum PresentationFixtures {
     }.capturesWindow()
 
     public static let all: [Fixture] = [basic, macSheet, macAlert, macPopover]
-}
-"""#,
-        "Fixtures/Sources/Progress/ProgressFixtures.swift": #"""
+}␞Fixtures/Sources/Progress/ProgressFixtures.swift
 // ProgressView fixtures: determinate linear bars (bare, labelled, with value labels, tinted,
 // sized), determinate circular rings, and the indeterminate spinner and bar (animated: their
 // pixels are approximate, their frames exact).
@@ -15494,9 +14318,7 @@ public enum ProgressFixtures {
     }
 
     public static let all: [Fixture] = [basic, indeterminate]
-}
-"""#,
-        "Fixtures/Sources/Redacted/RedactedFixtures.swift": #"""
+}␞Fixtures/Sources/Redacted/RedactedFixtures.swift
 // `redacted(reason:)`: placeholders stand in for text and images; `privacySensitive` views hide
 // under the privacy reason; `unredacted` opts out.
 import SwiftUI
@@ -15568,9 +14390,7 @@ public enum RedactedFixtures {
     })
 
     public static let all: [Fixture] = [placeholder, privacy, widths]
-}
-"""#,
-        "Fixtures/Sources/Representable/RepresentableFixtures.swift": ##"""
+}␞Fixtures/Sources/Representable/RepresentableFixtures.swift
 // Representable fixtures (`ios/representable/…`, decision 0014 Phase 2): SwiftUI views hosting
 // UIKit views and view controllers, rendered by Apple's SwiftUI over Apple's UIKit on the iPhone
 // simulator and reproduced by SwiftUIWebUIKit over UIKitWeb. They pin how SwiftUI sizes a
@@ -16708,9 +15528,7 @@ public enum RepresentableFixtures {
     public static let all: [Fixture] = []
 }
 
-#endif
-"""##,
-        "Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift": #"""
+#endif␞Fixtures/Sources/ScrollView/ScrollAPIFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -16977,9 +15795,7 @@ public enum ScrollAPIFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [position, positionCenter, margins, geometry, anchorRoles, flash, iosPosition, iosGeometry]
-}
-"""#,
-        "Fixtures/Sources/ScrollView/ScrollViewFixtures.swift": #"""
+}␞Fixtures/Sources/ScrollView/ScrollViewFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -17193,9 +16009,7 @@ public enum ScrollViewFixtures {
 
     public static let all: [Fixture] = [vertical, verticalOverflow, horizontal, both, narrowContent, wideContent, text,
                                         inStack, padding, anchorBottom, modifiers, children, long, scrollTo]
-}
-"""#,
-        "Fixtures/Sources/Section/SectionFixtures.swift": #"""
+}␞Fixtures/Sources/Section/SectionFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -17301,9 +16115,7 @@ public enum SectionFixtures {
     }
 
     public static let all: [Fixture] = [vstack, title, hstack, forEach, modifier, mixed]
-}
-"""#,
-        "Fixtures/Sources/Shape/ShapeFixtures.swift": #"""
+}␞Fixtures/Sources/Shape/ShapeFixtures.swift
 // Shape fixtures: built-in shapes and corner styles, strokes (styles, borders, fill/stroke
 // chains), custom paths (arcs, curves, even-odd fills), shape modifiers, `border`, layout in
 // stacks, and a behaviour fixture that animates nothing but changes stroke and trim parameters.
@@ -17603,9 +16415,7 @@ public enum ShapeFixtures {
 struct SeparatorShape: Shape {
     static var role: ShapeRole { .separator }
     func path(in rect: CGRect) -> Path { Path(rect) }
-}
-"""#,
-        "Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift": #"""
+}␞Fixtures/Sources/ShapeBoolean/ShapeBooleanFixtures.swift
 // Shape boolean operations: a circle against a square, filled and stroked, plus the line
 // operations; the combined outlines are compared with SwiftUI's pixel for pixel.
 import SwiftUI
@@ -17635,9 +16445,7 @@ public enum ShapeBooleanFixtures {
     })
 
     public static let all: [Fixture] = [fills, strokes]
-}
-"""#,
-        "Fixtures/Sources/ShareLink/ShareLinkFixtures.swift": #"""
+}␞Fixtures/Sources/ShareLink/ShareLinkFixtures.swift
 // ShareLink fixtures: the default "Share" button, a titled one and a custom label.
 import SwiftUI
 import FixtureKit
@@ -17653,9 +16461,7 @@ public enum ShareLinkFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/SplitView/SplitViewFixtures.swift": #"""
+}␞Fixtures/Sources/SplitView/SplitViewFixtures.swift
 // NavigationSplitView fixtures: the macOS sidebar/detail split (default and explicit column
 // widths, three columns, a split view in a frame), list selection driving the detail, and
 // column visibility through a binding.
@@ -17793,9 +16599,7 @@ public enum SplitViewFixtures {
     }
 
     public static let all: [Fixture] = [basic, widths, three, columns, sized, selection, visibility]
-}
-"""#,
-        "Fixtures/Sources/Symbol/SymbolFixtures.swift": #"""
+}␞Fixtures/Sources/Symbol/SymbolFixtures.swift
 // SF Symbol fixtures. `symbol/catalog` measures the layout size of common symbols at the body
 // font (the metrics table, scripts/symbol-metrics-table.py); `symbol/basic` measures the rules:
 // font sizes and weights, image scales, baseline and label alignment, resizing and colour. The
@@ -17993,9 +16797,7 @@ public enum SymbolFixtures {
     }
 
     public static let all: [Fixture] = catalogs + [basic, variants, extended]
-}
-"""#,
-        "Fixtures/Sources/SymbolEffect/SymbolEffectFixtures.swift": #"""
+}␞Fixtures/Sources/SymbolEffect/SymbolEffectFixtures.swift
 // symbolEffect at rest: inactive and untriggered effects leave the symbol as it is.
 import SwiftUI
 import FixtureKit
@@ -18012,9 +16814,7 @@ public enum SymbolEffectFixtures {
     })
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/TabView/TabViewFixtures.swift": #"""
+}␞Fixtures/Sources/TabView/TabViewFixtures.swift
 // TabView fixtures: the macOS tab view (a segmented tab bar over a bordered content area), a
 // selection binding switched in a step, tab items with images.
 import SwiftUI
@@ -18077,9 +16877,7 @@ public enum TabViewFixtures {
     // The page style is iOS-only in SwiftUI (`ios/tabs/page`).
 
     public static let all: [Fixture] = [basic, sized, tabAPI]
-}
-"""#,
-        "Fixtures/Sources/Table/TableFixtures.swift": ##"""
+}␞Fixtures/Sources/Table/TableFixtures.swift
 // Table fixtures: the macOS table (column headers, rows, alternating backgrounds), key-path
 // and custom columns, column widths, a frame, a selection binding driven by steps, and a sort
 // order binding driven by steps.
@@ -18255,9 +17053,7 @@ public enum TableFixtures {
     }
 
     public static let all: [Fixture] = [basic, widths, sized, selection, sorting, regimes, corners, outline]
-}
-"""##,
-        "Fixtures/Sources/Text/TextCompletenessFixtures.swift": #"""
+}␞Fixtures/Sources/Text/TextCompletenessFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -18391,9 +17187,7 @@ extension TextFixtures {
         }
         .probe("column")
     }
-}
-"""#,
-        "Fixtures/Sources/Text/TextFixtures.swift": #"""
+}␞Fixtures/Sources/Text/TextFixtures.swift
 import SwiftUI
 import FixtureKit
 
@@ -18532,9 +17326,7 @@ public enum TextFixtures {
     }
 
     public static let all: [Fixture] = [hello, styles, systemFonts, wrapped, vstackSpacing, vstackSpacingMixed, hstackSpacing, hstackBaseline, modifiers, boldTrait] + completeness
-}
-"""#,
-        "Fixtures/Sources/Text/TextRichFixtures.swift": ##"""
+}␞Fixtures/Sources/Text/TextRichFixtures.swift
 // Rich text (Docs/elements/Text.md, "Rich text"): markdown in string literals, AttributedString
 // runs, dates and formatted values, and images inline in text.
 import SwiftUI
@@ -18623,9 +17415,7 @@ public enum TextRichFixtures {
     }
 
     public static let all: [Fixture] = [markdown, attributed, dates, inlineImage, customFont]
-}
-"""##,
-        "Fixtures/Sources/TextEditor/TextEditorFixtures.swift": ##"""
+}␞Fixtures/Sources/TextEditor/TextEditorFixtures.swift
 // TextEditor fixtures: the macOS multi-line editor (geometry in frames, wrapping, an empty one),
 // sizing in stacks, font and colour modifiers, disabled, and a behaviour fixture whose text
 // follows the model.
@@ -18724,9 +17514,7 @@ struct FindableEditor: View {
         TextEditor(text: .constant("Find me here"))
         #endif
     }
-}
-"""##,
-        "Fixtures/Sources/TextField/TextFieldFixtures.swift": ##"""
+}␞Fixtures/Sources/TextField/TextFieldFixtures.swift
 // TextField fixtures: the macOS rounded-border field (default), plain and square-border
 // styles, placeholder vs text, secure fields, labels, sizing in stacks, disabled, and a
 // behaviour fixture whose text follows the model.
@@ -18796,9 +17584,7 @@ public enum TextFieldFixtures {
     }
 
     public static let all: [Fixture] = [basic, styles, steps]
-}
-"""##,
-        "Fixtures/Sources/TextField/TextFieldFormsFixtures.swift": #"""
+}␞Fixtures/Sources/TextField/TextFieldFormsFixtures.swift
 // Vertical (growing) text fields and formatted values (Docs/elements/TextField.md, "Forms"). The
 // plain style keeps these goldens free of the rounded bezel, whose metrics moved on macOS 26.6
 // (21 pt tall, narrower insets) while the older text field goldens stay at 26.2.
@@ -18851,9 +17637,7 @@ public enum TextFieldFormsFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [vertical, formatted, iosVertical]
-}
-"""#,
-        "Fixtures/Sources/TextPressure/TextPressureFixtures.swift": #"""
+}␞Fixtures/Sources/TextPressure/TextPressureFixtures.swift
 // Text under height pressure: a paragraph proposed less height than its lines need keeps
 // floor(height / line pitch) lines, at least one, and truncates the last (measured 2026-09-04,
 // applied 2026-09-05). The stack fixtures measure how SwiftUI shares height with flexible texts
@@ -18961,9 +17745,7 @@ public enum TextPressureFixtures {
 
     public static let all: [Fixture] = [heights, overflow, stackFits, stackTight, stackSpacerFits, stackSpacerTight, twoTexts, rowTight,
                                         twoTextsSwapped, threeTexts, spacerMin0, spacerMin30, spacerRoomy, alone25, alone45]
-}
-"""#,
-        "Fixtures/Sources/TextScale/TextScaleFixtures.swift": #"""
+}␞Fixtures/Sources/TextScale/TextScaleFixtures.swift
 // textScale(.secondary) and textSelection: the secondary scale shrinks text by a fixed factor
 // per text style (measured 2026-09-05); selectable text lays out and paints unchanged.
 import SwiftUI
@@ -19010,9 +17792,7 @@ public enum TextScaleFixtures {
 
 
     public static let all: [Fixture] = [styles, wrapped, selection]
-}
-"""#,
-        "Fixtures/Sources/TextStyle/TextStyleFixtures.swift": #"""
+}␞Fixtures/Sources/TextStyle/TextStyleFixtures.swift
 // Text decoration fixtures: underline and strikethrough (line styles, patterns, colours, on the
 // text and on the view), text case, and baseline offsets.
 import SwiftUI
@@ -19116,9 +17896,7 @@ public enum TextStyleFixtures {
     })
 
     public static let all: [Fixture] = [underline, strikethrough, patterns, textCase, baseline, kerning]
-}
-"""#,
-        "Fixtures/Sources/Timeline/TimelineFixtures.swift": #"""
+}␞Fixtures/Sources/Timeline/TimelineFixtures.swift
 // TimelineView fixture: the golden holds the first render (no time passes in the harness);
 // Playwright/timeline-probe.mjs counts the browser's ticks.
 import SwiftUI
@@ -19147,9 +17925,7 @@ public enum TimelineFixtures {
     }
 
     public static let all: [Fixture] = [basic]
-}
-"""#,
-        "Fixtures/Sources/Toggle/ToggleFixtures.swift": ##"""
+}␞Fixtures/Sources/Toggle/ToggleFixtures.swift
 // Toggle fixtures: the macOS checkbox (default), switch and button styles, label alignment,
 // hidden labels, the disabled look, and a behaviour fixture driven by a model.
 import SwiftUI
@@ -19255,9 +18031,7 @@ extension ToggleFixtures {
         }
         .probe("stack")
     }
-}
-"""##,
-        "Fixtures/Sources/Toolbar/ToolbarFixtures.swift": #"""
+}␞Fixtures/Sources/Toolbar/ToolbarFixtures.swift
 // Toolbars: the items live in the window chrome on macOS (outside the harness capture), so the
 // golden shows the content alone; hosts that paint chrome draw the bar above the content
 // (Playwright/toolbar-probe.mjs).
@@ -19305,9 +18079,7 @@ public enum ToolbarFixtures {
     public static let basic = Fixture("toolbar/basic", size: CGSize(width: 400, height: 200), content: { ToolbarDemo() })
     public static let searchable = Fixture("toolbar/searchable", size: CGSize(width: 400, height: 200), content: { SearchableDemo() })
     public static let all: [Fixture] = [basic, searchable]
-}
-"""#,
-        "Fixtures/Sources/Transform/TransformFixtures.swift": #"""
+}␞Fixtures/Sources/Transform/TransformFixtures.swift
 // Transform effect fixtures: offset, rotation, scale and an affine transform leave the layout
 // alone (frames unchanged) and move the pixels; a behaviour fixture animates them.
 import SwiftUI
@@ -19384,9 +18156,7 @@ public struct FixtureSkew: GeometryEffect {
     public func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(a: 1, b: 0, c: amount, d: 1, tx: -amount * size.height / 2, ty: 0))
     }
-}
-"""#,
-        "Fixtures/Sources/Unavailable/UnavailableFixtures.swift": #"""
+}␞Fixtures/Sources/Unavailable/UnavailableFixtures.swift
 // ContentUnavailableView fixtures: title with an image, a description, the search preset.
 import SwiftUI
 import FixtureKit
@@ -19438,9 +18208,7 @@ public enum UnavailableFixtures {
     }
 
     public static let all: [Fixture] = [basic, corners]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSControlsFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSControlsFixtures.swift
 // More of the iOS profile: progress views, the bold trait of every text style, the spacing a
 // `VStack` puts between controls, and list footers.
 import SwiftUI
@@ -19542,9 +18310,7 @@ public enum IOSControlsFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [buttonLooks, progress, boldTrait, controlSpacing, listFooter]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSDarkFixtures.swift": ##"""
+}␞Fixtures/Sources/iOS/IOSDarkFixtures.swift
 // The iOS profile's colours: the system palette in both appearances and the dark looks of
 // text, controls, lists, forms and the navigation bar (Catalyst window in the dark style).
 import SwiftUI
@@ -19682,9 +18448,7 @@ public enum IOSDarkFixtures {
     }.platform(.iOS).colorScheme(.dark)
 
     public static let all: [Fixture] = [systemColors, darkSystemColors, darkText, darkControls, darkList, darkListPlain, darkForm, darkNavigation]
-}
-"""##,
-        "Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSDynamicTypeFixtures.swift
 // Dynamic Type (sw-dynamic-type, Docs/elements/Text.md): the text styles at other content size
 // categories set through `dynamicTypeSize`, a `@ScaledMetric` following the body style, and the
 // range form clamping an accessibility size. Measured on the iPhone simulator; the macOS twin
@@ -19753,9 +18517,7 @@ public enum IOSDynamicTypeFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [xSmall, xxxLarge, accessibility4, clamped, mac]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSFixtures.swift": ##"""
+}␞Fixtures/Sources/iOS/IOSFixtures.swift
 // iOS fixtures (`ios/…`): rendered by Apple's SwiftUI in a UIKit window on Mac Catalyst
 // (scripts/gen-goldens-ios.sh, decision 0013) and reproduced by the runtime's iOS platform
 // profile. The iPad idiom shares its text styles and controls with iPhone.
@@ -20185,9 +18947,7 @@ public final class IOSScrollModel {
 public final class IOSNavigationModel {
     public var path: [Int] = []
     public init() {}
-}
-"""##,
-        "Fixtures/Sources/iOS/IOSListEditingFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSListEditingFixtures.swift
 // iOS list editing (`ios/list/editing`): a list in edit mode shows delete circles and reorder
 // grips on the rows whose `ForEach` has `onDelete` and `onMove`, and nothing on the others;
 // rendered on the iPhone SE simulator (decision 0015) and reproduced by the runtime's iOS
@@ -20231,9 +18991,7 @@ public enum IOSListEditingFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [editing]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSPickersFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSPickersFixtures.swift
 // The iOS looks of the menu button and a footer followed by a header. (The compact date picker is
 // not measurable on Catalyst, which draws the Mac field: Docs/elements/iOS.md.)
 import SwiftUI
@@ -20272,9 +19030,7 @@ public enum IOSPickersFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [menu, listFooterHeader]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSPresentationFixtures.swift": ##"""
+}␞Fixtures/Sources/iOS/IOSPresentationFixtures.swift
 // iOS presentation fixtures (`ios/sheet/`, `ios/alert/`, `ios/dialog/`, `ios/tabs/`,
 // `ios/datepicker/`, `ios/list/selection`, `ios/representable/sheet`): the sheet, alert and confirmation dialog captured
 // as the whole iPhone window after a step presents them, the tab bar, the compact date picker's
@@ -20606,9 +19362,7 @@ public enum IOSPresentationFixtures {
         fixtures.append(dateWheel)
         return fixtures
     }
-}
-"""##,
-        "Fixtures/Sources/iOS/IOSSearchFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSSearchFixtures.swift
 // iOS search fixtures (`ios/search/`): `searchable` in a navigation stack, at rest, presented
 // with suggestions and scopes, and with tokens, captured as the whole iPhone window on the
 // simulator (decision 0015) and reproduced by the runtime's iOS profile
@@ -20690,9 +19444,7 @@ public enum IOSSearchFixtures {
     }.platform(.iOS).capturesWindow()
 
     public static let all: [Fixture] = [basic, active, tokens]
-}
-"""#,
-        "Fixtures/Sources/iOS/IOSSymbolFixtures.swift": #"""
+}␞Fixtures/Sources/iOS/IOSSymbolFixtures.swift
 // SF Symbols and labels in the iOS profile: symbol sizes at the iOS text styles and the
 // icon/title layout of a `Label`, alone and as list rows.
 import SwiftUI
@@ -20749,9 +19501,7 @@ public enum IOSSymbolFixtures {
     }.platform(.iOS)
 
     public static let all: [Fixture] = [symbols, labels, labelRows]
-}
-"""#,
-        "Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift": ##"""
+}␞Fixtures/UIKit/AutoLayout/AutoLayoutFixtures.swift
 // Auto Layout (Docs/elements/UIKit/AutoLayout.md): constraints from anchors, activated on the
 // fixture's root view, solved by UIKit's engine on the simulator and by UIKitWeb's Cassowary
 // solver: pins and centring, aspect ratios, intrinsic sizes, priorities and inequalities, the
@@ -21086,9 +19836,7 @@ public enum AutoLayoutFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/AutoLayout/AutoLayoutRestFixtures.swift
 // Auto Layout, the rest (uk-autolayout-rest, Docs/elements/UIKit/AutoLayout.md,
 // Docs/elements/UIKit/UIStackView.md): layout guides the app makes (spacers, a centred guide,
 // one owned by a container), the content hugging and compression resistance defaults of the
@@ -21307,9 +20055,7 @@ public enum AutoLayoutRestFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Bars/BarFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Bars/BarFixtures.swift
 // UIToolbar and UISearchBar (Docs/elements/UIKit/Bars.md): a toolbar sized to fit with title,
 // system and space items at the bottom and one with Cancel / Done at the top; search bars with
 // a placeholder, with text and a Cancel button, and in the minimal style. Measured on the
@@ -21413,9 +20159,7 @@ public enum BarFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Bars/SearchLooksFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Bars/SearchLooksFixtures.swift
 // UISearchBar looks and a search controller's results (uk-searchbar): a bar with a prompt, the
 // bookmark button, the clear button while editing, and a navigation controller whose search
 // bar hides on scroll, presents a results controller when activated and shares the floating
@@ -21531,9 +20275,7 @@ extension BarFixtures {
         return navigation
     }.capturesWindow()
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Button/ButtonFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Button/ButtonFixtures.swift
 // UIButton (Docs/elements/UIKit/UIButton.md): system buttons sized to fit, the iOS 15
 // configurations, a disabled button.
 #if canImport(UIKit)
@@ -21640,9 +20382,7 @@ public enum ButtonFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Collection/CollectionFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Collection/CollectionFixtures.swift
 // UICollectionView with a flow layout (Docs/elements/UIKit/CollectionView.md): a grid of fixed
 // items with section insets and spacing, a horizontal row, and items sized by the delegate,
 // measured against UIKit on the simulator.
@@ -22447,9 +21187,7 @@ public enum CollectionFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Controls/AccessibilityFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Controls/AccessibilityFixtures.swift
 // Accessibility (uk-accessibility, Docs/elements/Accessibility.md): the elements, traits and
 // custom actions a UIKit screen exposes, an explicit element order, a modal panel hiding its
 // siblings, and a notification posted by a button. The pixels are plain controls; the probe
@@ -22581,9 +21319,7 @@ public enum AccessibilityFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Controls/ControlFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Controls/ControlFixtures.swift
 // UISwitch and UITextField (Docs/elements/UIKit/UISwitch.md, UITextField.md): sized to fit,
 // on and off, rounded and plain fields with text and placeholders.
 #if canImport(UIKit)
@@ -22761,9 +21497,7 @@ public enum ControlFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Controls/MoreControlFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Controls/MoreControlFixtures.swift
 // The remaining UIKit controls (Docs/elements/UIKit/Controls.md): a slider, a segmented control,
 // a stepper, a progress view, an activity indicator and a page control, each sized to fit and
 // placed by frame, measured against UIKit on the simulator.
@@ -22863,9 +21597,7 @@ public enum MoreControlFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Controls/RefreshFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Controls/RefreshFixtures.swift
 // UIRefreshControl (uk-refresh, Docs/elements/UIKit/UIScrollView.md): a table and a plain
 // scroll view with refresh controls at rest, refreshing (begun programmatically, the content
 // scrolled down to show the control as a pull would), and back at rest.
@@ -22938,9 +21670,7 @@ public enum RefreshFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Controls/ScrollRestFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Controls/ScrollRestFixtures.swift
 // UIScrollView zooming and inset rules (uk-scroll-rest, Docs/elements/UIKit/UIScrollView.md):
 // a zoomed image, a view zoomed to a rectangle, a zoomed-out view, the indicator insets, and a
 // navigation controller's scroll view whose short content still starts under the bar.
@@ -23045,9 +21775,7 @@ public enum ScrollRestFixtures {
         return navigation
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/DatePicker/DatePickerFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/DatePicker/DatePickerFixtures.swift
 // UIDatePicker (Docs/elements/UIKit/DatePicker.md): the compact style's date, time and
 // date-and-time capsules, a disabled one, and the wheels style, at a fixed date, measured
 // against UIKit on the simulator.
@@ -23109,9 +21837,7 @@ public enum DatePickerFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/DatePicker/DatePickerLooksFixtures.swift
 // UIDatePicker and UICalendarView looks (uk-datepicker): the inline style (date, and date and
 // time), a calendar view with a limited range and a selection, the count-down timer wheels,
 // compact pickers in other locales, and a picker view with custom row views.
@@ -23256,9 +21982,7 @@ extension PickerFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Draw/DrawFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Draw/DrawFixtures.swift
 // Custom drawing (Docs/elements/UIKit/Drawing.md): a view's `draw(_:)` through UIBezierPath, the
 // current fill and stroke colours, and the current graphics context's transforms, clipping and
 // shadows. Compared by pixels (the frames are the views' own).
@@ -23445,9 +22169,7 @@ public enum DrawFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Draw/DrawRestFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Draw/DrawRestFixtures.swift
 // Custom drawing, the rest (uk-drawing-rest, Docs/elements/UIKit/Drawing.md): blend modes on
 // paths and images, `clear`, attributed strings with ranges, underlines and strikethroughs,
 // and paths built with CGMutablePath. Compared by pixels.
@@ -23559,9 +22281,7 @@ public enum DrawRestFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Label/LabelFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Label/LabelFixtures.swift
 // UILabel (Docs/elements/UIKit/UILabel.md): sizes to fit at the system and text-style fonts,
 // alignment inside a fixed frame, wrapping and truncation.
 #if canImport(UIKit)
@@ -23717,9 +22437,7 @@ public enum LabelFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Navigation/NavigationFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Navigation/NavigationFixtures.swift
 // UINavigationController and UITabBarController (Docs/elements/UIKit/Navigation.md): the
 // navigation bar with an inline and a large title, a push and a pop, bar button items, and a
 // tab bar with two tabs, measured against UIKit on the simulator.
@@ -23874,9 +22592,7 @@ public enum NavigationFixtures {
         return navigation
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Navigation/PageFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Navigation/PageFixtures.swift
 // UIPageViewController (uk-pageviewcontroller, Docs/elements/UIKit/Navigation.md): three pages
 // in the scroll style with the page indicator the data source's counts bring, moved forward by
 // a step, and a vertical page-curl controller.
@@ -23978,9 +22694,7 @@ public enum PageFixtures {
 
     @MainActor static var sources: [NSObject] = []
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Navigation/SplitFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Navigation/SplitFixtures.swift
 // UISplitViewController (uk-splitviewcontroller, Docs/elements/UIKit/Navigation.md): the
 // column styles and display modes measured on the iPad simulator (IOS_DEVICE=ipad), and the
 // compact collapse on the iPhone. Each column is a plain screen with a coloured ground so the
@@ -24112,9 +22826,7 @@ public enum SplitFixtures {
         makeSplit(style: .doubleColumn, model: model, compactColumn: false)
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Picker/PickerFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Picker/PickerFixtures.swift
 // UIPickerView (Docs/elements/UIKit/DatePicker.md): a two-component picker with a data source
 // and delegate titles, a row selected in each, sized to fit, measured against UIKit on the
 // simulator (the frame; the drum is approximate).
@@ -24151,9 +22863,7 @@ public enum PickerFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Presentation/PresentationFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Presentation/PresentationFixtures.swift
 // Presentations (Docs/elements/UIKit/Presentation.md): an alert, an action sheet and a page sheet
 // presented from a screen, captured with the whole window (they live beside the root controller's
 // view), measured against UIKit on the simulator.
@@ -24403,9 +23113,7 @@ public enum PresentationFixtures {
         return controller
     }).capturesWindow()
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Presentation/SystemSheetFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Presentation/SystemSheetFixtures.swift
 // The system sheets (uk-system-sheets, Docs/elements/UIKit/Presentation.md): buttons that
 // present the share sheet, the document picker and the image picker, and a status line that
 // says what came back. The rest state is compared; `Playwright/uikit-sheets-probe.mjs`
@@ -24490,9 +23198,7 @@ public enum SystemSheetFixtures {
         SystemSheetController()
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Stack/StackFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Stack/StackFixtures.swift
 // UIStackView (Docs/elements/UIKit/UIStackView.md): vertical and horizontal stacks of labels
 // and buttons, the fill and fill-equally distributions, alignments.
 #if canImport(UIKit)
@@ -24539,9 +23245,7 @@ public enum StackFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/Table/TableFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/Table/TableFixtures.swift
 // UITableView (Docs/elements/UIKit/TableView.md): the plain and inset grouped styles with the
 // default, subtitle and value1 cell styles, accessories, section headers and footers, and a
 // selected row, measured against UIKit on the simulator.
@@ -24906,9 +23610,7 @@ public enum TableFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/TextView/TextViewFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/TextView/TextViewFixtures.swift
 // UITextView (Docs/elements/UIKit/TextView.md): a scrolling text view with wrapped body text,
 // text views sized to fit (the default insets, custom container insets),
 // centred text and a non-editable one on a fill, measured against UIKit on the simulator.
@@ -24987,9 +23689,7 @@ public enum TextViewFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/TextView/TextViewLooksFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/TextView/TextViewLooksFixtures.swift
 // UITextView looks (uk-textview): attributed text runs with a link, data-detected links, text
 // wrapping around an exclusion path, the default (Helvetica 12) font, and a selection painted
 // while editing (the "edit" step focuses the selected view).
@@ -25059,9 +23759,7 @@ extension TextViewFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/DragDropFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/DragDropFixtures.swift
 // Drag and drop interactions (uk-dragdrop, Docs/elements/DragDrop.md): a card with a
 // `UIDragInteraction` carrying "Drag me", a well with a `UIDropInteraction` that turns green
 // while a text drag is over it and shows what was dropped. Pixels at rest are compared; the
@@ -25143,9 +23841,7 @@ public enum DragDropFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/ImageFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/ImageFixtures.swift
 // UIImage and UIImageView (uk-images, Docs/elements/UIKit/Drawing.md): every content mode of
 // a clipped image view, rendering modes and tints on catalog images and a symbol, an image
 // made from PNG data and one round-tripped through pngData().
@@ -25217,9 +23913,7 @@ public enum ImageFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/LayerContentFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/LayerContentFixtures.swift
 // CAGradientLayer and CATextLayer (uk-layers, Docs/elements/UIKit/Animation.md): axial,
 // radial and conic gradients with locations and end points, and text layers at two sizes,
 // alignments and a wrapped one, as sublayers of plain views.
@@ -25290,9 +23984,7 @@ public enum LayerContentFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/LookFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/LookFixtures.swift
 // UIView looks beyond uikit/view/layers (uk-view-pixels, Docs/elements/UIKit/UIView.md): a
 // shadow following a shadow path, a coloured tight shadow, a hairline border on a rounded
 // view, a thick border on a capsule, a corner radius past the half height, group opacity over
@@ -25382,9 +24074,7 @@ public enum LookFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/MaterialFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/MaterialFixtures.swift
 // UIVisualEffectView (uk-materials, Docs/elements/UIKit/UIView.md): the system materials and
 // the plain blur styles over black, blue, white and red bands, so each tint can be read from
 // the golden; a vibrant label inside one of them.
@@ -25448,9 +24138,7 @@ public enum MaterialFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/TraitFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/TraitFixtures.swift
 // Trait overrides (uk-traits, Docs/elements/UIKit/Dark.md): dark islands on a light page by a
 // view's overrideUserInterfaceStyle and by traitOverrides, a light island inside a dark one,
 // each holding system colours and controls that resolve per appearance.
@@ -25522,9 +24210,7 @@ public enum TraitFixtures {
         return root
     }
 }
-#endif
-"""##,
-        "Fixtures/UIKit/View/ViewFixtures.swift": ##"""
+#endif␞Fixtures/UIKit/View/ViewFixtures.swift
 // UIView and CALayer (Docs/elements/UIKit/UIView.md): backgrounds, corner radii, borders,
 // alpha, a transform, clipping, a shadow, autoresizing.
 #if canImport(UIKit)
@@ -25606,8 +24292,7 @@ public enum ViewFixtures {
     }
 }
 #endif
-"""##,
-    ]
+"""##
 }
 
 /// The fixtures' `#Preview` blocks (sw-previews): the wasm build reads no conformance records,

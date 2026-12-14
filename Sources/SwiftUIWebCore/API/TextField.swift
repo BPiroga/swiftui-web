@@ -83,6 +83,26 @@ public struct TextField<Label: View>: View {
         self.selection = selection
     }
 
+    /// Creates a text field whose label is a localized string resource.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, text: Binding<String>, prompt: Text? = nil) where Label == Text {
+        self.init(text: text, prompt: prompt, isSecure: false) { Text(titleResource) }
+    }
+
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, text: Binding<String>, prompt: Text? = nil, axis: Axis) where Label == Text {
+        self.init(titleResource, text: text, prompt: prompt)
+        self.axis = axis
+    }
+
+    /// Creates a field with a resource label whose selection follows (and sets) `selection`.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text? = nil, axis: Axis? = nil) where Label == Text {
+        self.init(titleResource, text: text, prompt: prompt)
+        self.axis = axis
+        self.selection = selection
+    }
+
     /// Creates a field whose selection follows (and sets) `selection`.
     public init(text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text? = nil, axis: Axis? = nil, @ViewBuilder label: () -> Label) {
         self.init(text: text, prompt: prompt, label: label)

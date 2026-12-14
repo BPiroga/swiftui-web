@@ -37,5 +37,19 @@ import SwiftUIWebHeadless
         let text = render(Text("Hi").foregroundStyle(ImagePaint(image: Image("tile"))))
         #expect(!text.contains { $0.hasPrefix("drawImage(") })
     }
+
+    @Test func aSourceRectTilesOnlyThatPartOfTheImage() {
+        // The left half of a 10-point image: 5 x 10 tiles, each the whole image behind a tile clip.
+        let left = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 0, y: 0, width: 0.5, height: 1))).frame(width: 50, height: 30))
+        let draws = left.indices.filter { left[$0].hasPrefix("drawImage(") }
+        #expect(draws.count == 30, "\(left)")
+        #expect(draws.first.map { left[$0 - 1] + " " + left[$0] } == "clipRect(75, 35, 5, 10) drawImage(tile@2x.png @2x (75, 35, 10, 10))", "\(left)")
+        #expect(draws.dropFirst().first.map { left[$0 - 1] + " " + left[$0] } == "clipRect(80, 35, 5, 10) drawImage(tile@2x.png @2x (80, 35, 10, 10))")
+        // The right half shifts the image left by half its width; an empty crop draws nothing.
+        let right = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1))).frame(width: 50, height: 30))
+        #expect(right.contains("drawImage(tile@2x.png @2x (70, 35, 10, 10))"), "\(right)")
+        let empty = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 2, y: 0, width: 1, height: 1))).frame(width: 50, height: 30))
+        #expect(!empty.contains { $0.hasPrefix("drawImage(") })
+    }
 }
 #endif
