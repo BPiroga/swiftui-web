@@ -121,24 +121,31 @@ extension Runtime {
             }
             return entry
         }
-        store.set(entries.joined(separator: "\n"))
+        // The first row marks the escaped format, so snapshots saved before fields were
+        // escaped are still read verbatim.
+        store.set(([Self.windowFormatMarker] + entries).joined(separator: "\n"))
     }
 
     /// Reopens the windows a previous launch left open (`windowStateStore`); hosts call it once
     /// the root is mounted.
     public func restoreWindows() {
         guard let stored = windowStateStore?.get(), !stored.isEmpty else { return }
-        for line in stored.split(separator: "\n") {
+        var lines = stored.split(separator: "\n")
+        // Older snapshots have no marker and wrote their fields unescaped.
+        let escaped = lines.first == Substring(Self.windowFormatMarker)
+        if escaped { lines.removeFirst() }
+        let field: (Substring) -> String = { escaped ? Self.unescapeWindowField($0) : String($0) }
+        for line in lines {
             if line == "settings" { openSettings(); continue }
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard let first = parts.first, first.hasPrefix("id=") else { continue }
-            let id = Self.unescapeWindowField(first.dropFirst(3))
+            let id = field(first.dropFirst(3))
             var value: Any?
             if parts.count > 1 {
-                let field = parts[1]
-                let payload = String(field.dropFirst(2))
-                switch field.prefix(2) {
-                case "s=": value = Self.unescapeWindowField(field.dropFirst(2))
+                let part = parts[1]
+                let payload = String(part.dropFirst(2))
+                switch part.prefix(2) {
+                case "s=": value = field(part.dropFirst(2))
                 case "i=": value = Int(payload)
                 case "d=": value = Double(payload)
                 case "b=": value = Bool(payload)
@@ -148,6 +155,9 @@ extension Runtime {
             if value != nil, id.isEmpty { openWindow(id: nil, value: value) } else { openWindow(id: id.isEmpty ? nil : id, value: value) }
         }
     }
+
+    /// The first row of a snapshot whose fields are escaped (`escapeWindowField`).
+    static let windowFormatMarker = "v2"
 
     /// Escapes a restoration field so the tabs and newlines that separate fields and rows
     /// never appear inside one: `\\`, `\t`, `\n` and `\r` stand for themselves.

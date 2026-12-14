@@ -246,11 +246,11 @@ import WebFoundation   // FileWrapper
         r.mount(Color.clear)
         // Opened by id alone: the default it made is saved.
         #expect(r.openWindow(id: "note", value: nil))
-        #expect(log.made == 1 && log.stored == "id=note\ti=1", "\(String(describing: log.stored))")
+        #expect(log.made == 1 && log.stored == "v2\nid=note\ti=1", "\(String(describing: log.stored))")
         // Opened with a value, then edited: the edit is saved.
         #expect(r.openWindow(id: "note", value: 5))
         log.binding?.wrappedValue = 7
-        #expect(log.stored == "id=note\ti=1\nid=note\ti=7", "\(String(describing: log.stored))")
+        #expect(log.stored == "v2\nid=note\ti=1\nid=note\ti=7", "\(String(describing: log.stored))")
         // A fresh runtime reopens both with those values and never calls the factory.
         let again = Runtime()
         again.windowStateStore = (get: { log.stored }, set: { _ in })
@@ -275,7 +275,7 @@ import WebFoundation   // FileWrapper
         let values = ["First line\nSecond line", "Name\tDetails", "Back\\slash\\n", "Line\r\nend"]
         for value in values { #expect(r.openWindow(id: "note\tbook", value: value)) }
         // Each saved window stays on one row with its fields intact.
-        #expect(log.stored?.split(separator: "\n").count == values.count, "\(String(describing: log.stored))")
+        #expect(log.stored?.split(separator: "\n").count == values.count + 1, "\(String(describing: log.stored))")
         let again = Runtime()
         again.windowStateStore = (get: { log.stored }, set: { _ in })
         again.installWindows(descriptors)
@@ -283,6 +283,22 @@ import WebFoundation   // FileWrapper
         again.restoreWindows()
         #expect(again.openWindows.map { $0.descriptor.id } == Array(repeating: "note\tbook", count: values.count))
         #expect(again.openWindows.compactMap { $0.box?.value as? String } == values)
+    }
+
+    /// A snapshot saved before fields were escaped has no format row, so its backslashes are
+    /// read as they were written.
+    @Test func restorationReadsOlderSnapshotsVerbatim() {
+        let group = WindowGroup(id: "C:\\new", for: String.self) { value in
+            Text(value.wrappedValue ?? "")
+        }
+        let descriptors = type(of: group)._windows(of: group)
+        let r = Runtime()
+        r.windowStateStore = (get: { "id=C:\\new\ts=C:\\notes" }, set: { _ in })
+        r.installWindows(descriptors)
+        r.mount(Color.clear)
+        r.restoreWindows()
+        #expect(r.openWindows.map { $0.descriptor.id } == ["C:\\new"])
+        #expect(r.openWindows.compactMap { $0.box?.value as? String } == ["C:\\notes"])
     }
 }
 #endif
