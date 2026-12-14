@@ -94,6 +94,8 @@ public struct _WindowDescriptor {
 public final class _WindowValueBox {
     public var value: Any?
     package var onChange: (() -> Void)?
+    /// Called when the binding stores a value, so the window's restoration record follows it.
+    package var onStore: (() -> Void)?
     package init(_ value: Any?) { self.value = value }
 }
 
@@ -189,8 +191,9 @@ public struct WindowGroup<Content: View> {
                 // The window keeps the value it was made with, so the factory runs once per window.
                 let made = defaultValue()
                 box.value = made
+                box.onStore?()
                 return made
-            }, set: { box.value = $0; box.onChange?() })
+            }, set: { box.value = $0; box.onStore?(); box.onChange?() })
             return AnyView(content(binding))
         }
     }
@@ -199,7 +202,7 @@ public struct WindowGroup<Content: View> {
                                                        content: @escaping @MainActor (Binding<D?>) -> Content) -> _WindowDescriptor {
         _WindowDescriptor(kind: .windowGroup, id: id, title: title, valueType: type) { box in
             let box = box ?? _WindowValueBox(nil)
-            let binding = Binding<D?>(get: { box.value as? D }, set: { box.value = $0; box.onChange?() })
+            let binding = Binding<D?>(get: { box.value as? D }, set: { box.value = $0; box.onStore?(); box.onChange?() })
             return AnyView(content(binding))
         }
     }

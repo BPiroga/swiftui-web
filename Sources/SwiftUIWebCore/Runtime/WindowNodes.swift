@@ -83,6 +83,8 @@ extension Runtime {
             node.update(view: descriptor.make(box))
             self.requestLayout()
         }
+        // A value window's restoration record follows its binding, not the value it opened with.
+        if descriptor.documentType == nil { box?.onStore = { [weak self] in self?.persistWindows() } }
         openWindows.append(OpenWindow(identity: identity, descriptor: descriptor, value: value, box: box, node: node))
         // A window just opened is the key window (its document is the frontmost).
         keyWindow = node
@@ -105,7 +107,10 @@ extension Runtime {
         let entries: [String] = openWindows.compactMap { window in
             guard window.descriptor.kind != .settings else { return "settings" }
             var entry = "id=" + (window.descriptor.id ?? "")
-            if let value = window.value?.base {
+            // A value window saves its binding's current value (its default once made);
+            // a document window's box holds its document, so it saves what it opened with.
+            let current = window.descriptor.documentType == nil ? window.box?.value ?? window.value?.base : window.value?.base
+            if let value = current {
                 switch value {
                 case let string as String: entry += "\ts=" + string
                 case let int as Int: entry += "\ti=\(int)"
