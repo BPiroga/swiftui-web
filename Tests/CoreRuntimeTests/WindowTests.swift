@@ -224,5 +224,41 @@ import WebFoundation   // FileWrapper
         again.layout(in: CGSize(width: 600, height: 400))
         #expect(again.openWindows.contains { $0.descriptor.id == "palette" } && again.openWindows.contains { $0.descriptor.id == "tools" })
     }
+
+    /// A value window's restoration record is its binding's current value: the default it made,
+    /// or the value an edit stored, so a fresh runtime reopens it without the factory.
+    @Test func restorationSavesAWindowsCurrentValue() {
+        final class Log {
+            var made = 0
+            var stored: String?
+            var binding: Binding<Int>?
+            func keep(_ binding: Binding<Int>) { self.binding = binding }
+        }
+        let log = Log()
+        let group = WindowGroup(id: "note", for: Int.self) { value in
+            let _ = log.keep(value)
+            Color.red.frame(width: CGFloat(value.wrappedValue), height: 10)
+        } defaultValue: { log.made += 1; return log.made }
+        let descriptors = type(of: group)._windows(of: group)
+        let r = Runtime()
+        r.windowStateStore = (get: { log.stored }, set: { log.stored = $0 })
+        r.installWindows(descriptors)
+        r.mount(Color.clear)
+        // Opened by id alone: the default it made is saved.
+        #expect(r.openWindow(id: "note", value: nil))
+        #expect(log.made == 1 && log.stored == "id=note\ti=1", "\(String(describing: log.stored))")
+        // Opened with a value, then edited: the edit is saved.
+        #expect(r.openWindow(id: "note", value: 5))
+        log.binding?.wrappedValue = 7
+        #expect(log.stored == "id=note\ti=1\nid=note\ti=7", "\(String(describing: log.stored))")
+        // A fresh runtime reopens both with those values and never calls the factory.
+        let again = Runtime()
+        again.windowStateStore = (get: { log.stored }, set: { _ in })
+        again.installWindows(descriptors)
+        again.mount(Color.clear)
+        again.restoreWindows()
+        #expect(again.openWindows.compactMap { $0.box?.value as? Int } == [1, 7])
+        #expect(log.made == 1)
+    }
 }
 #endif
