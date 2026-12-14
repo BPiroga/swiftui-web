@@ -393,6 +393,12 @@
           ]
         },
         {
+          "api": "ImagePaint / ShapeStyle.image(_:sourceRect:scale:)",
+          "status": "partial",
+          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour. sourceRect is kept but the whole image tiles, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
+          "noFixture": "Display-list structure checked without new pixels: ImagePaintTests checks the tile rect and scale of a fill and a stroke, the clip before the draw, a template's tint and a missing image."
+        },
+        {
           "api": "Menu / MenuStyle / menuIndicator / contextMenu / ContextMenu",
           "status": "partial",
           "notes": "Pull-down and split buttons exact; menus, submenus and context menus through the presentation layer (rows, separators; no hover highlight, checked items, section headers or keyboard navigation); iOS profile: the label alone in the accent colour (ios/menu/basic); toggle and picker rows with check marks, section headers, hover highlight, menuActionDismissBehavior, the split button's open look and contextMenu(forSelectionType:) on lists (2026-10-04; the open menus stay unmeasured). The iOS 13 form, `contextMenu(ContextMenu { … })`, opens like the closure form, and a nil menu leaves the enclosing view's menu in charge (pf-everyday, 2026-11-27, Clendar)",
