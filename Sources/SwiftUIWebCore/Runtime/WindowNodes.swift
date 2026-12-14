@@ -106,13 +106,13 @@ extension Runtime {
         guard let store = windowStateStore else { return }
         let entries: [String] = openWindows.compactMap { window in
             guard window.descriptor.kind != .settings else { return "settings" }
-            var entry = "id=" + (window.descriptor.id ?? "")
+            var entry = "id=" + Self.escapeWindowField(window.descriptor.id ?? "")
             // A value window saves its binding's current value (its default once made);
             // a document window's box holds its document, so it saves what it opened with.
             let current = window.descriptor.documentType == nil ? window.box?.value ?? window.value?.base : window.value?.base
             if let value = current {
                 switch value {
-                case let string as String: entry += "\ts=" + string
+                case let string as String: entry += "\ts=" + Self.escapeWindowField(string)
                 case let int as Int: entry += "\ti=\(int)"
                 case let double as Double: entry += "\td=\(double)"
                 case let bool as Bool: entry += "\tb=\(bool)"
@@ -132,13 +132,13 @@ extension Runtime {
             if line == "settings" { openSettings(); continue }
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             guard let first = parts.first, first.hasPrefix("id=") else { continue }
-            let id = String(first.dropFirst(3))
+            let id = Self.unescapeWindowField(first.dropFirst(3))
             var value: Any?
             if parts.count > 1 {
                 let field = parts[1]
                 let payload = String(field.dropFirst(2))
                 switch field.prefix(2) {
-                case "s=": value = payload
+                case "s=": value = Self.unescapeWindowField(field.dropFirst(2))
                 case "i=": value = Int(payload)
                 case "d=": value = Double(payload)
                 case "b=": value = Bool(payload)
@@ -147,6 +147,45 @@ extension Runtime {
             }
             if value != nil, id.isEmpty { openWindow(id: nil, value: value) } else { openWindow(id: id.isEmpty ? nil : id, value: value) }
         }
+    }
+
+    /// Escapes a restoration field so the tabs and newlines that separate fields and rows
+    /// never appear inside one: `\\`, `\t`, `\n` and `\r` stand for themselves.
+    static func escapeWindowField(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\\": out.append("\\"); out.append("\\")
+            case "\t": out.append("\\"); out.append("t")
+            case "\n": out.append("\\"); out.append("n")
+            case "\r": out.append("\\"); out.append("r")
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
+    }
+
+    /// Reverses `escapeWindowField`.
+    static func unescapeWindowField(_ text: Substring) -> String {
+        var out = String.UnicodeScalarView()
+        var escaped = false
+        for scalar in text.unicodeScalars {
+            if escaped {
+                switch scalar {
+                case "t": out.append("\t")
+                case "n": out.append("\n")
+                case "r": out.append("\r")
+                default: out.append(scalar)
+                }
+                escaped = false
+            } else if scalar == "\\" {
+                escaped = true
+            } else {
+                out.append(scalar)
+            }
+        }
+        if escaped { out.append("\\") }
+        return String(out)
     }
 
     private func bringToFront(_ node: PresentationNode) {

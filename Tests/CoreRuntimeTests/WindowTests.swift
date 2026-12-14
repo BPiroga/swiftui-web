@@ -260,5 +260,29 @@ import WebFoundation   // FileWrapper
         #expect(again.openWindows.compactMap { $0.box?.value as? Int } == [1, 7])
         #expect(log.made == 1)
     }
+
+    @Test func restorationKeepsStringsWithTabsAndNewlines() {
+        final class Log { var stored: String? }
+        let log = Log()
+        let group = WindowGroup(id: "note\tbook", for: String.self) { value in
+            Text(value.wrappedValue ?? "")
+        }
+        let descriptors = type(of: group)._windows(of: group)
+        let r = Runtime()
+        r.windowStateStore = (get: { log.stored }, set: { log.stored = $0 })
+        r.installWindows(descriptors)
+        r.mount(Color.clear)
+        let values = ["First line\nSecond line", "Name\tDetails", "Back\\slash\\n", "Line\r\nend"]
+        for value in values { #expect(r.openWindow(id: "note\tbook", value: value)) }
+        // Each saved window stays on one row with its fields intact.
+        #expect(log.stored?.split(separator: "\n").count == values.count, "\(String(describing: log.stored))")
+        let again = Runtime()
+        again.windowStateStore = (get: { log.stored }, set: { _ in })
+        again.installWindows(descriptors)
+        again.mount(Color.clear)
+        again.restoreWindows()
+        #expect(again.openWindows.map { $0.descriptor.id } == Array(repeating: "note\tbook", count: values.count))
+        #expect(again.openWindows.compactMap { $0.box?.value as? String } == values)
+    }
 }
 #endif
