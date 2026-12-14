@@ -29,6 +29,10 @@ public struct TextField<Label: View>: View {
         get { storage.onEditingChanged }
         nonmutating set { storage.onEditingChanged = newValue }
     }
+    package var selection: Binding<TextSelection?>? {
+        get { storage.selection }
+        nonmutating set { storage.selection = newValue }
+    }
     package var onCommit: (() -> Void)? {
         get { storage.onCommit }
         nonmutating set { storage.onCommit = newValue }
@@ -64,6 +68,28 @@ public struct TextField<Label: View>: View {
     }
 
     /// Creates a text field with a custom label that can grow along `axis`.
+    /// Creates a field whose selection follows (and sets) `selection`.
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text? = nil, axis: Axis? = nil) where Label == Text {
+        self.init(titleKey, text: text, prompt: prompt)
+        self.axis = axis
+        self.selection = selection
+    }
+
+    /// Creates a field whose selection follows (and sets) `selection`.
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text? = nil, axis: Axis? = nil) where Label == Text {
+        self.init(title, text: text, prompt: prompt)
+        self.axis = axis
+        self.selection = selection
+    }
+
+    /// Creates a field whose selection follows (and sets) `selection`.
+    public init(text: Binding<String>, selection: Binding<TextSelection?>, prompt: Text? = nil, axis: Axis? = nil, @ViewBuilder label: () -> Label) {
+        self.init(text: text, prompt: prompt, label: label)
+        self.axis = axis
+        self.selection = selection
+    }
+
     public init(text: Binding<String>, prompt: Text? = nil, axis: Axis, @ViewBuilder label: () -> Label) {
         self.init(text: text, prompt: prompt, label: label)
         self.axis = axis
@@ -214,13 +240,15 @@ public struct TextField<Label: View>: View {
         configuration.commitsOnSubmit = commitsOnSubmit
         configuration.onEditingChanged = onEditingChanged
         configuration.onCommit = onCommit
+        configuration.selection = selection
         configuration.isStyleConfiguration = true
         return configuration
     }
 
     @ViewBuilder private func _fieldBody(style: any TextFieldStyle) -> some View {
         let core = _TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure, style: style,
-                                  axis: axis, commitsOnSubmit: commitsOnSubmit, onEditingChanged: onEditingChanged, onCommit: onCommit)
+                                  axis: axis, commitsOnSubmit: commitsOnSubmit, onEditingChanged: onEditingChanged, onCommit: onCommit,
+                                  selection: selection)
         switch formStyle {
         case nil:
             core
@@ -230,7 +258,7 @@ public struct TextField<Label: View>: View {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
                             content: AnyView(_TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure,
                                                             style: PlainTextFieldStyle(), fitsText: true, axis: axis, commitsOnSubmit: commitsOnSubmit,
-                                                            onEditingChanged: onEditingChanged, onCommit: onCommit)),
+                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection)),
                             mode: .grouped)
         }
     }
@@ -252,6 +280,7 @@ package final class _TextFieldStorage {
     package var commitsOnSubmit = false
     package var onEditingChanged: ((Bool) -> Void)?
     package var onCommit: (() -> Void)?
+    package var selection: Binding<TextSelection?>?
     package var isStyleConfiguration = false
 
     package init(text: Binding<String>, prompt: Text?, isSecure: Bool) {
@@ -517,9 +546,12 @@ public struct _TextFieldCore: View {
     package let commitsOnSubmit: Bool
     package let onEditingChanged: ((Bool) -> Void)?
     package let onCommit: (() -> Void)?
+    /// `TextField(text:selection:)`: follows the host's selection and sets it.
+    package let selection: Binding<TextSelection?>?
 
     package init(text: Binding<String>, placeholder: String, isSecure: Bool, style: any TextFieldStyle, fitsText: Bool = false,
-                 axis: Axis? = nil, commitsOnSubmit: Bool = false, onEditingChanged: ((Bool) -> Void)? = nil, onCommit: (() -> Void)? = nil) {
+                 axis: Axis? = nil, commitsOnSubmit: Bool = false, onEditingChanged: ((Bool) -> Void)? = nil, onCommit: (() -> Void)? = nil,
+                 selection: Binding<TextSelection?>? = nil) {
         self.text = text
         self.placeholder = placeholder
         self.isSecure = isSecure
@@ -529,6 +561,7 @@ public struct _TextFieldCore: View {
         self.commitsOnSubmit = commitsOnSubmit
         self.onEditingChanged = onEditingChanged
         self.onCommit = onCommit
+        self.selection = selection
     }
 
     public typealias Body = Never
