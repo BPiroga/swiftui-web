@@ -395,8 +395,8 @@
         {
           "api": "ImagePaint / ShapeStyle.image(_:sourceRect:scale:)",
           "status": "partial",
-          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour. sourceRect is kept but the whole image tiles, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
-          "noFixture": "Display-list structure checked without new pixels: ImagePaintTests checks the tile rect and scale of a fill and a stroke, the clip before the draw, a template's tint and a missing image."
+          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour; a sourceRect crop repeats only that part of the image. A crop over more than 4,096 tiles falls back to tiling the whole image, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
+          "noFixture": "Display-list structure checked without new pixels: ImagePaintTests checks the tile rect and scale of a fill and a stroke, the clip before the draw, sourceRect crops (each tile clipped, an empty crop drawing nothing), a template's tint and a missing image."
         },
         {
           "api": "Menu / MenuStyle / menuIndicator / contextMenu / ContextMenu",
@@ -612,7 +612,7 @@
           ]
         },
         {
-          "api": "TextField (title/prompt/label forms, text:selection:) / SecureField / TextFieldStyle (automatic, roundedBorder, squareBorder, plain) / textFieldStyle / custom styles (_body(configuration:))",
+          "api": "TextField (title/resource/prompt/label forms, text:selection:) / SecureField / TextFieldStyle (automatic, roundedBorder, squareBorder, plain) / textFieldStyle / custom styles (_body(configuration:))",
           "status": "partial",
           "notes": "Bezel, insets, baseline, placeholder, bullets and disabled look measured; editing through the host's transparent <input> (browser caret/selection/IME); no @FocusState, multi-line (axis), formatted values or custom styles Forms (2026-10-03): axis: .vertical wraps and grows (lineLimit caps, reservesSpace and ranges reserve), value fields with format styles (.number, .percent, .currency; WebFoundation stand-ins on wasm) and NumberFormatter committing on Return or blur, the onEditingChanged/onCommit forms, submitLabel, textContentType, keyboardType, textInputAutocapitalization and autocorrectionDisabled reaching the input element, the caret and selection painted by the scene (native and browser alike; colours unverified); the ideal width is the shown text plus 4 (macOS); an app's style with a body dresses the field it is handed, which draws with the style the body sets, else the default (2026-11-18); text:selection: follows and sets the input's selection like TextEditor's (2026-12-14)",
           "fixtures": [

@@ -6,8 +6,8 @@ import Foundation
 
 /// A shape style that fills a shape by repeating an image: the tiles start at the shape's
 /// top-leading corner, each the image's point size times `scale`. Catalog and loaded images
-/// tile; symbols and drawn images paint nothing. `sourceRect` is kept but the whole image
-/// always tiles (approximate). Text under it takes the foreground colour.
+/// tile; symbols and drawn images paint nothing. A `sourceRect` crop repeats up to 4,096 times;
+/// a larger fill tiles the whole image (approximate). Text under it takes the foreground colour.
 public struct ImagePaint: ShapeStyle, Sendable {
     /// The image to tile.
     public var image: Image
@@ -45,20 +45,40 @@ extension ImagePaint: _GradientStyle {
         _paint(clip: outline, eoFill: false, extent: outline.boundingRect, bounds: bounds, environment: environment, scale: scale, into: &list)
     }
 
-    /// The image tiled over `extent` from the grid that starts at the bounds' origin, clipped to `clip`.
+    /// The image's `sourceRect` tiled over `extent` from the grid that starts at the bounds' origin,
+    /// clipped to `clip`.
     package func _paint(clip: Path, eoFill: Bool, extent: CGRect, bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
-        guard self.scale > 0, !extent.isNull, var draw = _tileDraw(environment: environment, scale: scale) else { return }
-        let w = draw.pixelSize.width / draw.scale * self.scale, h = draw.pixelSize.height / draw.scale * self.scale
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let source = sourceRect.standardized.intersection(unit)
+        guard self.scale > 0, !extent.isNull, !source.isEmpty, var draw = _tileDraw(environment: environment, scale: scale) else { return }
+        // The whole image at this paint's scale, and one tile: the source rect's part of it.
+        let iw = draw.pixelSize.width / draw.scale * self.scale, ih = draw.pixelSize.height / draw.scale * self.scale
+        let w = iw * source.width, h = ih * source.height
         guard w > 0, h > 0 else { return }
         let x = bounds.minX + ((extent.minX - bounds.minX) / w).rounded(.down) * w
         let y = bounds.minY + ((extent.minY - bounds.minY) / h).rounded(.down) * h
-        draw.rect = CGRect(x: x, y: y, width: ((extent.maxX - x) / w).rounded(.up) * w, height: ((extent.maxY - y) / h).rounded(.up) * h)
-        draw.tiles = true
+        let columns = ((extent.maxX - x) / w).rounded(.up), rows = ((extent.maxY - y) / h).rounded(.up)
         // The painters tile at pixelSize / scale points, so the paint's scale divides the file's.
         draw.scale /= self.scale
         list.append(.save)
         list.append(.clipPath(clip, eoFill: eoFill))
-        list.append(.drawImage(draw))
+        if source == unit || columns * rows > 4096 {
+            draw.rect = CGRect(x: x, y: y, width: columns * w, height: rows * h)
+            draw.tiles = true
+            list.append(.drawImage(draw))
+        } else {
+            // The painters tile whole images only, so each crop is the whole image behind a tile's clip.
+            for row in 0..<Int(rows) {
+                for column in 0..<Int(columns) {
+                    let cell = CGRect(x: x + CGFloat(column) * w, y: y + CGFloat(row) * h, width: w, height: h)
+                    draw.rect = CGRect(x: cell.minX - source.minX * iw, y: cell.minY - source.minY * ih, width: iw, height: ih)
+                    list.append(.save)
+                    list.append(.clipRect(cell))
+                    list.append(.drawImage(draw))
+                    list.append(.restore)
+                }
+            }
+        }
         list.append(.restore)
     }
 
