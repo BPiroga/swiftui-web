@@ -115,6 +115,33 @@ import SwiftUIWebHeadless
         #expect(commands(r).contains("fillRect(210, 80, 40, 40) \(Self.blue)"))
     }
 
+    struct ValueTransaction: View {
+        let model: Model
+        var body: some View {
+            HStack(spacing: 0) {
+                Color.red.frame(width: 40, height: 40)
+                (model.red ? Color.red : Color.blue).frame(width: 40, height: 40).padding(.leading, model.inset)
+                    .transaction(value: model.inset) { $0.animation = .linear(duration: 1) }
+            }
+        }
+    }
+
+    @Test func aValueTransactionAnimatesOnlyItsValuesChanges() {
+        let model = Model()
+        let r = runtime(ValueTransaction(model: model))
+        // A change that leaves the value alone keeps its own (absent) animation.
+        model.red = false
+        relayout(r)
+        #expect(!r.isAnimating)
+        // Changing the value animates the padding below the modifier.
+        model.inset = 100
+        relayout(r)
+        #expect(r.isAnimating)
+        #expect(commands(r).contains("fillRect(110, 80, 40, 40) \(Self.blue)"))
+        r.advanceAnimations(elapsed: 1)
+        #expect(commands(r).contains("fillRect(210, 80, 40, 40) \(Self.blue)"))
+    }
+
     struct Fading: View {
         let model: Model
         var body: some View {
