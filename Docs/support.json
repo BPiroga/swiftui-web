@@ -165,9 +165,9 @@
           "noFixture": "TextRendererTests check the runs, their attributes and what the renderer paints."
         },
         {
-          "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues)",
+          "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",
           "status": "partial",
-          "notes": "All lineLimit overloads (lower bounds reserve lines); truncation at character granularity with spaces dropped next to the ellipsis; alignment shifts lines by drawn width; a text under height pressure keeps floor(height / pitch) lines and truncates the last; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Right-to-left (2026-10-09): leading and trailing alignment follow the layout direction (layout/rtl-text; the ellipsis of a truncated right-aligned line sits as in a left-to-right one, approximate). EnvironmentValues._lineHeightMultiple is stored, not applied (2026-11-25, Mlem)",
+          "notes": "All lineLimit overloads (lower bounds reserve lines); truncation at character granularity with spaces dropped next to the ellipsis; alignment shifts lines by drawn width; a text under height pressure keeps floor(height / pitch) lines and truncates the last; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Right-to-left (2026-10-09): leading and trailing alignment follow the layout direction (layout/rtl-text; the ellipsis of a truncated right-aligned line sits as in a left-to-right one, approximate). EnvironmentValues._lineHeightMultiple is stored, not applied (2026-11-25, Mlem). Text.AlignmentStrategy and Text.WritingDirectionStrategy (2026-12-15): with writingDirectionBased alignment and contentBased writing direction, a paragraph whose first strong letter is Hebrew or Arabic aligns from the right and one with no strong letter keeps the layout side; the strong letter comes from Unicode blocks, not full bidi classes, and lines are not reordered (RTLTests)",
           "fixtures": [
             "text/line-limit",
             "text/truncation",
@@ -1203,9 +1203,9 @@
           ]
         },
         {
-          "api": "animation(_:value:) / transaction(_:) / transition(_:) / AnyTransition (identity, opacity, move, slide, offset, combined, asymmetric)",
+          "api": "animation(_:value:) / transaction(_:) / transaction(value:_:) / transition(_:) / AnyTransition (identity, opacity, move, slide, offset, combined, asymmetric)",
           "status": "partial",
-          "notes": "Scopes take precedence over the transaction for their subtree; removed views linger as ghosts through their transition; .scale fades (no transforms yet)",
+          "notes": "Scopes take precedence over the transaction for their subtree; removed views linger as ghosts through their transition; .scale fades (no transforms yet); transaction(value:_:) scopes only the updates that change its value (2026-12-15, AnimationTests)",
           "fixtures": [
             "animation/implicit",
             "animation/transition"
@@ -1359,9 +1359,9 @@
           ]
         },
         {
-          "api": "gesture / highPriorityGesture / simultaneousGesture / GestureMask / DragGesture / LongPressGesture / TapGesture / SpatialTapGesture / SpatialEventGesture / SpatialEventCollection / MagnifyGesture / RotateGesture / MagnificationGesture / RotationGesture / onLongPressGesture / sequenced / simultaneously / exclusively / GestureState / updating / map",
+          "api": "gesture / highPriorityGesture / simultaneousGesture (also the name:isEnabled: forms) / GestureMask / DragGesture / LongPressGesture / TapGesture / SpatialTapGesture / SpatialEventGesture / SpatialEventCollection / MagnifyGesture / RotateGesture / MagnificationGesture / RotationGesture / onLongPressGesture / sequenced / simultaneously / exclusively / GestureState / updating / map",
           "status": "full",
-          "notes": "Recognisers fed by the press events of the deepest interactive node (highPriorityGesture takes the press first, simultaneousGesture ancestors share it, GestureMask honoured); drags report local or global values with velocity, long presses tick on the animation clock, taps count within 0.35 s and SpatialTapGesture reports where the last one landed, local or global; pinches from control-wheel events, Safari gesture events and two touches reach the magnify and rotate gestures; GestureState applies the updating and reset transactions (Docs/elements/Gestures.md); gesture(_:isEnabled:) and its high-priority and simultaneous forms: a disabled gesture leaves presses to the subviews, as the subviews mask does (2026-11-25, Mlem); SpatialEventGesture reports each press as one touch contact in a SpatialEventCollection, active while it moves and ended or cancelled on release, with the held modifier keys, local or global; no stylus pose (2026-12-11)",
+          "notes": "Recognisers fed by the press events of the deepest interactive node (highPriorityGesture takes the press first, simultaneousGesture ancestors share it, GestureMask honoured); drags report local or global values with velocity, long presses tick on the animation clock, taps count within 0.35 s and SpatialTapGesture reports where the last one landed, local or global; pinches from control-wheel events, Safari gesture events and two touches reach the magnify and rotate gestures; GestureState applies the updating and reset transactions (Docs/elements/Gestures.md); gesture(_:isEnabled:) and its high-priority and simultaneous forms: a disabled gesture leaves presses to the subviews, as the subviews mask does (2026-11-25, Mlem); SpatialEventGesture reports each press as one touch contact in a SpatialEventCollection, active while it moves and ended or cancelled on release, with the held modifier keys, local or global; no stylus pose (2026-12-11); the name:isEnabled: forms keep the name for nothing, since no UIKit gesture recognizer relates to it, and isEnabled works as above (2026-12-15)",
           "fixtures": [
             "gesture/basic",
             "gesture/pinch"

@@ -250,7 +250,15 @@ extension _AnimationModifier: ViewModifier {
 /// `transaction(_:)`: transforms the transaction of the changes below it.
 public struct _TransactionModifier {
     package let transform: (inout Transaction) -> Void
-    package init(transform: @escaping (inout Transaction) -> Void) { self.transform = transform }
+    /// For `transaction(value:_:)`: the value, and whether two of them are equal.
+    package let value: Any?
+    package let sameValue: ((Any?, Any?) -> Bool)?
+    package init(transform: @escaping (inout Transaction) -> Void) { self.transform = transform; value = nil; sameValue = nil }
+    package init<V: Equatable>(value: V, transform: @escaping (inout Transaction) -> Void) {
+        self.transform = transform
+        self.value = value
+        sameValue = { ($0 as? V) == ($1 as? V) }
+    }
 }
 
 extension _TransactionModifier: ViewModifier {
@@ -275,6 +283,12 @@ extension View {
     /// Applies the given transaction mutation function to all animations used within the view.
     nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
         modifier(_TransactionModifier(transform: transform))
+    }
+
+    /// Applies `transform` to the transaction of the changes below this view that follow a
+    /// change of `value`; other changes keep the transaction they came with.
+    nonisolated public func transaction<V: Equatable>(value: V, _ transform: @escaping (inout Transaction) -> Void) -> some View {
+        modifier(_TransactionModifier(value: value, transform: transform))
     }
 }
 

@@ -134,6 +134,46 @@ import SwiftUIWebHeadless
         #expect(environment._resolvedTextAlignment == 0.5)
     }
 
+    @Test func alignmentCanFollowEachParagraphsWritingDirection() {
+        let text = "Hello\n\u{05E9}\u{05DC}\u{05D5}\u{05DD} world\n123"
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.startIndex..<$0.endIndex }
+        var environment = EnvironmentValues()
+        // The layout-based default aligns every paragraph to the layout's leading side.
+        #expect(lines.map(environment._lineAlignment(in: text)) == [0, 0, 0])
+        // Paragraph-based alignment needs the content's writing direction to differ.
+        environment.multilineTextAlignment = .leading
+        environment._textAlignmentStrategy = .writingDirectionBased
+        #expect(lines.map(environment._lineAlignment(in: text)) == [0, 0, 0])
+        environment._writingDirectionStrategy = .contentBased
+        // The Hebrew paragraph sits at the right; the digits-only one has no strong letter and
+        // keeps the layout's side.
+        #expect(lines.map(environment._lineAlignment(in: text)) == [0, 1, 0])
+        environment.layoutDirection = .rightToLeft
+        #expect(lines.map(environment._lineAlignment(in: text)) == [0, 1, 1])
+        environment.multilineTextAlignment = .trailing
+        #expect(lines.map(environment._lineAlignment(in: text)) == [1, 0, 0])
+        environment.multilineTextAlignment = .center
+        #expect(lines.map(environment._lineAlignment(in: text)) == [0.5, 0.5, 0.5])
+        // The modifiers set the strategies.
+        #expect(Text.AlignmentStrategy.default == .layoutBased && Text.WritingDirectionStrategy.default == .layoutBased)
+        let seen = StrategySeen()
+        _ = ltrRuntime(StrategyProbe(seen: seen)
+            .multilineTextAlignment(strategy: .writingDirectionBased).writingDirection(strategy: .contentBased))
+        #expect(seen.alignment == .writingDirectionBased && seen.direction == .contentBased)
+    }
+
+    @MainActor final class StrategySeen { var alignment: Text.AlignmentStrategy?; var direction: Text.WritingDirectionStrategy? }
+    struct StrategyProbe: View {
+        let seen: StrategySeen
+        @Environment(\._textAlignmentStrategy) private var alignment
+        @Environment(\._writingDirectionStrategy) private var direction
+        var body: some View {
+            seen.alignment = alignment
+            seen.direction = direction
+            return Color.clear
+        }
+    }
+
     @Test func shapesAndImagesFlipByTheirBehaviour() {
         #expect(LayoutDirectionBehavior.mirrors == .mirrors(in: .rightToLeft))
         #expect(LayoutDirectionBehavior.mirrors.flips(in: .rightToLeft) && !LayoutDirectionBehavior.mirrors.flips(in: .leftToRight))

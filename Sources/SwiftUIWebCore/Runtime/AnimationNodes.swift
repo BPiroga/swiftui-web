@@ -224,14 +224,18 @@ package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedConte
     }
 
     override package func update(view: ModifiedContent<Content, _TransactionModifier>, environment: EnvironmentValues, force: Bool) {
+        // `transaction(value:_:)` scopes only the update that changes its value.
+        let unchanged = view.modifier.sameValue?(self.view.modifier.value, view.modifier.value) ?? false
         self.view = view
         self.environment = environment
         clearNeedsUpdate()
-        var transaction = Transaction()
-        transaction.animation = runtime.updateAnimation
-        view.modifier.transform(&transaction)
-        scopeAnimation = transaction.disablesAnimations ? nil : transaction.animation
-        scopeGeneration = runtime.upcomingLayoutPass
+        if !unchanged {
+            var transaction = Transaction()
+            transaction.animation = runtime.updateAnimation
+            view.modifier.transform(&transaction)
+            scopeAnimation = transaction.disablesAnimations ? nil : transaction.animation
+            scopeGeneration = runtime.upcomingLayoutPass
+        }
         child.update(view: view.content, environment: environment, force: force)
     }
 

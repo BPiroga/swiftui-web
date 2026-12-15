@@ -351,16 +351,96 @@ package struct LineLimitKey: EnvironmentKey { package static let defaultValue: I
 package struct MinimumLinesKey: EnvironmentKey { package static let defaultValue = 0 }
 package struct MultilineTextAlignmentKey: EnvironmentKey { package static let defaultValue = TextAlignment.leading }
 
+package struct TextAlignmentStrategyKey: EnvironmentKey { package static let defaultValue = Text.AlignmentStrategy.default }
+package struct WritingDirectionStrategyKey: EnvironmentKey { package static let defaultValue = Text.WritingDirectionStrategy.default }
+
+extension Text {
+    /// How text picks the side that `leading` and `trailing` alignment mean when no
+    /// alignment is set explicitly (`multilineTextAlignment(strategy:)`).
+    public struct AlignmentStrategy: Hashable, Sendable {
+        package let followsParagraph: Bool
+        /// The context's default: the layout direction's side.
+        public static let `default` = AlignmentStrategy(followsParagraph: false)
+        /// The side of the environment's layout direction.
+        public static let layoutBased = AlignmentStrategy(followsParagraph: false)
+        /// The side of each paragraph's own writing direction.
+        public static let writingDirectionBased = AlignmentStrategy(followsParagraph: true)
+    }
+
+    /// How text picks its writing direction when none is set explicitly
+    /// (`writingDirection(strategy:)`).
+    public struct WritingDirectionStrategy: Hashable, Sendable {
+        package let followsContent: Bool
+        /// The default: the layout direction.
+        public static let `default` = WritingDirectionStrategy(followsContent: false)
+        /// The general layout direction of the interface.
+        public static let layoutBased = WritingDirectionStrategy(followsContent: false)
+        /// The direction of the string's own language: a paragraph whose first strong letter
+        /// is Hebrew or Arabic runs right to left.
+        public static let contentBased = WritingDirectionStrategy(followsContent: true)
+    }
+}
+
 extension EnvironmentValues {
+    package var _textAlignmentStrategy: Text.AlignmentStrategy {
+        get { self[TextAlignmentStrategyKey.self] }
+        set { self[TextAlignmentStrategyKey.self] = newValue }
+    }
+
+    package var _writingDirectionStrategy: Text.WritingDirectionStrategy {
+        get { self[WritingDirectionStrategyKey.self] }
+        set { self[WritingDirectionStrategyKey.self] = newValue }
+    }
+
     /// Where lines sit in a text's frame, 0 at the left and 1 at the right: `leading` and
     /// `trailing` follow the layout direction (sw-rtl, `layout/rtl-text`).
-    package var _resolvedTextAlignment: CGFloat {
-        let rightToLeft = layoutDirection == .rightToLeft
+    package var _resolvedTextAlignment: CGFloat { _textAlignment(rightToLeft: layoutDirection == .rightToLeft) }
+
+    private func _textAlignment(rightToLeft: Bool) -> CGFloat {
         switch multilineTextAlignment {
         case .leading: return rightToLeft ? 1 : 0
         case .center: return 0.5
         case .trailing: return rightToLeft ? 0 : 1
         }
+    }
+
+    /// Each line's alignment in `text`: the layout direction's, unless the alignment follows
+    /// the paragraph's writing direction and that direction follows the content, when a
+    /// paragraph whose first strong letter is right-to-left aligns from the right.
+    package func _lineAlignment(in text: @autoclosure () -> String) -> (Range<String.Index>) -> CGFloat {
+        let layoutAlignment = _resolvedTextAlignment
+        guard _textAlignmentStrategy.followsParagraph, _writingDirectionStrategy.followsContent,
+              multilineTextAlignment != .center else { return { _ in layoutAlignment } }
+        let string = text(), layoutRTL = layoutDirection == .rightToLeft
+        let left = _textAlignment(rightToLeft: false), right = _textAlignment(rightToLeft: true)
+        return { line in
+            guard line.lowerBound <= string.endIndex else { return layoutAlignment }
+            return (Self._paragraphIsRightToLeft(string, line: line.lowerBound) ?? layoutRTL) ? right : left
+        }
+    }
+
+    /// The direction of the paragraph holding `index`, from its first strong letter (nil when
+    /// it has none).
+    package static func _paragraphIsRightToLeft(_ string: String, line index: String.Index) -> Bool? {
+        let scalars = string.unicodeScalars
+        var start = index
+        while start > scalars.startIndex {
+            let previous = scalars.index(before: start)
+            if scalars[previous] == "\n" || scalars[previous] == "\u{2029}" { break }
+            start = previous
+        }
+        var position = start
+        while position < scalars.endIndex {
+            let value = scalars[position].value
+            if value == 0x0A || value == 0x2029 { return nil }
+            switch value {
+            case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF, 0x10800...0x10FFF, 0x1E800...0x1EFFF: return true
+            case 0x41...0x5A, 0x61...0x7A, 0xC0...0x2AF, 0x370...0x58F, 0x0900...0x1FFF, 0x3040...0x9FFF, 0xAC00...0xD7AF: return false
+            default: break
+            }
+            position = scalars.index(after: position)
+        }
+        return nil
     }
 }
 package struct TruncationModeKey: EnvironmentKey { package static let defaultValue = Text.TruncationMode.tail }
@@ -593,6 +673,18 @@ extension View {
         environment(\.multilineTextAlignment, alignment)
     }
 
+    /// Sets how text picks the side that its natural alignment means: the layout direction's,
+    /// or each paragraph's own writing direction.
+    nonisolated public func multilineTextAlignment(strategy: Text.AlignmentStrategy) -> some View {
+        environment(\._textAlignmentStrategy, strategy)
+    }
+
+    /// Sets how text picks its writing direction: the layout direction, or the language of
+    /// each paragraph's text.
+    nonisolated public func writingDirection(strategy: Text.WritingDirectionStrategy) -> some View {
+        environment(\._writingDirectionStrategy, strategy)
+    }
+
     /// Sets the truncation mode for lines of text that are too long to fit in the available space.
     nonisolated public func truncationMode(_ mode: Text.TruncationMode) -> some View {
         environment(\.truncationMode, mode)
@@ -699,7 +791,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let (runs, _) = styledRuns
         let layout = textLayout(width: frame.width, height: frame.height)
         guard let first = layout.lines.first else { return joined.startIndex }
-        let alignment = environment._resolvedTextAlignment
+        let alignment = environment._lineAlignment(in: joinedString)
         let shiftUp = baselineShift.up
         var chosen = first
         for line in layout.lines {
@@ -710,7 +802,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
             if point.y < top + metrics.lineHeight { break }
         }
         let line = chosen
-        let lineX = (frame.width - line.inkWidth) * alignment
+        let lineX = (frame.width - line.inkWidth) * alignment(line.range)
         guard line.range.upperBound <= joined.endIndex, line.range.lowerBound <= line.range.upperBound else { return joined.startIndex }
         let x = point.x - lineX
         if x <= 0 { return line.range.lowerBound }
@@ -744,7 +836,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let joined = joinedString
         let (runs, _) = styledRuns
         let layout = textLayout(width: frame.width, height: frame.height)
-        let alignment = environment._resolvedTextAlignment
+        let alignment = environment._lineAlignment(in: joinedString)
         let shiftUp = baselineShift.up
         var rects: [CGRect] = []
         for line in layout.lines where line.range.upperBound <= joined.endIndex {
@@ -753,7 +845,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
             let font = runs.indices.contains(line.fragments.first?.run ?? 0) ? runs[line.fragments.first?.run ?? 0].font : resolvedFont
             let metrics = environment.platformProfile.systemFontMetrics(for: font)
             let top = line.baseline + shiftUp - metrics.baseline
-            let lineX = (frame.width - line.inkWidth) * alignment
+            let lineX = (frame.width - line.inkWidth) * alignment(line.range)
             func xOf(_ index: String.Index) -> CGFloat {
                 var fragmentStart = line.range.lowerBound
                 for fragment in line.fragments {
@@ -791,14 +883,14 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         guard parts.contains(where: { $0.modifiers.link != nil }) else { return nil }
         let (runs, _) = styledRuns
         let layout = textLayout(width: frame.width, height: frame.height)
-        let alignment = environment._resolvedTextAlignment
+        let alignment = environment._lineAlignment(in: joinedString)
         let shiftUp = baselineShift.up
         for line in layout.lines {
             let font = runs.indices.contains(line.fragments.first?.run ?? 0) ? runs[line.fragments.first?.run ?? 0].font : resolvedFont
             let metrics = environment.platformProfile.systemFontMetrics(for: font)
             let top = line.baseline + shiftUp - metrics.baseline, bottom = top + metrics.lineHeight
             guard point.y >= top, point.y < bottom else { continue }
-            let lineX = (frame.width - line.inkWidth) * alignment
+            let lineX = (frame.width - line.inkWidth) * alignment(line.range)
             for fragment in line.fragments where parts.indices.contains(fragment.run) {
                 if point.x >= lineX + fragment.x, point.x < lineX + fragment.x + fragment.width { return parts[fragment.run].modifiers.link }
             }
@@ -1036,7 +1128,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// Redaction: one bar per line over the line's ink, on the baseline (`_Placeholder`).
     private func paintPlaceholders(_ layout: TextLayout, runs: [StyledRun], into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
-        let alignment = environment._resolvedTextAlignment
+        let alignment = environment._lineAlignment(in: joinedString)
         let color = environment._placeholderColor
         let shiftUp = baselineShift.up
         // A placeholder layout stretches every wrapped line's bar to the frame; the last line
@@ -1044,7 +1136,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let stretched = environment._usesPlaceholderLayout
         for (index, line) in layout.lines.enumerated() where line.inkWidth > 0 {
             let width = stretched && index < layout.lines.count - 1 ? frame.width : line.inkWidth
-            let lineX = bounds.minX + (frame.width - width) * alignment
+            let lineX = bounds.minX + (frame.width - width) * alignment(line.range)
             let run = line.fragments.first.map { min(max($0.run, 0), max(runs.count - 1, 0)) } ?? 0
             let font = runs.indices.contains(run) ? runs[run].font : resolvedFont
             let bar = _Placeholder.bar(lineX: lineX, baseline: bounds.minY + line.baseline + shiftUp, width: width, font: font, profile: environment.platformProfile)
@@ -1151,14 +1243,14 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // without a colour of their own.
         let runGradients = runGradients
         let inheritedGradient = environment.foregroundGradient?._resolveGradient(in: bounds, environment: environment)
-        let alignment = environment._resolvedTextAlignment
+        let alignment = environment._lineAlignment(in: joinedString)
         let offsets = baselineOffsets
         let shiftUp = baselineShift.up
         let renderer = environment._textRenderer
         let base = CGAffineTransform(translationX: bounds.minX, y: bounds.minY)
         var rendererLines: [Text.Layout.Line] = []
         for line in layout.lines {
-            let lineX = bounds.minX + (frame.width - line.inkWidth) * alignment
+            let lineX = bounds.minX + (frame.width - line.inkWidth) * alignment(line.range)
             var lineRuns: [Text.Layout.Run] = []
             for fragment in line.fragments where !fragment.text.isEmpty {
                 var runList = DisplayList()

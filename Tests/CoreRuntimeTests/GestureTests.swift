@@ -42,6 +42,18 @@ import SwiftUIWebHeadless
         #expect(global.events == ["90,50→100"])
     }
 
+    @Test func namedGesturesRespondUnlessDisabled() {
+        let log = Log()
+        let runtime = runtime(VStack(spacing: 0) {
+            Color.red.frame(width: 40, height: 20).gesture(TapGesture().onEnded { log.events.append("tap") }, name: "tap")
+            Color.blue.frame(width: 40, height: 20).highPriorityGesture(TapGesture().onEnded { log.events.append("high") }, name: "high", isEnabled: false)
+            Color.green.frame(width: 40, height: 20).simultaneousGesture(TapGesture().onEnded { log.events.append("both") }, name: "both")
+        })
+        // Rows at y 20…40, 40…60 and 60…80.
+        for y in [30.0, 50, 70] { press(runtime, from: CGPoint(x: 100, y: y), to: CGPoint(x: 100, y: y)) }
+        #expect(log.events == ["tap", "both"])
+    }
+
     @Test func theOlderLongPressSpellingReportsThePress() {
         let log = Log()
         let runtime = runtime(Color.red.frame(width: 40, height: 20).onLongPressGesture(minimumDuration: 0.5, maximumDistance: 100, pressing: { log.events.append($0 ? "down" : "up") }) { log.events.append("pressed") })
