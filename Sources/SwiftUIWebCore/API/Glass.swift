@@ -56,6 +56,10 @@ extension View {
         background(_GlassBackground(glass: glass, shape: AnyShape(shape)))
     }
 
+    /// Extends the view under the safe area around it with mirrored, blurred copies. A page has
+    /// no safe area for the copies to fill, so the view is drawn as it is.
+    nonisolated public func backgroundExtensionEffect() -> some View { self }
+
     /// Associates an identity with the view's glass, for morphing between states.
     nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
 

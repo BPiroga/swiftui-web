@@ -74,6 +74,17 @@ private struct Probe: View {
         #expect(modified == url)
     }
 
+    @Test func backgroundExtensionKeepsTheViewsFrame() {
+        let runtime = Runtime()
+        runtime.mount(VStack(spacing: 0) {
+            Color.red.frame(width: 40, height: 20).backgroundExtensionEffect()._probe("extended")
+            Color.blue.frame(width: 40, height: 20)._probe("next")
+        })
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(runtime.probeFrames["extended"] == CGRect(x: 80, y: 30, width: 40, height: 20))
+        #expect(runtime.probeFrames["next"] == CGRect(x: 80, y: 50, width: 40, height: 20))
+    }
+
     @Test func variableValueImageForms() {
         let labeled = Image("gauge", variableValue: 0.5, label: Text("Level"))
         #expect(labeled._accessibilityName == "Level")

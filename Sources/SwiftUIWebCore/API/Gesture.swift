@@ -44,6 +44,21 @@ extension Optional: Gesture where Wrapped: Gesture {
     }
 }
 
+/// A type-erased gesture: holds any gesture whose values are `Value`, so gestures of different
+/// types can be chosen at run time or stored in one property.
+public struct AnyGesture<Value>: Gesture {
+    public typealias Body = Never
+    private let make: @MainActor () -> _GestureRecognizer<Value>
+
+    /// Creates an instance from another gesture.
+    public init<T: Gesture>(_ gesture: T) where T.Value == Value {
+        make = { gesture._makeRecognizer() }
+    }
+
+    public var body: Never { fatalError("AnyGesture has no body") }
+    @MainActor public func _makeRecognizer() -> _GestureRecognizer<Value> { make() }
+}
+
 /// Which gestures a `gesture(_:including:)` view takes: its own, its subviews', both or neither.
 public struct GestureMask: OptionSet, Sendable {
     public let rawValue: UInt32

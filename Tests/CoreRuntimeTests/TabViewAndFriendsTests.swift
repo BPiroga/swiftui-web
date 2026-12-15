@@ -196,7 +196,8 @@ import SwiftUIWebHeadless
         // Secondary colour on the title and description; the symbol's stand-in strokes in the tertiary colour.
         #expect(commands.contains { $0.hasPrefix("drawText(\"No Mail\" system 15 w700") && $0.hasSuffix("#000000@0.5)") }, "\(commands)")
         #expect(commands.contains { $0.hasPrefix("strokePath") && $0.hasSuffix("@0.2975") })
-        #expect(ContentUnavailableView.search.description?.resolvedString == "Check the spelling or try a new search.")
+        #expect(ContentUnavailableView.search.description.text.resolvedString == "Check the spelling or try a new search.")
+        #expect(ContentUnavailableView.search(text: "kale").label.text == "kale" && ContentUnavailableView.search.label.text == nil)
     }
 
     @Test func shareLink() {
