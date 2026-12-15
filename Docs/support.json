@@ -524,9 +524,9 @@
           ]
         },
         {
-          "api": "Link / OpenURLAction / EnvironmentValues.openURL",
+          "api": "Link / OpenURLAction / EnvironmentValues.openURL / onOpenURL(prefersInApp:) / OpenURLAction.Result.systemAction(_:prefersInApp:)",
           "status": "partial",
-          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks",
+          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests)",
           "fixtures": [
             "link/basic"
           ]
@@ -1476,9 +1476,9 @@
           ]
         },
         {
-          "api": "symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode",
+          "api": "symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode / symbolColorRenderingMode / SymbolColorRenderingMode / symbolVariableValueMode / SymbolVariableValueMode / materialActiveAppearance / MaterialActiveAppearance / allowsWindowActivationEvents / assistiveAccessNavigationIcon",
           "status": "partial",
-          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes and multi-style foregrounds are accepted, the single-layer stand-ins keep the first colour (Docs/elements/Image.md)",
+          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes and multi-style foregrounds are accepted, the single-layer stand-ins keep the first colour (Docs/elements/Image.md). Symbol colour rendering and variable value modes, material active appearance and window activation events are stored in the environment (the outermost window activation value wins) and change nothing drawn; Image's own mode modifiers and variable-value label and decorative inits compile and ignore the value; Assistive Access navigation icons are unused, as outside such a scene on iOS (2026-12-15, SymbolModesTests)",
           "fixtures": [
             "symbol/variants"
           ]
