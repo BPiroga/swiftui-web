@@ -326,7 +326,7 @@
           ]
         },
         {
-          "api": "Form / FormStyle (automatic, columns, grouped) / formStyle",
+          "api": "Form / FormStyle (automatic, columns, grouped, custom makeBody, FormStyleConfiguration) / formStyle",
           "status": "partial",
           "notes": "Columns layout with a label column and measured control spacing (exact), grouped cards with padded rows and separators, form-aware TextField/Toggle/Picker/Slider/Stepper rows; no LabeledContent, DisclosureGroup, GroupBox; grouped section headers unverified; the grouped constants measured on macOS 26.6 (form/grouped: semibold headers 10 above the card, 13 pt footers right-aligned 10 below, cards 10 apart and headers 30 after a section, rows content + 20), GroupBox bare inside a card, nested columns forms, scrollContentBackground (2026-10-04)",
           "fixtures": [
@@ -1388,9 +1388,9 @@
           ]
         },
         {
-          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility / textVariant (TextVariantPreference)",
+          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility / textVariant (TextVariantPreference) / typesettingLanguage (Locale.Language, TypesettingLanguage automatic/explicit; Text and View)",
           "status": "partial",
-          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12); textVariant is accepted and text draws its widest variant, as .fixed asks (2026-12-17)",
+          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12); textVariant is accepted and text draws its widest variant, as .fixed asks (2026-12-17); typesettingLanguage is accepted on Text and views and the browser sets each run for its own script (2026-12-17)",
           "fixtures": [
             "textscale/selection",
             "textscale/styles",

@@ -75,5 +75,30 @@ import SwiftUIWebHeadless
         #expect(commands.contains { $0.hasPrefix("drawText(\"Hello\" system 13 w400 at 297,") })
         #expect(commands.contains { $0.hasPrefix("fillRRect(294, ") && $0.contains("36, 16") })
     }
+
+    struct CardFormStyle: FormStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Fruit")._probe("title")
+                configuration.content
+            }
+            .padding(10)
+        }
+    }
+
+    @Test func customStyleLaysOutTheConfigurationContent() {
+        let r = runtime(Form {
+            Text("Apple")._probe("apple")
+            Text("Banana")._probe("banana")
+        }.formStyle(CardFormStyle())._probe("form"))
+        // The style's stack holds the title and the content's rows as plain views (no label column).
+        let title = r.probeFrames["title"]!, apple = r.probeFrames["apple"]!, banana = r.probeFrames["banana"]!
+        #expect(apple.minX == title.minX && banana.minX == title.minX)
+        #expect(apple.minY == title.maxY + 4 && banana.minY == apple.maxY + 4)
+        #expect(r.probeFrames["form"]?.height == title.height + apple.height + banana.height + 8 + 20)
+        // The built-in styles still answer their layouts.
+        #expect(ColumnsFormStyle()._kind == .columns && GroupedFormStyle()._kind == .grouped)
+        #expect(CardFormStyle()._kind == nil)
+    }
 }
 #endif
