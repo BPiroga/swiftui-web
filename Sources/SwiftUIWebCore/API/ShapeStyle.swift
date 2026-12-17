@@ -238,6 +238,66 @@ extension ShapeStyle where Self == SeparatorShapeStyle {
     nonisolated public static var separator: SeparatorShapeStyle { SeparatorShapeStyle() }
 }
 
+/// A style appropriate for links: the link colour `Link` draws with.
+public struct LinkShapeStyle: ShapeStyle, _ModifiedStyle {
+    public init() {}
+    package var _alpha: Double { 1 }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
+        environment.platformProfile.resolve(.link, scheme: environment.colorScheme)
+    }
+}
+
+extension ShapeStyle where Self == LinkShapeStyle {
+    /// A style appropriate for links.
+    nonisolated public static var link: LinkShapeStyle { LinkShapeStyle() }
+}
+
+/// A style appropriate for placeholder text (iOS `placeholderText`: (60, 60, 67) at 30 % in the
+/// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the ink at 25 %).
+public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
+    public init() {}
+    package var _alpha: Double { 1 }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
+        if environment.platformProfile.isIOS {
+            return environment._isDark ? RGBA(r: 235, g: 235, b: 245, a: 0.3) : RGBA(r: 60, g: 60, b: 67, a: 0.3)
+        }
+        return environment._ink(0.25)
+    }
+}
+
+extension ShapeStyle where Self == PlaceholderTextShapeStyle {
+    /// A style appropriate for placeholder text.
+    nonisolated public static var placeholder: PlaceholderTextShapeStyle { PlaceholderTextShapeStyle() }
+}
+
+/// A style that marks a selection. An iPhone fills it with the environment's accent colour (its
+/// tint); the page has no key-window or focus states to dim it by, so it does the same.
+public struct SelectionShapeStyle: ShapeStyle, _ModifiedStyle {
+    public init() {}
+    package var _alpha: Double { 1 }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
+        TintShapeStyle().resolveColor(in: environment)
+    }
+}
+
+extension ShapeStyle where Self == SelectionShapeStyle {
+    /// A style used to visually indicate selection following platform conventions.
+    nonisolated public static var selection: SelectionShapeStyle { SelectionShapeStyle() }
+}
+
+/// A style that matches the window's background: the window's ground, whatever
+/// `backgroundStyle(_:)` says (white or black on iOS; macOS's window colour on a Mac).
+public struct WindowBackgroundShapeStyle: ShapeStyle, _ModifiedStyle {
+    public init() {}
+    package var _alpha: Double { 1 }
+    package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { environment._windowBackground }
+}
+
+extension ShapeStyle where Self == WindowBackgroundShapeStyle {
+    /// A style appropriate for elements that match the background of their containing window.
+    nonisolated public static var windowBackground: WindowBackgroundShapeStyle { WindowBackgroundShapeStyle() }
+}
+
 /// A shadow a shape style casts: dropped behind the shape, or inside its edge.
 public struct ShadowStyle: Equatable, Sendable {
     package enum Kind: Equatable, Sendable { case drop, inner }

@@ -40,6 +40,52 @@ package final class ScrollGeometryChangeNode<Content: View, Value: Equatable>: T
     override package var nodeDescription: String { "OnScrollGeometryChange" }
 }
 
+/// Node for `onScrollTargetVisibilityChange`: works out which targets show enough of their area
+/// and queues the action when that list changes (and once for the first list).
+@MainActor
+package final class ScrollTargetVisibilityNode<Content: View, ID: Hashable>: TypedNode<ModifiedContent<Content, _ScrollTargetVisibilityModifier<ID>>>, _ScrollTargetVisibilityObserving {
+    package private(set) var child: TypedNode<Content>!
+    private var last: [ID]?
+
+    init(_ context: _NodeContext<ModifiedContent<Content, _ScrollTargetVisibilityModifier<ID>>>) {
+        super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
+        child = Content._makeNode(_NodeContext(view: context.view.content, parent: self, environment: context.environment))
+    }
+
+    override package func update(view: ModifiedContent<Content, _ScrollTargetVisibilityModifier<ID>>, environment: EnvironmentValues, force: Bool) {
+        self.view = view
+        self.environment = environment
+        clearNeedsUpdate()
+        child.update(view: view.content, environment: environment, force: force)
+    }
+
+    package func scrollTargetsDidChange(_ targets: [(id: AnyHashable?, rect: CGRect)], visibleRect: CGRect) {
+        let threshold = max(view.modifier.threshold, 0.000_001)
+        var visible: [ID] = []
+        for target in targets {
+            guard let identity = target.id, let id = (identity as? ID) ?? (identity.base as? ID) else { continue }
+            if Self.shownFraction(of: target.rect, in: visibleRect) >= threshold { visible.append(id) }
+        }
+        guard visible != last else { return }
+        last = visible
+        let action = view.modifier.action
+        runtime.scheduler.enqueue { action(visible) }
+    }
+
+    /// The share of `rect`'s area inside `visible` (an empty rect counts whole when its origin is).
+    private static func shownFraction(of rect: CGRect, in visible: CGRect) -> Double {
+        let area = rect.width * rect.height
+        guard area > 0 else { return visible.contains(rect.origin) ? 1 : 0 }
+        let shown = rect.intersection(visible)
+        guard !shown.isNull else { return 0 }
+        return Double(shown.width * shown.height / area)
+    }
+
+    override package var structuralChildren: [ViewNode] { [child] }
+    override package var layoutChildren: [ViewNode] { child.layoutChildren }
+    override package var nodeDescription: String { "OnScrollTargetVisibilityChange" }
+}
+
 /// Node for `onScrollPhaseChange`: queues the action for each phase change it is told about.
 @MainActor
 package final class ScrollPhaseChangeNode<Content: View>: TypedNode<ModifiedContent<Content, _ScrollPhaseChangeModifier>>, _ScrollPhaseObserving {

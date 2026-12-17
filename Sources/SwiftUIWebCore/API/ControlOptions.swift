@@ -3,6 +3,8 @@
 // background. Each is kept in the environment for views that read it; what the page draws
 // with each is in the notes beside it.
 
+import WebFoundation   // LocalizedStringResource
+
 // MARK: - Dialog severity
 
 /// How severe a confirmation dialog is (macOS and visionOS draw a critical one with a caution
@@ -34,6 +36,54 @@ extension View {
     nonisolated public func dialogSeverity(_ severity: DialogSeverity) -> some View {
         environment(\.dialogSeverity, severity)
     }
+}
+
+// MARK: - Dialog icon and suppression toggle
+
+// macOS draws a dialog's icon and a "Do not show this message again" check box under it; iOS
+// draws neither, and the page draws its dialogs as iOS does, so these return the view as it is
+// and leave the binding alone.
+
+extension View {
+    /// Sets the icon of the dialogs this view presents (macOS and watchOS show it; iOS, and the
+    /// page, show none).
+    nonisolated public func dialogIcon(_ icon: Image?) -> some View { self }
+
+    /// Adds a suppression toggle to the dialogs this view presents, with the default title
+    /// (macOS; iOS, and the page, show none).
+    nonisolated public func dialogSuppressionToggle(isSuppressed: Binding<Bool>) -> some View { self }
+
+    /// Adds a suppression toggle titled with a localized key to the dialogs this view presents.
+    nonisolated public func dialogSuppressionToggle(_ titleKey: LocalizedStringKey, isSuppressed: Binding<Bool>) -> some View { self }
+
+    /// Adds a suppression toggle titled with a localized resource to the dialogs this view presents.
+    @_disfavoredOverload
+    nonisolated public func dialogSuppressionToggle(_ titleResource: LocalizedStringResource, isSuppressed: Binding<Bool>) -> some View { self }
+
+    /// Adds a suppression toggle titled with a string to the dialogs this view presents.
+    @_disfavoredOverload
+    nonisolated public func dialogSuppressionToggle<S: StringProtocol>(_ title: S, isSuppressed: Binding<Bool>) -> some View { self }
+
+    /// Adds a suppression toggle with a text label to the dialogs this view presents.
+    nonisolated public func dialogSuppressionToggle(_ label: Text, isSuppressed: Binding<Bool>) -> some View { self }
+}
+
+extension Scene {
+    /// Sets the icon of the dialogs this scene's windows present (shown on macOS only).
+    public func dialogIcon(_ icon: Image?) -> some Scene { self }
+
+    /// Adds a suppression toggle to the dialogs this scene's windows present (shown on macOS only).
+    public func dialogSuppressionToggle(isSuppressed: Binding<Bool>) -> some Scene { self }
+
+    /// Adds a suppression toggle titled with a localized key (shown on macOS only).
+    public func dialogSuppressionToggle(_ titleKey: LocalizedStringKey, isSuppressed: Binding<Bool>) -> some Scene { self }
+
+    /// Adds a suppression toggle titled with a string (shown on macOS only).
+    @_disfavoredOverload
+    public func dialogSuppressionToggle<S: StringProtocol>(_ title: S, isSuppressed: Binding<Bool>) -> some Scene { self }
+
+    /// Adds a suppression toggle with a text label (shown on macOS only).
+    public func dialogSuppressionToggle(_ label: Text, isSuppressed: Binding<Bool>) -> some Scene { self }
 }
 
 // MARK: - Button sizing

@@ -391,9 +391,11 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     private func publishGeometry() {
         let observers = ancestors(of: _ScrollGeometryObserving.self)
-        guard !observers.isEmpty else { return }
+        let targetObservers = ancestors(of: _ScrollTargetVisibilityObserving.self)
+        guard !observers.isEmpty || !targetObservers.isEmpty else { return }
         let geometry = scrollGeometry
         for observer in observers { observer.scrollGeometryDidChange(geometry) }
+        for observer in targetObservers { observer.scrollTargetsDidChange(targets, visibleRect: geometry.visibleRect) }
     }
 
     private func positioningNode() -> _ScrollPositioning? { ancestors(of: _ScrollPositioning.self).first }

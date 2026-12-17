@@ -371,3 +371,24 @@ extension View {
     @_disfavoredOverload
     nonisolated public func fileExporterFilenameLabel(_ label: LocalizedStringResource) -> some View { self }
 }
+
+// Hints for the system that a page has no part in: the text a Mac's type-to-select matches a
+// row by, a widget's content that a running App Intent may make stale (the system dims it
+// meanwhile), and the tag the system's interaction tracking files a view's activity under.
+extension View {
+    /// Sets the text that type select matches this view by in a collection (macOS); a page's
+    /// lists have no type select, so the view is returned as it is.
+    nonisolated public func typeSelectEquivalent(_ text: Text?) -> some View { self }
+    nonisolated public func typeSelectEquivalent(_ stringKey: LocalizedStringKey) -> some View { self }
+    @_disfavoredOverload
+    nonisolated public func typeSelectEquivalent(_ resource: LocalizedStringResource) -> some View { self }
+    @_disfavoredOverload
+    nonisolated public func typeSelectEquivalent<S: StringProtocol>(_ string: S) -> some View { self }
+
+    /// Marks the view's content as one an App Intent's work may invalidate, for a widget to show
+    /// as pending until it updates; a page's views are never stale, so it is returned as it is.
+    nonisolated public func invalidatableContent(_ invalidatable: Bool = true) -> some View { self }
+
+    /// Sets the tag the system tracks the view's interactivity under (the page has no tracking).
+    nonisolated public func interactionActivityTrackingTag(_ tag: String) -> some View { self }
+}
