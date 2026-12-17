@@ -90,6 +90,17 @@ private struct Flashing: View {
     }
 }
 
+private struct TargetVisibility: View {
+    let model: PositionModel
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) { Rows() }.scrollTargetLayout()
+        }
+        .onScrollTargetVisibilityChange(idType: Int.self) { ids in model.log.append(ids.map(String.init).joined(separator: ",")) }
+        .onScrollTargetVisibilityChange(idType: String.self) { ids in model.log.append("strings \(ids.count)") }
+    }
+}
+
 @Suite @MainActor struct ScrollAPITests {
     private let size = CGSize(width: 300, height: 200)
 
@@ -215,6 +226,27 @@ private struct Flashing: View {
         runtime.layout(in: size)
         runtime.layout(in: size)
         #expect(model.log.last == "10.0")
+    }
+
+    /// The targets showing half their area, in order: rows 0–9 at rest; after a 45 pt scroll,
+    /// row 2 (three quarters shown) to row 11, and row 12 (a quarter shown) left out. Identities of
+    /// another type are left out, and an unchanged list is not reported again.
+    @Test func targetVisibilityReportsTheShownTargets() {
+        let model = PositionModel()
+        let runtime = Runtime()
+        runtime.mount(TargetVisibility(model: model))
+        runtime.layout(in: size)
+        runtime.layout(in: size)
+        #expect(model.log == ["0,1,2,3,4,5,6,7,8,9", "strings 0"] || model.log == ["strings 0", "0,1,2,3,4,5,6,7,8,9"])
+        runtime.scrollWheel(by: CGSize(width: 0, height: 45), at: CGPoint(x: 150, y: 100))
+        runtime.layout(in: size)
+        runtime.layout(in: size)
+        #expect(model.log.last == "2,3,4,5,6,7,8,9,10,11")
+        let count = model.log.count
+        runtime.scrollWheel(by: CGSize(width: 0, height: 1), at: CGPoint(x: 150, y: 100))
+        runtime.layout(in: size)
+        runtime.layout(in: size)
+        #expect(model.log.count == count)
     }
 
     @Test func flashTriggerShowsTheIndicators() {

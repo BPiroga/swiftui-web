@@ -79,6 +79,34 @@ package protocol _ScrollPhaseObserving: AnyObject {
     func scrollPhaseDidChange(from old: ScrollPhase, to new: ScrollPhase, context: ScrollPhaseChangeContext)
 }
 
+/// A node above a scroll view told where its scroll targets are each time its geometry changes
+/// (`onScrollTargetVisibilityChange`): the targets' frames and the visible rect, both in content
+/// coordinates.
+@MainActor
+package protocol _ScrollTargetVisibilityObserving: AnyObject {
+    func scrollTargetsDidChange(_ targets: [(id: AnyHashable?, rect: CGRect)], visibleRect: CGRect)
+}
+
+/// `onScrollTargetVisibilityChange`: the share of a target's area that must show, and the action
+/// given the identities of the targets that show that much.
+public struct _ScrollTargetVisibilityModifier<ID: Hashable> {
+    public var threshold: Double
+    public var action: ([ID]) -> Void
+
+    public init(threshold: Double, action: @escaping ([ID]) -> Void) {
+        self.threshold = threshold
+        self.action = action
+    }
+}
+
+extension _ScrollTargetVisibilityModifier: ViewModifier {
+    public typealias Body = Never
+
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        ScrollTargetVisibilityNode(context)
+    }
+}
+
 /// `onScrollGeometryChange`: a value derived from the geometry, and an action on its changes.
 public struct _ScrollGeometryChangeModifier<Value: Equatable> {
     public var transform: (ScrollGeometry) -> Value
@@ -123,6 +151,15 @@ extension View {
     nonisolated public func onScrollGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (ScrollGeometry) -> T,
                                                                  action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View {
         modifier(_ScrollGeometryChangeModifier(transform: transform, action: action))
+    }
+
+    /// Adds an action given the identities of the scroll targets (`scrollTargetLayout`) of the
+    /// scroll views within this view that show at least `threshold` of their area, in layout
+    /// order: once when the scroll view is first laid out, then each time that set changes.
+    /// Targets whose identity is not an `ID` are left out.
+    nonisolated public func onScrollTargetVisibilityChange<ID: Hashable>(idType: ID.Type, threshold: Double = 0.5,
+                                                                         _ action: @escaping ([ID]) -> Void) -> some View {
+        modifier(_ScrollTargetVisibilityModifier(threshold: threshold, action: action))
     }
 
     /// Adds an action to perform when the scroll phase of the scroll views within this view

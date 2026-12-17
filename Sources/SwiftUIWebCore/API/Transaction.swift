@@ -142,3 +142,24 @@ extension Transaction {
 
 private struct _TracksVelocityKey: TransactionKey { static let defaultValue = false }
 private struct _ScrollUpdatePreservesVelocityKey: TransactionKey { static let defaultValue = false }
+
+/// How windows dismiss when a transaction dismisses them programmatically (`DismissWindowAction`).
+public struct DismissBehavior: Sendable {
+    package enum Kind: Sendable, Equatable { case interactive, destructive }
+    package let kind: Kind
+
+    /// Dismiss as the person would, which a window showing a modal presentation may refuse.
+    public static let interactive = DismissBehavior(kind: .interactive)
+    /// Dismiss even a window showing a modal presentation.
+    public static let destructive = DismissBehavior(kind: .destructive)
+}
+
+private struct _DismissBehaviorKey: TransactionKey { static let defaultValue = DismissBehavior.interactive }
+
+extension Transaction {
+    /// How windows dismiss programmatically in this transaction (`.interactive` by default).
+    public var dismissBehavior: DismissBehavior {
+        get { self[_DismissBehaviorKey.self] }
+        set { self[_DismissBehaviorKey.self] = newValue }
+    }
+}
