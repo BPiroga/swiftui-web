@@ -62,6 +62,9 @@ public struct OpenURLAction: Sendable {
         public static let systemAction = Result(kind: .systemAction(nil))
         /// Another URL should be opened by the system.
         public static func systemAction(_ url: URL) -> Result { Result(kind: .systemAction(url)) }
+        /// The URL (the original when nil) should be opened by the system, preferring an in-app
+        /// browser. The browser host opens a tab either way.
+        public static func systemAction(_ url: URL?, prefersInApp: Bool) -> Result { Result(kind: .systemAction(url)) }
     }
 
     package let handler: (@MainActor @Sendable (URL) -> Result)?
@@ -79,6 +82,11 @@ public struct OpenURLAction: Sendable {
 
     /// Opens the URL: the custom handler decides, else the host opens it.
     @preconcurrency @MainActor public func callAsFunction(_ url: URL) {
+        callAsFunction(url) { _ in }
+    }
+
+    /// Opens the URL, preferring an in-app browser (the browser host opens a tab either way).
+    @preconcurrency @MainActor public func callAsFunction(_ url: URL, prefersInApp: Bool) {
         callAsFunction(url) { _ in }
     }
 
@@ -100,6 +108,14 @@ public struct OpenURLAction: Sendable {
 
 package struct OpenURLKey: EnvironmentKey {
     package static let defaultValue = OpenURLAction()
+}
+
+extension View {
+    /// Sets the open-URL action below this view to one that asks the system to open each URL,
+    /// preferring an in-app browser (the browser host opens a tab either way).
+    nonisolated public func onOpenURL(prefersInApp: Bool) -> some View {
+        environment(\.openURL, OpenURLAction { _ in .systemAction(nil, prefersInApp: prefersInApp) })
+    }
 }
 
 extension EnvironmentValues {

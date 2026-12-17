@@ -228,4 +228,10 @@ extension View {
     public func animation<V: View>(_ animation: Animation?, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
         body(PlaceholderContentView(self)).modifier(_AnimationModifier<Int>(animation: animation, value: nil))
     }
+
+    /// Applies `transform` to the transaction of the modifiers `body` applies to this view (the
+    /// placeholder): their changes, and this view's, take the transaction it makes.
+    public func transaction<V: View>(_ transform: @escaping (inout Transaction) -> Void, @ViewBuilder body: (PlaceholderContentView<Self>) -> V) -> some View {
+        body(PlaceholderContentView(self)).modifier(_TransactionModifier(transform: transform))
+    }
 }

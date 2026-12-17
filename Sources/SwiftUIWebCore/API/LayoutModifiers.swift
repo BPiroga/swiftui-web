@@ -233,3 +233,9 @@ public struct ScenePadding: Equatable, Sendable {
     /// The smallest padding the platform keeps content from a scene's edges.
     public static let minimum = ScenePadding(kind: 0)
 }
+
+extension View {
+    /// Moves the view clear of its container's corner insets (window corners, system controls in
+    /// a corner) on `edges`. A page's corners hold nothing, so the view keeps its place and size.
+    nonisolated public func containerCornerOffset(_ edges: Edge.Set, sizeToFit: Bool = false) -> some View { self }
+}

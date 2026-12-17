@@ -54,6 +54,21 @@ import SwiftUIWebHeadless
         #expect(log.events == ["tap", "both"])
     }
 
+    @Test func typeErasedGesturesRecogniseLikeTheGestureTheyHold() {
+        let log = Log()
+        let tap = AnyGesture(TapGesture().onEnded { log.events.append("tap") })
+        let erased: AnyGesture<Void> = AnyGesture(tap)
+        let runtime = runtime(Color.red.frame(width: 40, height: 20).gesture(erased))
+        press(runtime, from: CGPoint(x: 100, y: 50), to: CGPoint(x: 100, y: 50))
+        #expect(log.events == ["tap"])
+        // A drag behind the eraser still reports its translation.
+        let moved = Log()
+        let drag = AnyGesture(DragGesture(minimumDistance: 0).map { $0.translation.width }.onEnded { moved.events.append("\(Int($0))") })
+        let dragging = self.runtime(Color.red.frame(width: 40, height: 20).gesture(drag))
+        press(dragging, from: CGPoint(x: 90, y: 50), through: [CGPoint(x: 110, y: 50)], to: CGPoint(x: 110, y: 50))
+        #expect(moved.events == ["20"])
+    }
+
     @Test func theOlderLongPressSpellingReportsThePress() {
         let log = Log()
         let runtime = runtime(Color.red.frame(width: 40, height: 20).onLongPressGesture(minimumDuration: 0.5, maximumDistance: 100, pressing: { log.events.append($0 ? "down" : "up") }) { log.events.append("pressed") })

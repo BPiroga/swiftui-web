@@ -97,6 +97,27 @@ private struct Linked: View {
         #expect(_DateText.string(for: midnight.addingTimeInterval(12 * 3600), style: .time, context: context) == "12:00\u{202F}PM")
     }
 
+    @Test func timerIntervalsCountWithinTheirRangeAndPause() {
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let range = start...start.addingTimeInterval(4_500)   // 1:15:00 long
+        let at = { (offset: Double) in start.addingTimeInterval(offset) }
+        #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(0)) == "1:15:00")
+        #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(900)) == "1:00:00")
+        #expect(_DateText.timer(range, pause: nil, countsDown: false, showsHours: true, now: at(905)) == "15:05")
+        // Without hours the minutes run on; outside the range the timer holds at its ends.
+        #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: false, now: at(0)) == "75:00")
+        #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(-60)) == "1:15:00")
+        #expect(_DateText.timer(range, pause: nil, countsDown: true, showsHours: true, now: at(9_000)) == "0:00")
+        #expect(_DateText.timer(range, pause: nil, countsDown: false, showsHours: true, now: at(9_000)) == "1:15:00")
+        // A pause time stops the clock there.
+        #expect(_DateText.timer(range, pause: at(120), countsDown: true, showsHours: true, now: at(600)) == "1:13:00")
+        #expect(_DateText.timer(range, pause: at(1_200), countsDown: false, showsHours: true, now: at(600)) == "10:00")
+        let text = Text(timerInterval: range, pauseTime: at(120), countsDown: false)
+        #expect(text.isLive)
+        let context = _TextContext(timeZone: TimeZone(identifier: "UTC")!, calendar: Calendar(identifier: .gregorian), now: at(600))
+        #expect(text.parts(context: context).map(\.string) == ["2:00"])
+    }
+
     @Test func inlineImagesTakeTheSymbolsWidth() {
         let runtime = Runtime()
         runtime.mount((Text(Image(systemName: "star")) + Text(" Starred"))._probe("text"))

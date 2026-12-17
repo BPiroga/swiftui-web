@@ -145,6 +145,13 @@ extension Text {
         self.init(storage: .date(date, style))
     }
 
+    /// Creates an instance that displays a timer counting within `timerInterval`: down from its
+    /// length to zero, or up from zero, holding still from `pauseTime` on. Without hours, the
+    /// minutes run past 59 ("75:00").
+    public init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) {
+        self.init(storage: .timer(timerInterval, pause: pauseTime, countsDown: countsDown, showsHours: showsHours))
+    }
+
     /// Creates a text view that displays the formatted representation of a value.
     public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String {
         self.init(storage: .verbatim(format.format(input)))
@@ -215,6 +222,22 @@ package enum _DateText {
             let two = { (value: Int) in value < 10 ? "0\(value)" : "\(value)" }
             return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
         }
+    }
+
+    /// A timer over `interval` at `now` (or at `pause`, when that comes first), clamped to the
+    /// interval: the time left when counting down, the time gone when counting up.
+    package static func timer(_ interval: ClosedRange<Date>, pause: Date?, countsDown: Bool, showsHours: Bool, now: Date) -> String {
+        var moment = now
+        if let pause, pause < moment { moment = pause }
+        if moment < interval.lowerBound { moment = interval.lowerBound }
+        if moment > interval.upperBound { moment = interval.upperBound }
+        let elapsed = countsDown ? interval.upperBound.timeIntervalSince(moment) : moment.timeIntervalSince(interval.lowerBound)
+        let seconds = Int(max(0, elapsed).rounded(.down))
+        let two = { (value: Int) in value < 10 ? "0\(value)" : "\(value)" }
+        let hours = showsHours ? seconds / 3600 : 0
+        let minutes = showsHours ? (seconds % 3600) / 60 : seconds / 60
+        let rest = seconds % 60
+        return hours > 0 ? "\(hours):\(two(minutes)):\(two(rest))" : "\(minutes):\(two(rest))"
     }
 
     /// The largest whole unit of a duration ("45 seconds", "2 hours", "3 days").

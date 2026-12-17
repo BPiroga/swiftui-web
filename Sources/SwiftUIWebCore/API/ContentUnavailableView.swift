@@ -18,6 +18,12 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
         self.actions = actions()
     }
 
+    package init(label: Label, description: Description, actions: Actions) {
+        self.label = label
+        self.description = description
+        self.actions = actions
+    }
+
     public var body: some View {
         // The column is its own height, centred by whatever holds it (a 175 pt frame puts the
         // tray 22.75 down; stacks centre a run of them). When it does not fit the height on
@@ -42,7 +48,7 @@ struct _UnavailableColumn<Label: View, Description: View, Actions: View>: View {
     let showsIcon: Bool
 
     var body: some View {
-        let hasActions = Actions.self != EmptyView.self
+        let hasActions = Actions.self != EmptyView.self && Actions.self != SearchUnavailableContent.Actions.self
         VStack(spacing: 0) {
             label.labelStyle(_UnavailableLabelStyle(showsIcon: showsIcon))
             if Description.self != EmptyView.self {
@@ -105,14 +111,42 @@ extension ContentUnavailableView where Label == SwiftUIWebCore.Label<Text, Image
     }
 }
 
-extension ContentUnavailableView where Label == SwiftUIWebCore.Label<Text, Image>, Description == Text?, Actions == EmptyView {
+/// The parts of a search `ContentUnavailableView`: SwiftUI makes these when you build
+/// `ContentUnavailableView.search`; you don't create them yourself.
+public struct SearchUnavailableContent {
+    /// The label of a search placeholder: a magnifying glass over "No Results", naming the
+    /// search text when there is one.
+    public struct Label: View {
+        package let text: String?
+        public var body: some View {
+            if let text {
+                SwiftUIWebCore.Label("No Results for \u{201C}\(text)\u{201D}", systemImage: "magnifyingglass")
+            } else {
+                SwiftUIWebCore.Label("No Results", systemImage: "magnifyingglass")
+            }
+        }
+    }
+
+    /// The description of a search placeholder: a hint to check the spelling.
+    public struct Description: View {
+        package var text: Text { Text("Check the spelling or try a new search.") }
+        public var body: some View { text }
+    }
+
+    /// The actions of a search placeholder: none.
+    public struct Actions: View {
+        public var body: some View { EmptyView() }
+    }
+}
+
+extension ContentUnavailableView where Label == SearchUnavailableContent.Label, Description == SearchUnavailableContent.Description, Actions == SearchUnavailableContent.Actions {
     /// The interface for an empty search: "No Results" with a spelling hint.
     public static var search: ContentUnavailableView {
-        ContentUnavailableView("No Results", systemImage: "magnifyingglass", description: Text("Check the spelling or try a new search."))
+        ContentUnavailableView(label: SearchUnavailableContent.Label(text: nil), description: SearchUnavailableContent.Description(), actions: SearchUnavailableContent.Actions())
     }
 
     /// The interface for a search with no results for `text`.
     public static func search(text: String) -> ContentUnavailableView {
-        ContentUnavailableView("No Results for \u{201C}\(text)\u{201D}", systemImage: "magnifyingglass", description: Text("Check the spelling or try a new search."))
+        ContentUnavailableView(label: SearchUnavailableContent.Label(text: text), description: SearchUnavailableContent.Description(), actions: SearchUnavailableContent.Actions())
     }
 }

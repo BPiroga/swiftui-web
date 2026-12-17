@@ -148,7 +148,7 @@
         {
           "api": "Text (verbatim/localized/interpolation, concatenation with mixed styles)",
           "status": "partial",
-          "notes": "Layout exact with recorded metrics on 17 fixtures; default font is the 13 pt system font and bold() resolves per text style (decision 0010); concatenated parts keep font/weight/traits/colour; wrapping, character wrapping, hard newlines, lineLimit (Int, ranges, reservesSpace), truncationMode head/middle/tail, multilineTextAlignment, lineSpacing; no localization tables, attributed strings; height pressure keeps floor(height / pitch) lines; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Rich text (2026-10-03): markdown in literals (bold, italic, code, strikethrough, links, escapes), Text(AttributedString) with the SwiftUI attribute scope and Foundation's link and inline presentation intents (a WebFoundation stand-in on wasm), Text(Image) as an inline symbol glyph, Text(date, style:) and Text(_:format:), links in text opening through openURL; text/markdown, text/attributed, text/dates, text/inline-image exact in Tier A; Font.custom with a bundled font file (2026-10-03, text/custom-font: the asset script reads the file's metrics, the browser loads a FontFace, CoreText registers it natively; the line is the rounded ascent plus the rounded descent)",
+          "notes": "Layout exact with recorded metrics on 17 fixtures; default font is the 13 pt system font and bold() resolves per text style (decision 0010); concatenated parts keep font/weight/traits/colour; wrapping, character wrapping, hard newlines, lineLimit (Int, ranges, reservesSpace), truncationMode head/middle/tail, multilineTextAlignment, lineSpacing; no localization tables, attributed strings; height pressure keeps floor(height / pitch) lines; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Rich text (2026-10-03): markdown in literals (bold, italic, code, strikethrough, links, escapes), Text(AttributedString) with the SwiftUI attribute scope and Foundation's link and inline presentation intents (a WebFoundation stand-in on wasm), Text(Image) as an inline symbol glyph, Text(date, style:), Text(timerInterval:pauseTime:countsDown:showsHours:) (counting within its range, held at a pause time; 2026-12-15) and Text(_:format:), links in text opening through openURL; text/markdown, text/attributed, text/dates, text/inline-image exact in Tier A; Font.custom with a bundled font file (2026-10-03, text/custom-font: the asset script reads the file's metrics, the browser loads a FontFace, CoreText registers it natively; the line is the rounded ascent plus the rounded descent)",
           "fixtures": [
             "text/custom-font",
             "text/markdown",
@@ -524,9 +524,9 @@
           ]
         },
         {
-          "api": "Link / OpenURLAction / EnvironmentValues.openURL",
+          "api": "Link / OpenURLAction / EnvironmentValues.openURL / onOpenURL(prefersInApp:) / OpenURLAction.Result.systemAction(_:prefersInApp:)",
           "status": "partial",
-          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks",
+          "notes": "Link blue (0, 104, 218), half opacity disabled, label snapped to the pixel grid; openURL with custom handlers, the browser opens a tab and the native host asks NSWorkspace; no ShareLink or hover looks; prefersInApp forms accepted, the browser opens a tab either way (2026-12-15, SymbolModesTests)",
           "fixtures": [
             "link/basic"
           ]
@@ -586,9 +586,9 @@
           "noFixture": "No Pencil input reaches a page."
         },
         {
-          "api": "ContentUnavailableView (label/description/actions, title+image, .search)",
+          "api": "ContentUnavailableView (label/description/actions, title+image, .search) / SearchUnavailableContent",
           "status": "full",
-          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. Open: macOS 27 list insets and buttons",
+          "notes": "macOS 27 / iOS design (2026-10-11): the symbol (36 pt, tertiary) above the title3 bold title, the title3 description 6 below, actions 18 below, 20 at the top; top-aligned on a Mac, centred on an iPhone, its own height centred inside a NavigationStack, filling a list row; a catalog-image icon does not show. Open: macOS 27 list insets and buttons. ContentUnavailableView.search is built from SearchUnavailableContent's Label, Description and Actions, as Apple's is (2026-12-15)",
           "fixtures": [
             "unavailable/corners",
             "ios/unavailable/basic",
@@ -919,9 +919,9 @@
           "noFixture": "AppAPIGapsTests; the label itself is label/basic."
         },
         {
-          "api": "Liquid Glass: glassEffect / GlassEffectContainer / buttonStyle(.glass, .glass(_:), .glassProminent) / Material (ultraThin through ultraThick, bar)",
+          "api": "Liquid Glass: glassEffect / DefaultGlassEffectShape / backgroundExtensionEffect / GlassEffectContainer / buttonStyle(.glass, .glass(_:), .glassProminent) / Material (ultraThin through ultraThick, bar)",
           "status": "partial",
-          "notes": "Glass draws as a tinted material in its shape; the glass button styles are primitive styles, as Apple's are, drawing their button bordered or prominent; Material's own spellings (Material.regular) beside the ShapeStyle ones (2026-11-18)",
+          "notes": "Glass draws as a tinted material in its shape; the glass button styles are primitive styles, as Apple's are, drawing their button bordered or prominent; Material's own spellings (Material.regular) beside the ShapeStyle ones (2026-11-18); backgroundExtensionEffect draws the view as it is, since a page has no safe area for its mirrored copies (2026-12-15); DefaultGlassEffectShape is the capsule glassEffect(_:) draws in (2026-12-17)",
           "noFixture": "EverydayAPITests and HarbourSwiftUIGapsTests; the drawn button is button/basic."
         }
       ]
@@ -1338,9 +1338,9 @@
           ]
         },
         {
-          "api": "safeAreaInset / safeAreaPadding / ignoresSafeArea / edgesIgnoringSafeArea",
+          "api": "safeAreaInset / safeAreaPadding / ignoresSafeArea / edgesIgnoringSafeArea / containerCornerOffset",
           "status": "full",
-          "notes": "The modifiers create a safe area: plain content is laid out inside it (inset length + 8 pt spacing), scroll views keep their frame, inset their content and stop their indicators at the inset, ignoresSafeArea extends where the view's edge touches the safe boundary (through frames and padding on other edges, by geometry: ios/representable/safearea-rule); on a list every element gets an inset view of its own; an iOS navigation bar and a UIHostingController's bars are safe areas too. A browser window has none, and no keyboard region (the viewport shrinks instead)",
+          "notes": "The modifiers create a safe area: plain content is laid out inside it (inset length + 8 pt spacing), scroll views keep their frame, inset their content and stop their indicators at the inset, ignoresSafeArea extends where the view's edge touches the safe boundary (through frames and padding on other edges, by geometry: ios/representable/safearea-rule); on a list every element gets an inset view of its own; an iOS navigation bar and a UIHostingController's bars are safe areas too. A browser window has none, and no keyboard region (the viewport shrinks instead); containerCornerOffset keeps the view in place, since a page has no corner insets (2026-12-17)",
           "fixtures": [
             "position/safe-area",
             "position/safe-area-padding",
@@ -1359,7 +1359,7 @@
           ]
         },
         {
-          "api": "gesture / highPriorityGesture / simultaneousGesture (also the name:isEnabled: forms) / GestureMask / DragGesture / LongPressGesture / TapGesture / SpatialTapGesture / SpatialEventGesture / SpatialEventCollection / MagnifyGesture / RotateGesture / MagnificationGesture / RotationGesture / onLongPressGesture / sequenced / simultaneously / exclusively / GestureState / updating / map",
+          "api": "gesture / highPriorityGesture / simultaneousGesture (also the name:isEnabled: forms) / GestureMask / DragGesture / LongPressGesture / TapGesture / SpatialTapGesture / SpatialEventGesture / SpatialEventCollection / MagnifyGesture / RotateGesture / MagnificationGesture / RotationGesture / onLongPressGesture / sequenced / simultaneously / exclusively / GestureState / updating / map / AnyGesture",
           "status": "full",
           "notes": "Recognisers fed by the press events of the deepest interactive node (highPriorityGesture takes the press first, simultaneousGesture ancestors share it, GestureMask honoured); drags report local or global values with velocity, long presses tick on the animation clock, taps count within 0.35 s and SpatialTapGesture reports where the last one landed, local or global; pinches from control-wheel events, Safari gesture events and two touches reach the magnify and rotate gestures; GestureState applies the updating and reset transactions (Docs/elements/Gestures.md); gesture(_:isEnabled:) and its high-priority and simultaneous forms: a disabled gesture leaves presses to the subviews, as the subviews mask does (2026-11-25, Mlem); SpatialEventGesture reports each press as one touch contact in a SpatialEventCollection, active while it moves and ended or cancelled on release, with the held modifier keys, local or global; no stylus pose (2026-12-11); the name:isEnabled: forms keep the name for nothing, since no UIKit gesture recognizer relates to it, and isEnabled works as above (2026-12-15)",
           "fixtures": [
@@ -1388,9 +1388,9 @@
           ]
         },
         {
-          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility",
+          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility / textVariant (TextVariantPreference)",
           "status": "partial",
-          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12)",
+          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12); textVariant is accepted and text draws its widest variant, as .fixed asks (2026-12-17)",
           "fixtures": [
             "textscale/selection",
             "textscale/styles",
@@ -1438,9 +1438,9 @@
           "noFixture": "Pure motion maths: SpringTests checks the solutions against the equation of motion and Apple's documented relations."
         },
         {
-          "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:)",
+          "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:) / transaction(_:body:)",
           "status": "partial",
-          "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather).",
+          "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather). transaction(_:body:) applies its transaction the same way (2026-12-17).",
           "noFixture": "Motion between two stills; CustomAnimationTests hold its frames on the headless clock."
         },
         {
@@ -1476,9 +1476,9 @@
           ]
         },
         {
-          "api": "symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode",
+          "api": "symbolVariant / SymbolVariants / symbolRenderingMode / SymbolRenderingMode / symbolColorRenderingMode / SymbolColorRenderingMode / symbolVariableValueMode / SymbolVariableValueMode / materialActiveAppearance / MaterialActiveAppearance / allowsWindowActivationEvents / assistiveAccessNavigationIcon",
           "status": "partial",
-          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes and multi-style foregrounds are accepted, the single-layer stand-ins keep the first colour (Docs/elements/Image.md)",
+          "notes": "Variants resolve to the named variant symbol with SwiftUI's frames (measured); rendering modes and multi-style foregrounds are accepted, the single-layer stand-ins keep the first colour (Docs/elements/Image.md). Symbol colour rendering and variable value modes, material active appearance and window activation events are stored in the environment (the outermost window activation value wins) and change nothing drawn; Image's own mode modifiers and variable-value label and decorative inits compile and ignore the value; Assistive Access navigation icons are unused, as outside such a scene on iOS (2026-12-15, SymbolModesTests)",
           "fixtures": [
             "symbol/variants"
           ]

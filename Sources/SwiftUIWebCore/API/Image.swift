@@ -114,6 +114,17 @@ public struct Image: Equatable, Sendable {
         self.init(source: .named(name), label: name)
     }
 
+    /// Creates a labeled image with a variable value (the value is ignored).
+    public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil, label: Text) {
+        self.init(source: .named(name), label: label.resolvedString)
+    }
+
+    /// Creates an unlabeled, decorative image with a variable value (the value is ignored).
+    public init(decorative name: String, variableValue: Double?, bundle: Bundle? = nil) {
+        self.init(source: .named(name), label: nil)
+        isDecorative = true
+    }
+
     /// Creates a system symbol image: its measured SF Symbol layout size, drawn with an open
     /// icon standing in for the symbol (Docs/elements/Image.md).
     public init(systemName: String) {
@@ -155,6 +166,14 @@ public struct Image: Equatable, Sendable {
         copy.isAntialiased = isAntialiased
         return copy
     }
+
+    /// Sets how this symbol image fills its layers. The stand-in glyph fills flat either way,
+    /// so the mode changes nothing drawn.
+    public func symbolColorRenderingMode(_ mode: SymbolColorRenderingMode?) -> Image { self }
+
+    /// Sets how this variable symbol shows its value. The stand-in glyph shows the value the
+    /// same way for both modes, so the mode changes nothing drawn.
+    public func symbolVariableValueMode(_ mode: SymbolVariableValueMode?) -> Image { self }
 }
 
 extension Image: View {

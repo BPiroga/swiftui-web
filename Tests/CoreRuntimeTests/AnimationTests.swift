@@ -142,6 +142,31 @@ import SwiftUIWebHeadless
         #expect(commands(r).contains("fillRect(210, 80, 40, 40) \(Self.blue)"))
     }
 
+    struct BodyTransaction: View {
+        let model: Model
+        var body: some View {
+            HStack(spacing: 0) {
+                Color.red.frame(width: 40, height: 40)
+                (model.red ? Color.red : Color.blue).frame(width: 40, height: 40)
+                    .transaction { $0.animation = .linear(duration: 1) } body: { content in
+                        content.padding(.leading, model.inset)
+                    }
+            }
+        }
+    }
+
+    @Test func aBodyTransactionAnimatesTheModifiersItApplies() {
+        let model = Model()
+        model.red = false
+        let r = runtime(BodyTransaction(model: model))
+        model.inset = 100
+        relayout(r)
+        #expect(r.isAnimating)
+        #expect(commands(r).contains("fillRect(110, 80, 40, 40) \(Self.blue)"))
+        r.advanceAnimations(elapsed: 1)
+        #expect(commands(r).contains("fillRect(210, 80, 40, 40) \(Self.blue)"))
+    }
+
     struct Fading: View {
         let model: Model
         var body: some View {

@@ -45,16 +45,27 @@ public struct GlassEffectTransition: Equatable, Sendable {
     public static var identity: GlassEffectTransition { GlassEffectTransition(value: 2) }
 }
 
+/// The default shape of a glass effect, a capsule. `glassEffect(_:)` draws in this shape.
+public struct DefaultGlassEffectShape: Shape {
+    nonisolated public init() {}
+    nonisolated public func path(in rect: CGRect) -> Path { Capsule().path(in: rect) }
+    public typealias AnimatableData = EmptyAnimatableData
+}
+
 extension View {
     /// Applies the glass effect behind the view, in a capsule.
     nonisolated public func glassEffect(_ glass: Glass = .regular) -> some View {
-        glassEffect(glass, in: Capsule())
+        glassEffect(glass, in: DefaultGlassEffectShape())
     }
 
     /// Applies the glass effect behind the view, in the given shape.
     nonisolated public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S) -> some View {
         background(_GlassBackground(glass: glass, shape: AnyShape(shape)))
     }
+
+    /// Extends the view under the safe area around it with mirrored, blurred copies. A page has
+    /// no safe area for the copies to fill, so the view is drawn as it is.
+    nonisolated public func backgroundExtensionEffect() -> some View { self }
 
     /// Associates an identity with the view's glass, for morphing between states.
     nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }

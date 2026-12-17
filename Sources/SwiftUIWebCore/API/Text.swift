@@ -90,6 +90,8 @@ public struct Text: Equatable, Sendable {
         case image(Image)
         /// A date shown by a style, the live ones against the current instant.
         case date(Date, DateStyle)
+        /// A timer over an interval (`Text(timerInterval:pauseTime:countsDown:showsHours:)`).
+        case timer(ClosedRange<Date>, pause: Date?, countsDown: Bool, showsHours: Bool)
     }
 
     /// A style for drawing a line under or through text.
@@ -227,6 +229,8 @@ public struct Text: Equatable, Sendable {
         case .concatenated(let parts): return parts.map(\.resolvedString).joined()
         case .image: return ""
         case .date(let date, let style): return _DateText.string(for: date, style: style, context: .current)
+        case .timer(let interval, let pause, let down, let hours):
+            return _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: Date())
         }
     }
 
@@ -234,6 +238,7 @@ public struct Text: Equatable, Sendable {
     package var isLive: Bool {
         switch storage {
         case .date(_, let style): return style.isLive
+        case .timer: return true
         case .concatenated(let parts): return parts.contains(where: \.isLive)
         default: return false
         }
@@ -257,6 +262,9 @@ public struct Text: Equatable, Sendable {
         case .concatenated(let texts): return texts.flatMap { $0.parts(inheriting: effective, context: context) }
         case .image(let image): return [Part(string: Self.objectReplacement, modifiers: effective, image: image)]
         case .date(let date, let style): return [Part(string: _DateText.string(for: date, style: style, context: context ?? .current), modifiers: effective)]
+        case .timer(let interval, let pause, let down, let hours):
+            let now = (context ?? .current).now
+            return [Part(string: _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: now), modifiers: effective)]
         }
     }
 
