@@ -144,6 +144,9 @@ public enum ContentSizeCategory: Hashable, CaseIterable, Sendable {
 @available(*, deprecated)
 extension ContentSizeCategory: Comparable {
     public static func < (a: ContentSizeCategory, b: ContentSizeCategory) -> Bool { a.dynamicTypeSize < b.dynamicTypeSize }
+    public static func <= (a: ContentSizeCategory, b: ContentSizeCategory) -> Bool { a.dynamicTypeSize <= b.dynamicTypeSize }
+    public static func > (a: ContentSizeCategory, b: ContentSizeCategory) -> Bool { a.dynamicTypeSize > b.dynamicTypeSize }
+    public static func >= (a: ContentSizeCategory, b: ContentSizeCategory) -> Bool { a.dynamicTypeSize >= b.dynamicTypeSize }
 }
 
 extension EnvironmentValues {
