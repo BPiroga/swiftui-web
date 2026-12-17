@@ -183,6 +183,20 @@ struct _PreviewHost: View {
 public protocol PreviewProvider {
     associatedtype Previews: View
     @ViewBuilder @MainActor static var previews: Previews { get }
+    /// The platform to preview on (a hint; nil lets the target decide).
+    @MainActor static var platform: PreviewPlatform? { get }
+}
+
+extension PreviewProvider {
+    @MainActor public static var platform: PreviewPlatform? { nil }
+}
+
+/// The platforms a preview can run on.
+public enum PreviewPlatform: Hashable, Sendable {
+    case iOS
+    case macOS
+    case tvOS
+    case watchOS
 }
 
 /// A device a preview targets (ignored: the gallery renders the macOS or iOS profile).

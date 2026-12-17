@@ -1,0 +1,73 @@
+// Small API shapes: GestureState's reset-transaction and nil-starting forms, PreviewPlatform,
+// InsetTableStyle and hashable simultaneous gesture values.
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import SwiftUIWebHeadless
+
+#if !os(WASI)
+@MainActor private final class TableStyleLog { var style: TableStyle? }
+
+private struct TableStyleProbe: View {
+    let log: TableStyleLog
+    @Environment(\._tableStyle) private var style
+    var body: some View {
+        log.style = style
+        return Color.clear
+    }
+}
+
+private struct PhonePreviews: PreviewProvider {
+    static var previews: some View { Text("Phone") }
+    static var platform: PreviewPlatform? { .iOS }
+}
+
+private struct AnyPreviews: PreviewProvider {
+    static var previews: some View { Text("Any") }
+}
+
+@Suite @MainActor struct SmallTypesTests {
+    @Test func gestureStateResetTransactions() {
+        let animated = GestureState(wrappedValue: 3, resetTransaction: Transaction(animation: .default))
+        var transaction = Transaction()
+        animated.resetTransaction?(3, &transaction)
+        #expect(animated.wrappedValue == 3 && transaction.animation != nil)
+        let initial = GestureState(initialValue: 4, resetTransaction: Transaction())
+        #expect(initial.wrappedValue == 4)
+        let empty = GestureState<CGSize?>()
+        #expect(empty.wrappedValue == nil && empty.resetValue == nil)
+        let closure = GestureState<Int?>(reset: { _, transaction in transaction.disablesAnimations = true })
+        var plain = Transaction()
+        closure.resetTransaction?(nil, &plain)
+        #expect(closure.wrappedValue == nil && plain.disablesAnimations)
+    }
+
+    @Test func previewPlatformsAreHints() {
+        #expect(PhonePreviews.platform == .iOS)
+        #expect(AnyPreviews.platform == nil)
+        #expect(Set<PreviewPlatform>([.iOS, .macOS, .tvOS, .watchOS, .iOS]).count == 4)
+    }
+
+    @Test func insetTableStyleSetsTheInsetStyle() {
+        let log = TableStyleLog()
+        let runtime = Runtime()
+        runtime.mount(VStack {
+            TableStyleProbe(log: log).tableStyle(InsetTableStyle(alternatesRowBackgrounds: false))
+        })
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        #expect(log.style == TableStyle.inset(alternatesRowBackgrounds: false))
+        let banded = TableStyleLog()
+        let second = Runtime()
+        second.mount(TableStyleProbe(log: banded).tableStyle(InsetTableStyle()))
+        second.layout(in: CGSize(width: 100, height: 100))
+        #expect(banded.style == TableStyle.inset)
+    }
+
+    @Test func simultaneousValuesAreHashable() {
+        typealias Both = SimultaneousGesture<LongPressGesture, LongPressGesture>
+        let values: Set<Both.Value> = [Both.Value(first: true, second: nil), Both.Value(first: true, second: nil), Both.Value(first: nil, second: false)]
+        #expect(values.count == 2)
+        #expect(Both.Value(first: true, second: false) == Both.Value(first: true, second: false))
+    }
+}
+#endif
