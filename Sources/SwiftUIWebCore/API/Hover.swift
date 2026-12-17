@@ -224,6 +224,121 @@ extension View {
     }
 }
 
+// MARK: - Custom hover effects
+
+/// A hover effect built from other effects. Here an effect resolves, through its `body`, to one of
+/// the pointer looks (`automatic`, `highlight`, `lift`) or to none.
+public protocol CustomHoverEffect {
+    /// The effect this effect is made of.
+    associatedtype Body: CustomHoverEffect
+    /// The effect `body(content:)` starts from.
+    typealias Content = EmptyHoverEffect
+    /// Builds this effect from `content`.
+    func body(content: Content) -> Body
+}
+
+/// An effect that resolves to a pointer look itself, with no body to follow.
+package protocol _PrimitiveHoverEffect {
+    var _resolvedHoverEffect: HoverEffect? { get }
+}
+
+extension Never: CustomHoverEffect {
+    public func body(content: EmptyHoverEffect) -> Never { switch self {} }
+}
+
+extension CustomHoverEffect where Body == Never {
+    public func body(content: EmptyHoverEffect) -> Never {
+        preconditionFailure("\(Self.self) is a primitive hover effect")
+    }
+}
+
+/// The pointer look an effect resolves to, or nil for none.
+package func _resolveHoverEffect<E: CustomHoverEffect>(_ effect: E) -> HoverEffect? {
+    if let primitive = effect as? any _PrimitiveHoverEffect { return primitive._resolvedHoverEffect }
+    if E.Body.self == Never.self { return nil }
+    return _resolveHoverEffect(effect.body(content: EmptyHoverEffect()))
+}
+
+/// An effect that changes nothing on hover.
+public struct EmptyHoverEffect: CustomHoverEffect, _PrimitiveHoverEffect {
+    public typealias Body = Never
+    public init() {}
+    package var _resolvedHoverEffect: HoverEffect? { nil }
+}
+
+/// The default effect for the surrounding context (`defaultHoverEffect`, else the highlight).
+public struct AutomaticHoverEffect: CustomHoverEffect, _PrimitiveHoverEffect {
+    public typealias Body = Never
+    public init() {}
+    package var _resolvedHoverEffect: HoverEffect? { .automatic }
+}
+
+/// A translucent rounded rectangle under the view while the pointer is over it.
+public struct HighlightHoverEffect: CustomHoverEffect, _PrimitiveHoverEffect {
+    public typealias Body = Never
+    public init() {}
+    package var _resolvedHoverEffect: HoverEffect? { .highlight }
+}
+
+/// The view scales up with a shadow while the pointer is over it.
+public struct LiftHoverEffect: CustomHoverEffect, _PrimitiveHoverEffect {
+    public typealias Body = Never
+    public init() {}
+    package var _resolvedHoverEffect: HoverEffect? { .lift }
+}
+
+/// An effect switched off by `hoverEffectDisabled(_:)`.
+public struct _DisabledHoverEffect<Base: CustomHoverEffect>: CustomHoverEffect, _PrimitiveHoverEffect {
+    public typealias Body = Never
+    package let base: Base
+    package let disabled: Bool
+    package var _resolvedHoverEffect: HoverEffect? { disabled ? nil : _resolveHoverEffect(base) }
+}
+
+extension CustomHoverEffect where Self == AutomaticHoverEffect {
+    /// The default effect for the surrounding context.
+    public static var automatic: AutomaticHoverEffect { AutomaticHoverEffect() }
+}
+
+extension CustomHoverEffect where Self == HighlightHoverEffect {
+    /// The highlight effect.
+    public static var highlight: HighlightHoverEffect { HighlightHoverEffect() }
+}
+
+extension CustomHoverEffect where Self == LiftHoverEffect {
+    /// The lift effect.
+    public static var lift: LiftHoverEffect { LiftHoverEffect() }
+}
+
+extension CustomHoverEffect where Self == EmptyHoverEffect {
+    /// An effect that changes nothing on hover.
+    public static var empty: EmptyHoverEffect { EmptyHoverEffect() }
+}
+
+extension CustomHoverEffect {
+    /// Turns this effect off when `disabled` is true.
+    public func hoverEffectDisabled(_ disabled: Bool = true) -> some CustomHoverEffect {
+        _DisabledHoverEffect(base: self, disabled: disabled)
+    }
+}
+
+extension View {
+    /// Applies a custom hover effect to the view; an effect that resolves to none paints nothing.
+    @_disfavoredOverload
+    nonisolated public func hoverEffect(_ effect: some CustomHoverEffect, isEnabled: Bool = true) -> some View {
+        let resolved = _resolveHoverEffect(effect)
+        return modifier(_HoverEffectModifier(effect: resolved ?? .automatic, isEnabled: resolved == nil ? false : isEnabled))
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether views here may show hover effects (`hoverEffectDisabled` turns it off).
+    public var isHoverEffectEnabled: Bool {
+        get { self[HoverEffectsEnabledKey.self] }
+        set { self[HoverEffectsEnabledKey.self] = newValue }
+    }
+}
+
 package struct HoverEffectsEnabledKey: EnvironmentKey { package static let defaultValue = true }
 package struct DefaultHoverEffectKey: EnvironmentKey { package static let defaultValue: HoverEffect? = nil }
 

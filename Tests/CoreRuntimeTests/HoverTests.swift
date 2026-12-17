@@ -151,5 +151,52 @@ import SwiftUIWebHeadless
         defaulted.advanceAnimations(elapsed: 0.3)
         #expect(commands(defaulted).contains { $0.hasPrefix("beginShadow") })
     }
+
+    /// Custom hover effects resolve through their bodies to the same looks: a struct whose body
+    /// is the lift lifts, the highlight type tints, and the empty effect or a disabled one paints
+    /// nothing; `isHoverEffectEnabled` reads `hoverEffectDisabled`.
+    @Test func customHoverEffectsResolveToTheLooks() {
+        func painted(_ view: some View) -> [String] {
+            let r = Runtime()
+            r.hostPlatformProfile = .iOS
+            r.textEngine = RecordedTextEngine(entries: [:])
+            r.mount(view)
+            r.layout(in: CGSize(width: 200, height: 100))
+            r.pointerMoved(to: CGPoint(x: 100, y: 50))
+            r.advanceAnimations(elapsed: 0.3)
+            return r.render(scale: 2).commands.map(\.description)
+        }
+        let lifted = painted(Color.blue.frame(width: 60, height: 30).hoverEffect(_RaiseEffect()).position(x: 100, y: 50))
+        #expect(lifted.contains { $0.hasPrefix("beginShadow(#000000@0.2 r=12 dx=0 dy=8") }, "\(lifted)")
+        let tinted = painted(Color.blue.frame(width: 60, height: 30).hoverEffect(HighlightHoverEffect()).position(x: 100, y: 50))
+        #expect(tinted.contains { $0.hasPrefix("fillRRect(66, 31, 68, 38) r=8") }, "\(tinted)")
+        for view in [AnyView(Color.blue.frame(width: 60, height: 30).hoverEffect(EmptyHoverEffect()).position(x: 100, y: 50)),
+                     AnyView(Color.blue.frame(width: 60, height: 30).hoverEffect(LiftHoverEffect().hoverEffectDisabled()).position(x: 100, y: 50)),
+                     AnyView(Color.blue.frame(width: 60, height: 30).hoverEffect(_RaiseEffect(), isEnabled: false).position(x: 100, y: 50))] {
+            let commands = painted(view)
+            #expect(!commands.contains { $0.hasPrefix("fillRRect") || $0.hasPrefix("beginShadow") }, "\(commands)")
+        }
+        let notDisabled = painted(Color.blue.frame(width: 60, height: 30).hoverEffect(AutomaticHoverEffect().hoverEffectDisabled(false)).position(x: 100, y: 50))
+        #expect(notDisabled.contains { $0.hasPrefix("fillRRect(66, 31, 68, 38) r=8") }, "\(notDisabled)")
+        let log = HoverEnabledLog()
+        _ = painted(VStack { _HoverEnabledProbe(log: log, id: 0); _HoverEnabledProbe(log: log, id: 1).hoverEffectDisabled() })
+        #expect(log.seen == [0: true, 1: false])
+    }
+}
+
+private struct _RaiseEffect: CustomHoverEffect {
+    func body(content: Content) -> some CustomHoverEffect { LiftHoverEffect() }
+}
+
+@MainActor private final class HoverEnabledLog { var seen: [Int: Bool] = [:] }
+
+private struct _HoverEnabledProbe: View {
+    let log: HoverEnabledLog
+    let id: Int
+    @Environment(\.isHoverEffectEnabled) private var enabled
+    var body: some View {
+        log.seen[id] = enabled
+        return Color.clear.frame(width: 10, height: 10)
+    }
 }
 #endif

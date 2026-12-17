@@ -384,6 +384,13 @@ public struct TableStyle: Hashable, Sendable {
     public static func bordered(alternatesRowBackgrounds: Bool) -> TableStyle { TableStyle(bordered: true, alternatesRowBackgrounds: alternatesRowBackgrounds) }
 }
 
+/// The inset table style as a type: content inset from the table's edges, banded by default.
+public struct InsetTableStyle: Hashable, Sendable {
+    package let alternatesRowBackgrounds: Bool
+    nonisolated public init() { alternatesRowBackgrounds = true }
+    nonisolated public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
+}
+
 package struct TableStyleKey: EnvironmentKey { package static let defaultValue = TableStyle.automatic }
 package struct TableHeadersKey: EnvironmentKey { package static let defaultValue = Visibility.automatic }
 
@@ -401,6 +408,10 @@ extension EnvironmentValues {
 extension View {
     /// Sets the style for tables within this view (`.inset`, `.bordered`, with or without bands).
     nonisolated public func tableStyle(_ style: TableStyle) -> some View { environment(\._tableStyle, style) }
+    /// Sets the inset style, with or without bands, for tables within this view.
+    nonisolated public func tableStyle(_ style: InsetTableStyle) -> some View {
+        tableStyle(TableStyle.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
+    }
     /// Shows or hides the column headers of tables within this view.
     nonisolated public func tableColumnHeaders(_ visibility: Visibility) -> some View { environment(\._tableHeadersVisibility, visibility) }
 }

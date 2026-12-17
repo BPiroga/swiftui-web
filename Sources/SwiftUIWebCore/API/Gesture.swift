@@ -324,6 +324,10 @@ public struct _SimultaneousValue<F, S> {
     }
 }
 
+extension _SimultaneousValue: Equatable where F: Equatable, S: Equatable {}
+extension _SimultaneousValue: Hashable where F: Hashable, S: Hashable {}
+extension _SimultaneousValue: Sendable where F: Sendable, S: Sendable {}
+
 /// The value of an `ExclusiveGesture`.
 public enum _ExclusiveValue<F, S> {
     case first(F)
@@ -423,6 +427,13 @@ public struct GestureState<Value>: DynamicProperty {
 
     public init(initialValue: Value, reset: @escaping (Value, inout Transaction) -> Void) { self.init(wrappedValue: initialValue, reset: reset) }
 
+    /// Resets to `wrappedValue` under `resetTransaction`.
+    public init(wrappedValue: Value, resetTransaction: Transaction) {
+        self.init(wrappedValue: wrappedValue, reset: { _, transaction in transaction = resetTransaction })
+    }
+
+    public init(initialValue: Value, resetTransaction: Transaction) { self.init(wrappedValue: initialValue, resetTransaction: resetTransaction) }
+
     public var wrappedValue: Value { state.wrappedValue }
     public var projectedValue: GestureState<Value> { self }
 
@@ -436,6 +447,18 @@ public struct GestureState<Value>: DynamicProperty {
         var transaction = Transaction()
         resetTransaction?(state.wrappedValue, &transaction)
         withTransaction(transaction) { state.wrappedValue = resetValue }
+    }
+}
+
+extension GestureState where Value: ExpressibleByNilLiteral {
+    /// Starts at nil and resets to nil under `resetTransaction`.
+    public init(resetTransaction: Transaction = Transaction()) {
+        self.init(wrappedValue: nil, resetTransaction: resetTransaction)
+    }
+
+    /// Starts at nil and resets to nil under the transaction `reset` sets.
+    public init(reset: @escaping (Value, inout Transaction) -> Void) {
+        self.init(wrappedValue: nil, reset: reset)
     }
 }
 

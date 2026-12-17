@@ -137,6 +137,7 @@ import WebCombine
         runtime.layout(in: CGSize(width: 300, height: 200))
         #expect(texts(runtime).contains("4 XL dark") && runtime.navigationTitle == "Old")
         #expect(ContentSizeCategory.accessibilityLarge.isAccessibilityCategory && ContentSizeCategory.small < .large)
+        #expect(ContentSizeCategory.large <= .large && ContentSizeCategory.extraLarge > .large && ContentSizeCategory.large >= .small && !(ContentSizeCategory.small >= .large))
     }
 
     /// The value alerts and action sheets of iOS 13 present as the current alert and dialog.
