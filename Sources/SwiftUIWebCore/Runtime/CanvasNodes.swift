@@ -41,7 +41,7 @@ package final class CanvasNode<Symbols: View>: LeafNode<Canvas<Symbols>> {
         recorder.symbols = taggedSymbols
         var graphics = GraphicsContext(recorder: recorder)
         graphics.translateBy(x: bounds.minX, y: bounds.minY)
-        let renderer = view.renderer
+        let renderer = view._renderer
         _trackingObservation(for: self) { renderer.draw(&graphics, bounds.size) }
         guard !recorder.list.commands.isEmpty else { return }
         list.append(.save)

@@ -4,11 +4,14 @@
 /// canvas's coordinate space: paths are filled and stroked with colours, text is laid out with
 /// the environment's font, and the context's transform, opacity and clip apply to what follows.
 public struct Canvas<Symbols: View>: View {
-    package let renderer: _CanvasRenderer
-    package let opaque: Bool
-    package let colorMode: ColorRenderingMode
-    package let rendersAsynchronously: Bool
-    package let symbols: Symbols
+    package var _renderer: _CanvasRenderer
+    package var opaque: Bool
+    /// The working colour space and storage format of the drawing (accepted: a page draws in sRGB).
+    public var colorMode: ColorRenderingMode
+    /// Whether the canvas may draw off the main thread (accepted: the page draws it in place).
+    public var rendersAsynchronously: Bool
+    /// The views the renderer can draw by tag (`resolveSymbol(id:)`).
+    public var symbols: Symbols
     /// Whether the drawing is clipped to the canvas's bounds (a chart's axis labels spill over
     /// its edges, as Swift Charts' do).
     package var clipsToBounds = true
@@ -16,11 +19,23 @@ public struct Canvas<Symbols: View>: View {
     /// Creates and configures a canvas.
     public init(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, rendersAsynchronously: Bool = false,
                 renderer: @escaping (inout GraphicsContext, CGSize) -> Void, @ViewBuilder symbols: () -> Symbols) {
-        self.renderer = _CanvasRenderer(renderer)
+        self._renderer = _CanvasRenderer(renderer)
         self.opaque = opaque
         self.colorMode = colorMode
         self.rendersAsynchronously = rendersAsynchronously
         self.symbols = symbols()
+    }
+
+    /// The drawing closure.
+    public var renderer: (inout GraphicsContext, CGSize) -> Void {
+        get { _renderer.draw }
+        set { _renderer = _CanvasRenderer(newValue) }
+    }
+
+    /// Whether the canvas is fully opaque (accepted: the drawing paints over what's behind it).
+    public var isOpaque: Bool {
+        get { opaque }
+        set { opaque = newValue }
     }
 
     public typealias Body = Never

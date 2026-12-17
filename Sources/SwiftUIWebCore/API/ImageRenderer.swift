@@ -27,6 +27,11 @@ public final class ImageRenderer<Content: View>: WebCombine.ObservableObject {
     public var isOpaque = false { willSet { objectWillChange.send() } }
     /// The working colour space and storage format.
     public var colorMode: ColorRenderingMode = .nonLinear { willSet { objectWillChange.send() } }
+    /// The most dynamic range the image may use (accepted: the recording is standard range).
+    public var allowedDynamicRange: Image.DynamicRange = .standard { willSet { objectWillChange.send() } }
+    /// Whether the renderer announces changes to observable state its content read (accepted:
+    /// the renderer redraws on demand).
+    public var isObservationEnabled = true { willSet { objectWillChange.send() } }
 
     /// Creates a renderer for the view.
     public init(content view: Content) {

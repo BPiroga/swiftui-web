@@ -668,6 +668,7 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
             }
+            guard environment._sliderThumbVisibility != .hidden else { return }
             let knobSize = PlatformMetrics.sliderKnobSize
             let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
             list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1.5).insetBy(dx: -1, dy: -1), cornerRadius: knob.height / 2 + 1,
@@ -691,6 +692,8 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
                 }
             }
         }
+        // `sliderThumbVisibility(.hidden)`: the track and its fill with no knob.
+        guard environment._sliderThumbVisibility != .hidden else { return }
         let knobSize = PlatformMetrics.sliderKnobSize
         let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.minY + (bounds.height - knobSize.height) / 2, width: knobSize.width, height: knobSize.height)
         if enabled {

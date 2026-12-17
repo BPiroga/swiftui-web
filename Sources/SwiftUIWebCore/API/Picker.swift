@@ -413,6 +413,17 @@ public struct NavigationLinkPickerStyle: PickerStyle {
     public var _kind: _PickerStyleKind { .menu }
 }
 
+/// A picker style that shows the options in a scrolling wheel (iOS); the options open as a
+/// menu here, as `menu` shows them.
+public struct WheelPickerStyle: PickerStyle {
+    public init() {}
+    public var _kind: _PickerStyleKind { .menu }
+}
+
+extension PickerStyle where Self == WheelPickerStyle {
+    public static var wheel: WheelPickerStyle { WheelPickerStyle() }
+}
+
 extension PickerStyle where Self == DefaultPickerStyle {
     public static var automatic: DefaultPickerStyle { DefaultPickerStyle() }
 }

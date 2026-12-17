@@ -445,3 +445,34 @@ extension View {
     /// Accepted without effect (iOS 26: the field never minimises here).
     nonisolated public func searchToolbarBehavior(_ behavior: SearchToolbarBehavior) -> some View { self }
 }
+
+// MARK: - Dictation
+
+/// What starts dictation in a search field's microphone.
+public struct TextInputDictationActivation: Equatable, Sendable {
+    private enum Kind: Equatable, Sendable { case onSelect, onLook }
+    private let kind: Kind
+    /// Dictation starts when someone selects the microphone.
+    public static let onSelect = TextInputDictationActivation(kind: .onSelect)
+    /// Dictation starts when someone selects the microphone or looks at the field (visionOS).
+    public static let onLook = TextInputDictationActivation(kind: .onLook)
+}
+
+/// Whether a search field offers dictation, and what starts it.
+public struct TextInputDictationBehavior: Equatable, Sendable {
+    private enum Kind: Equatable, Sendable { case automatic, inline(TextInputDictationActivation), prevent }
+    private let kind: Kind
+    /// The platform's own behavior.
+    public static let automatic = TextInputDictationBehavior(kind: .automatic)
+    /// No dictation microphone in the field.
+    public static let preventDictation = TextInputDictationBehavior(kind: .prevent)
+    /// A dictation microphone in the field, started by `activation`.
+    public static func inline(activation: TextInputDictationActivation) -> TextInputDictationBehavior {
+        TextInputDictationBehavior(kind: .inline(activation))
+    }
+}
+
+extension View {
+    /// Sets how search fields offer dictation (accepted: the browser's field has no microphone).
+    nonisolated public func searchDictationBehavior(_ dictationBehavior: TextInputDictationBehavior) -> some View { self }
+}
