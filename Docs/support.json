@@ -919,9 +919,9 @@
           "noFixture": "AppAPIGapsTests; the label itself is label/basic."
         },
         {
-          "api": "Liquid Glass: glassEffect / backgroundExtensionEffect / GlassEffectContainer / buttonStyle(.glass, .glass(_:), .glassProminent) / Material (ultraThin through ultraThick, bar)",
+          "api": "Liquid Glass: glassEffect / DefaultGlassEffectShape / backgroundExtensionEffect / GlassEffectContainer / buttonStyle(.glass, .glass(_:), .glassProminent) / Material (ultraThin through ultraThick, bar)",
           "status": "partial",
-          "notes": "Glass draws as a tinted material in its shape; the glass button styles are primitive styles, as Apple's are, drawing their button bordered or prominent; Material's own spellings (Material.regular) beside the ShapeStyle ones (2026-11-18); backgroundExtensionEffect draws the view as it is, since a page has no safe area for its mirrored copies (2026-12-15)",
+          "notes": "Glass draws as a tinted material in its shape; the glass button styles are primitive styles, as Apple's are, drawing their button bordered or prominent; Material's own spellings (Material.regular) beside the ShapeStyle ones (2026-11-18); backgroundExtensionEffect draws the view as it is, since a page has no safe area for its mirrored copies (2026-12-15); DefaultGlassEffectShape is the capsule glassEffect(_:) draws in (2026-12-17)",
           "noFixture": "EverydayAPITests and HarbourSwiftUIGapsTests; the drawn button is button/basic."
         }
       ]
@@ -1338,9 +1338,9 @@
           ]
         },
         {
-          "api": "safeAreaInset / safeAreaPadding / ignoresSafeArea / edgesIgnoringSafeArea",
+          "api": "safeAreaInset / safeAreaPadding / ignoresSafeArea / edgesIgnoringSafeArea / containerCornerOffset",
           "status": "full",
-          "notes": "The modifiers create a safe area: plain content is laid out inside it (inset length + 8 pt spacing), scroll views keep their frame, inset their content and stop their indicators at the inset, ignoresSafeArea extends where the view's edge touches the safe boundary (through frames and padding on other edges, by geometry: ios/representable/safearea-rule); on a list every element gets an inset view of its own; an iOS navigation bar and a UIHostingController's bars are safe areas too. A browser window has none, and no keyboard region (the viewport shrinks instead)",
+          "notes": "The modifiers create a safe area: plain content is laid out inside it (inset length + 8 pt spacing), scroll views keep their frame, inset their content and stop their indicators at the inset, ignoresSafeArea extends where the view's edge touches the safe boundary (through frames and padding on other edges, by geometry: ios/representable/safearea-rule); on a list every element gets an inset view of its own; an iOS navigation bar and a UIHostingController's bars are safe areas too. A browser window has none, and no keyboard region (the viewport shrinks instead); containerCornerOffset keeps the view in place, since a page has no corner insets (2026-12-17)",
           "fixtures": [
             "position/safe-area",
             "position/safe-area-padding",
@@ -1388,9 +1388,9 @@
           ]
         },
         {
-          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility",
+          "api": "textSelection / textScale / textSelectionAffinity / writingToolsBehavior / writingToolsAffordanceVisibility / textVariant (TextVariantPreference)",
           "status": "partial",
-          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12)",
+          "notes": "textScale(.secondary) measured with a TextRenderer: point size and tracking per weight (0.8 of the size up to 17 pt, fading to 0.46 at 70; regular tracking 0.25), line height unchanged, serif/monospaced unscaled; the recorded engine is exact (Tier A/C on textscale/*), browsers approximate the heavier scaled face with letter spacing; textSelection(.enabled): the I-beam, drag selection over the painted text with a highlight, ⌘C to the pasteboard and the host clipboard, a press elsewhere clears (2026-10-11; TextSelectionTests, the text-selection browser probe). Open: double/triple-click word and line selection, keyboard extension (Docs/elements/TextScale.md); textSelectionAffinity and writingToolsBehavior are kept in the environment for views that read them; the page has no Writing Tools (2026-12-12); textVariant is accepted and text draws its widest variant, as .fixed asks (2026-12-17)",
           "fixtures": [
             "textscale/selection",
             "textscale/styles",
@@ -1438,9 +1438,9 @@
           "noFixture": "Pure motion maths: SpringTests checks the solutions against the equation of motion and Apple's documented relations."
         },
         {
-          "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:)",
+          "api": "CustomAnimation / Animation(_:) / AnimationContext / AnimationState / AnimationStateKey / AnimatableValues / @Animatable / @AnimatableIgnored / animation(_:body:) / transaction(_:body:)",
           "status": "partial",
-          "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather).",
+          "notes": "A custom animation runs as the curve of the change: its value over a unit change, frame by frame, until it returns nil (at most ten seconds); each frame starts from a fresh context, so state it keeps in the context does not carry between frames, and shouldMerge is asked but changes nothing. Animation.animate, velocity and shouldMerge let a custom animation run a built-in one. AnimatableValues adds, scales and compares its values; @Animatable makes the stored var properties (not constants, wrapped or @AnimatableIgnored ones) the animatable data. animation(_:body:) animates every change below it with the animation, not only the body's modifiers (pf-everyday 2026-11-30, OscarWeather). transaction(_:body:) applies its transaction the same way (2026-12-17).",
           "noFixture": "Motion between two stills; CustomAnimationTests hold its frames on the headless clock."
         },
         {

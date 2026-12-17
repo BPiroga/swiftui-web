@@ -85,6 +85,24 @@ private struct Probe: View {
         #expect(runtime.probeFrames["next"] == CGRect(x: 80, y: 50, width: 40, height: 20))
     }
 
+    @Test func cornerOffsetAndDefaultGlassShapeKeepTheViewsFrame() {
+        let runtime = Runtime()
+        runtime.mount(VStack(spacing: 0) {
+            Color.red.frame(width: 40, height: 20).containerCornerOffset([.top, .leading], sizeToFit: true)._probe("offset")
+            Color.blue.frame(width: 40, height: 20).glassEffect(.regular, in: DefaultGlassEffectShape())._probe("glass")
+        })
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(runtime.probeFrames["offset"] == CGRect(x: 80, y: 30, width: 40, height: 20))
+        #expect(runtime.probeFrames["glass"] == CGRect(x: 80, y: 50, width: 40, height: 20))
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
+        #expect(DefaultGlassEffectShape().path(in: rect).boundingRect == Capsule().path(in: rect).boundingRect)
+    }
+
+    @Test func textVariantsKeepTheWidestText() {
+        #expect(Text("Fifteen minutes").textVariant(.sizeDependent).resolvedString == "Fifteen minutes")
+        #expect(Text("Fifteen minutes").textVariant(.fixed).resolvedString == "Fifteen minutes")
+    }
+
     @Test func variableValueImageForms() {
         let labeled = Image("gauge", variableValue: 0.5, label: Text("Level"))
         #expect(labeled._accessibilityName == "Level")
