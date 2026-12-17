@@ -13,14 +13,34 @@ public struct Form<Content: View>: View {
     }
 
     @Environment(\.formStyle) private var style
-    @Environment(\.platformProfile) private var platform
 
     public var body: some View {
+        if let kind = style._kind {
+            _FormBody(content: content, kind: kind)
+        } else {
+            // A custom style lays the form out from its configuration.
+            style._makeBodyErased(FormStyleConfiguration(content: .init(view: AnyView(content))))
+        }
+    }
+}
+
+/// A built-in form: an inset grouped list on iOS, the measured columns or grouped layout on macOS.
+package struct _FormBody<Content: View>: View {
+    package let content: Content
+    package let kind: _FormStyleKind
+    @Environment(\.platformProfile) private var platform
+
+    package init(content: Content, kind: _FormStyleKind) {
+        self.content = content
+        self.kind = kind
+    }
+
+    package var body: some View {
         if platform.isIOS {
             // iOS: a form is an inset grouped list; its rows lay out as they would in any list.
             List { content }.listStyle(.insetGrouped)
         } else {
-            _MacForm(content: content, kind: style._kind)
+            _MacForm(content: content, kind: kind)
         }
     }
 }
@@ -66,29 +86,72 @@ public enum _FormStyleKind: Sendable {
     case columns, grouped
 }
 
+/// The properties of a form instance.
+public struct FormStyleConfiguration {
+    /// A type-erased content of a form.
+    public struct Content {
+        package let view: AnyView
+        package init(view: AnyView) { self.view = view }
+    }
+
+    /// A view that is the content of the form.
+    public let content: FormStyleConfiguration.Content
+
+    package init(content: FormStyleConfiguration.Content) { self.content = content }
+}
+
+extension FormStyleConfiguration.Content: View {
+    public var body: some View { view }
+}
+
 /// The appearance and behavior of a form.
 @MainActor @preconcurrency
-public protocol FormStyle: Sendable {
-    var _kind: _FormStyleKind { get }
+public protocol FormStyle {
+    /// A view that represents the appearance and interaction of a form.
+    associatedtype Body: View
+    /// Creates a view that represents the body of a form.
+    @ViewBuilder func makeBody(configuration: Self.Configuration) -> Self.Body
+    /// The properties of a form instance.
+    typealias Configuration = FormStyleConfiguration
+    /// The built-in layout this style stands for (nil for a custom style).
+    var _kind: _FormStyleKind? { get }
+}
+
+extension FormStyle {
+    public var _kind: _FormStyleKind? { nil }
+
+    @MainActor
+    package func _makeBodyErased(_ configuration: Configuration) -> AnyView {
+        AnyView(makeBody(configuration: configuration))
+    }
 }
 
 /// The default form style (`.columns` on macOS).
 public struct AutomaticFormStyle: FormStyle {
     public init() {}
-    public var _kind: _FormStyleKind { .columns }
+    public var _kind: _FormStyleKind? { .columns }
+    public func makeBody(configuration: Configuration) -> some View {
+        _FormBody(content: configuration.content, kind: .columns)
+    }
 }
 
 /// A non-scrolling form style with a trailing aligned column of labels next to a leading
 /// aligned column of values.
 public struct ColumnsFormStyle: FormStyle {
     public init() {}
-    public var _kind: _FormStyleKind { .columns }
+    public var _kind: _FormStyleKind? { .columns }
+    public func makeBody(configuration: Configuration) -> some View {
+        _FormBody(content: configuration.content, kind: .columns)
+    }
 }
 
 /// A form style with grouped rows.
 public struct GroupedFormStyle: FormStyle {
     public init() {}
-    public var _kind: _FormStyleKind { .grouped }
+    public var _kind: _FormStyleKind? { .grouped }
+    public func makeBody(configuration: Configuration) -> some View {
+        _FormBody(content: configuration.content, kind: .grouped)
+    }
 }
 
 extension FormStyle where Self == AutomaticFormStyle {
@@ -102,7 +165,7 @@ extension FormStyle where Self == GroupedFormStyle {
 }
 
 package struct FormStyleKey: EnvironmentKey {
-    package static let defaultValue: any FormStyle = MainActor.assumeIsolated { AutomaticFormStyle() }
+    package nonisolated(unsafe) static let defaultValue: any FormStyle = MainActor.assumeIsolated { AutomaticFormStyle() }
 }
 
 package struct InFormKey: EnvironmentKey {
