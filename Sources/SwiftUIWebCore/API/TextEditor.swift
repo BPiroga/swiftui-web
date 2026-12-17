@@ -6,12 +6,14 @@ import WebFoundation
 
 /// The selected text of an editor (`TextEditor(text:selection:)`): a range of the text, or an
 /// insertion point (an empty range).
-public struct TextSelection: Equatable, Sendable {
-    public enum Indices: Equatable, Sendable {
+public struct TextSelection: Hashable, Sendable {
+    public enum Indices: Hashable, Sendable {
         case selection(Range<String.Index>)
         case multiSelection([Range<String.Index>])
     }
     public var indices: Indices
+    /// Which side of a line break an insertion point sits on (kept; the page's input places it).
+    public var affinity: TextSelectionAffinity = .automatic
 
     public init(range: Range<String.Index>) { indices = .selection(range) }
     public init(insertionPoint: String.Index) { indices = .selection(insertionPoint..<insertionPoint) }

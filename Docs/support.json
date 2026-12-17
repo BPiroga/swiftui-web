@@ -367,9 +367,9 @@
           ]
         },
         {
-          "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / GraphicsContext.ResolvedText",
+          "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / GraphicsContext.ResolvedText / Canvas properties (renderer, isOpaque, colorMode, rendersAsynchronously, symbols)",
           "status": "partial",
-          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown.",
+          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown. A canvas's renderer, isOpaque, colorMode, rendersAsynchronously and symbols read and write as properties, and a renderer set through the property is the one that draws (2026-12-17).",
           "fixtures": [
             "canvas/basic",
             "canvas/sizing",
@@ -455,9 +455,9 @@
           "noFixture": "Draws the graphical DatePicker's calendar, which has fixtures; ReferenceDocumentTests exercises paging, toggling and the bounds."
         },
         {
-          "api": "TextEditor(text:) / TextEditorStyle (automatic, plain) / textEditorStyle / scrollContentBackground",
+          "api": "TextEditor(text:) / TextEditorStyle (automatic, plain) / textEditorStyle / scrollContentBackground / TextSelection.affinity / TextSelection Hashable",
           "status": "full",
-          "notes": "The macOS text view: fills its proposal, white background (removable), black text 5 pt in with the text view's 12 pt pitch for 13 pt and the line spacing, font and colour modifiers; editing through the host's multi-line input (a textarea in the browser, typing natively); NSTextView's tighter letter spacing is not reproduced, no find/replace or selection binding Selection binding both ways, findNavigator (a measured 32 pt bar with approximate control looks, highlighted matches, next/previous, Done, Replace), findDisabled/replaceDisabled, wheel and host scrolling of long content, lineLimit measured as no effect (2026-10-11). Open: writingToolsBehavior, NSTextView spacing parity",
+          "notes": "The macOS text view: fills its proposal, white background (removable), black text 5 pt in with the text view's 12 pt pitch for 13 pt and the line spacing, font and colour modifiers; editing through the host's multi-line input (a textarea in the browser, typing natively); NSTextView's tighter letter spacing is not reproduced, no find/replace or selection binding Selection binding both ways, findNavigator (a measured 32 pt bar with approximate control looks, highlighted matches, next/previous, Done, Replace), findDisabled/replaceDisabled, wheel and host scrolling of long content, lineLimit measured as no effect (2026-10-11). Open: writingToolsBehavior, NSTextView spacing parity TextSelection is Hashable and keeps an affinity (automatic by default; the input places the caret itself) (2026-12-17).",
           "fixtures": [
             "texteditor/corners",
             "texteditor/basic",
@@ -843,9 +843,9 @@
           ]
         },
         {
-          "api": "Image(size:label:renderer:) / Image(nsImage:) / Image(cgImage...)",
+          "api": "Image(size:label:renderer:) / Image(nsImage:) / Image(cgImage...) / ImageRenderer.allowedDynamicRange / isObservationEnabled",
           "status": "partial",
-          "notes": "Image(size:label:renderer:) draws its GraphicsContext closure at paint time scaled into the frame, a template takes the foreground colour (image/corners, 2026-10-11). Image(_:scale:orientation:label:) and Image(decorative:scale:orientation:) show a CGImage through a UIImage of it, turned by the orientation, and ImageRenderer.cgImage is a recording of the content at the renderer's scale (RepresentableTests, 2026-11-17); no NSImage on wasm",
+          "notes": "Image(size:label:renderer:) draws its GraphicsContext closure at paint time scaled into the frame, a template takes the foreground colour (image/corners, 2026-10-11). Image(_:scale:orientation:label:) and Image(decorative:scale:orientation:) show a CGImage through a UIImage of it, turned by the orientation, and ImageRenderer.cgImage is a recording of the content at the renderer's scale (RepresentableTests, 2026-11-17); no NSImage on wasm; ImageRenderer.allowedDynamicRange and isObservationEnabled are kept and announce their changes (2026-12-17)",
           "fixtures": [
             "image/corners"
           ]
