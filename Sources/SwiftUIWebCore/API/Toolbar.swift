@@ -357,6 +357,17 @@ extension View {
         modifier(_ToolbarBackgroundModifier(style: nil, visibility: visibility, bars: bars.isEmpty ? [.automatic] : bars))
     }
 
+    /// Hides or shows the bars' backgrounds, as `toolbarBackground(_:for:)` with a visibility.
+    nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+        modifier(_ToolbarBackgroundModifier(style: nil, visibility: visibility, bars: bars.isEmpty ? [.automatic] : bars))
+    }
+
+    /// Prefers a colour scheme for the bars' items (accepted: the bars draw their items in the
+    /// window's own scheme).
+    nonisolated public func toolbarColorScheme(_ colorScheme: ColorScheme?, for bars: ToolbarPlacement...) -> some View {
+        self
+    }
+
     /// Sets the toolbar's role: `.editor` leads with the title (macOS), the others keep the
     /// navigation items first.
     nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View {

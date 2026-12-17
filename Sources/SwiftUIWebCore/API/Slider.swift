@@ -268,3 +268,25 @@ public struct _SliderTrack: View {
         SliderTrackNode(context)
     }
 }
+
+// MARK: - Thumb visibility
+
+package struct SliderThumbVisibilityKey: EnvironmentKey {
+    package static let defaultValue: Visibility = .automatic
+}
+
+extension EnvironmentValues {
+    /// Whether sliders draw their knob (`sliderThumbVisibility`); hidden leaves the track and fill.
+    package var _sliderThumbVisibility: Visibility {
+        get { self[SliderThumbVisibilityKey.self] }
+        set { self[SliderThumbVisibilityKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Sets the thumb visibility for sliders within this view: hidden draws the track and its
+    /// fill with no knob, and the track still takes presses and drags.
+    nonisolated public func sliderThumbVisibility(_ visibility: Visibility) -> some View {
+        environment(\._sliderThumbVisibility, visibility)
+    }
+}

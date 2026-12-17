@@ -11,6 +11,10 @@ extension View {
     /// visionOS the window controls): nothing to hide on a page.
     nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
 
+    /// Lets the app's own gestures at `edges` come before the system's (the home indicator's
+    /// swipe): a page's edges have no system gesture to defer.
+    nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
+
     /// Sets the visibility of the status bar: `statusBarHidden(_:)` with its older name.
     @available(*, deprecated, renamed: "statusBarHidden(_:)")
     nonisolated public func statusBar(hidden: Bool) -> some View { statusBarHidden(hidden) }

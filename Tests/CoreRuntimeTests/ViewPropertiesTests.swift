@@ -50,5 +50,27 @@ import SwiftUIWebHeadless
         #expect(selection != again)
         #expect(Set([again, again, TextSelection(range: text.startIndex..<text.endIndex)]).count == 2)
     }
+
+    /// A hidden thumb leaves the track and fill but draws no knob; the bar, picker, search and
+    /// gesture modifiers build and keep the view.
+    @Test func sliderThumbAndBarOptions() {
+        func draw(_ view: some View) -> [String] {
+            let runtime = Runtime()
+            runtime.textEngine = RecordedTextEngine(entries: [:])
+            runtime.mount(view.frame(width: 200, height: 40))
+            runtime.layout(in: CGSize(width: 200, height: 40))
+            return runtime.render(scale: 2).commands.map(\.description)
+        }
+        let shown = draw(Slider(value: .constant(0.5)) { Text("Level") }.labelsHidden())
+        let hidden = draw(Slider(value: .constant(0.5)) { Text("Level") }.labelsHidden().sliderThumbVisibility(.hidden))
+        #expect(hidden.count < shown.count, "\(shown) vs \(hidden)")
+        #expect(draw(Slider(value: .constant(0.5)).sliderThumbVisibility(.visible)) == draw(Slider(value: .constant(0.5))))
+
+        let plain = draw(Color.blue)
+        #expect(draw(Color.blue.toolbarColorScheme(.dark, for: .navigationBar).toolbarBackgroundVisibility(.visible, for: .navigationBar)
+            .searchDictationBehavior(.inline(activation: .onSelect)).defersSystemGestures(on: .bottom).pickerStyle(.wheel)) == plain)
+        #expect(TextInputDictationBehavior.inline(activation: .onLook) != .inline(activation: .onSelect))
+        #expect(TextInputDictationBehavior.automatic != .preventDictation)
+    }
 }
 #endif
