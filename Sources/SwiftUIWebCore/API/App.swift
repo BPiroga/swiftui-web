@@ -377,6 +377,29 @@ extension Scene {
 
     /// Specifies the external events this scene handles (accepted: one window takes them all).
     public func handlesExternalEvents(matching conditions: Set<String>) -> some Scene { self }
+
+    /// Transforms the environment value of the key path for every window's root.
+    public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some Scene {
+        nonisolated(unsafe) let keyPath = keyPath
+        nonisolated(unsafe) let transform = transform
+        return _wrappingRoots { AnyView($0.transformEnvironment(keyPath, transform: transform)) }
+    }
+
+    /// Takes out the menus this scene's `commands` added.
+    public func commandsRemoved() -> some Scene {
+        _ModifiedScene(base: self) { $0.commands = [] }
+    }
+
+    /// Replaces the menus this scene's `commands` added with `content`'s.
+    public func commandsReplaced<C: Commands>(@CommandsBuilder content: () -> C) -> some Scene {
+        let menus = content()._commandMenus
+        return _ModifiedScene(base: self) { $0.commands = menus }
+    }
+
+    /// The system overlays' visibility for the scene's windows (accepted: a page shows none).
+    public func persistentSystemOverlays(_ visibility: Visibility) -> some Scene {
+        _ModifiedScene(base: self) { _ in }
+    }
 }
 
 @MainActor @preconcurrency

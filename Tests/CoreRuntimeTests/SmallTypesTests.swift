@@ -26,6 +26,17 @@ private struct AnyPreviews: PreviewProvider {
     static var previews: some View { Text("Any") }
 }
 
+@MainActor private final class Seen { var lineLimit: Int?? }
+
+private struct LineLimitProbe: View {
+    let seen: Seen
+    @Environment(\.lineLimit) private var lineLimit
+    var body: some View {
+        seen.lineLimit = .some(lineLimit)
+        return Color.clear
+    }
+}
+
 @Suite @MainActor struct SmallTypesTests {
     @Test func gestureStateResetTransactions() {
         let animated = GestureState(wrappedValue: 3, resetTransaction: Transaction(animation: .default))
@@ -61,6 +72,28 @@ private struct AnyPreviews: PreviewProvider {
         second.mount(TableStyleProbe(log: banded).tableStyle(InsetTableStyle()))
         second.layout(in: CGSize(width: 100, height: 100))
         #expect(banded.style == TableStyle.inset)
+    }
+
+    /// Scene commands can be taken out or replaced; a scene's transformEnvironment reaches the
+    /// windows' roots; DefaultToolbarItem adds no item; TypedPayloadError is hashable.
+    @Test func sceneCommandsEnvironmentAndSystemItems() {
+        let base = WindowGroup { Color.clear }.commands { CommandMenu("Edit A") { Button("x") {} } }
+        let removed = base.commandsRemoved()
+        #expect(type(of: removed)._windows(of: removed).first?.commands.isEmpty == true)
+        let replaced = base.commandsReplaced { CommandMenu("Edit B") { Button("y") {} } }
+        #expect(type(of: replaced)._windows(of: replaced).first?.commands.map(\.title) == ["Edit B"])
+        let seen = Seen()
+        let scene = WindowGroup { LineLimitProbe(seen: seen) }
+            .transformEnvironment(\.lineLimit) { $0 = ($0 ?? 0) + 3 }
+            .persistentSystemOverlays(.hidden)
+        let runtime = Runtime()
+        runtime.installWindows(type(of: scene)._windows(of: scene))
+        runtime.mount(type(of: scene)._windows(of: scene)[0].make(nil))
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        #expect(seen.lineLimit == .some(3))
+        #expect(DefaultToolbarItem(kind: .search, placement: .bottomBar)._toolbarItems.isEmpty)
+        #expect(ToolbarDefaultItemKind.search != .title)
+        #expect(Set<NSUserActivity.TypedPayloadError>([.invalidContent, .encodingError, .invalidContent]).count == 2)
     }
 
     @Test func simultaneousValuesAreHashable() {

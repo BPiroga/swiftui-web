@@ -245,6 +245,25 @@ public struct ToolbarDefaultItemKind: Hashable, Sendable {
     public static let sidebarToggle = ToolbarDefaultItemKind(name: "sidebarToggle")
     /// The window's title.
     public static let title = ToolbarDefaultItemKind(name: "title")
+    /// The search field a `searchable` modifier adds.
+    public static let search = ToolbarDefaultItemKind(name: "search")
+}
+
+/// Places a system item (the search field, the sidebar toggle) in a toolbar. The runtime's bar
+/// puts those items in their own places, so this adds no item.
+public struct DefaultToolbarItem: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    package let kind: ToolbarDefaultItemKind
+    package let placement: ToolbarItemPlacement
+
+    /// A system item of the kind at the placement.
+    public init(kind: ToolbarDefaultItemKind, placement: ToolbarItemPlacement = .automatic) {
+        self.kind = kind
+        self.placement = placement
+    }
+
+    public var body: Never { return fatalError("DefaultToolbarItem has no body") }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
 }
 
 /// Takes a default item out of the window toolbar while mounted (`toolbar(removing:)`).

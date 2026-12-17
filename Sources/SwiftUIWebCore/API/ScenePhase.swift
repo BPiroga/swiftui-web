@@ -104,3 +104,13 @@ extension View {
         modifier(_OnContinueUserActivityModifier(activityType: activityType, action: action))
     }
 }
+
+extension NSUserActivity {
+    /// Why a typed payload couldn't be read or written.
+    public enum TypedPayloadError: Error, Hashable, Sendable {
+        /// The activity's content doesn't decode as the payload type.
+        case invalidContent
+        /// The payload couldn't be encoded.
+        case encodingError
+    }
+}
