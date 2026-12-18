@@ -60,6 +60,8 @@ public struct SearchSuggestionsPlacement: Hashable, Sendable {
     public static let content = SearchSuggestionsPlacement(name: "content")
 
     public struct Set: OptionSet, Sendable {
+        public typealias Element = Set
+        public typealias ArrayLiteralElement = Set
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
         public static let menu = Set(rawValue: 1)

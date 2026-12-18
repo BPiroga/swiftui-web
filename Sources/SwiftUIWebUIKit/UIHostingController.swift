@@ -9,6 +9,8 @@ import UIKitWebCore
 
 /// Options for how a hosting controller tracks its content's size.
 public struct UIHostingControllerSizingOptions: OptionSet, Sendable {
+    public typealias Element = UIHostingControllerSizingOptions
+    public typealias ArrayLiteralElement = UIHostingControllerSizingOptions
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let preferredContentSize = UIHostingControllerSizingOptions(rawValue: 1)

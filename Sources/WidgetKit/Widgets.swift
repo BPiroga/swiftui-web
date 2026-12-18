@@ -44,8 +44,30 @@ public enum WidgetBundleBuilder {
     public static func buildBlock<each W: Widget>(_ widgets: repeat each W) -> _WidgetBundleContent<repeat each W> {
         _WidgetBundleContent()
     }
+    /// An empty bundle, `{ }`.
+    public static func buildBlock() -> _EmptyWidgetBundle {
+        _EmptyWidgetBundle()
+    }
     public static func buildExpression<W: Widget>(_ widget: W) -> W { widget }
     public static func buildLimitedAvailability<W: Widget>(_ widget: W) -> W { widget }
+    /// A widget listed under `if #available`: there when the check passes (here, always).
+    public static func buildOptional<W: Widget>(_ widget: W?) -> _OptionalWidget<W> {
+        _OptionalWidget(widget: widget)
+    }
+}
+
+/// The widgets of an empty bundle: none.
+public struct _EmptyWidgetBundle: Widget {
+    nonisolated public init() {}
+    public var body: EmptyWidgetConfiguration { EmptyWidgetConfiguration() }
+}
+
+/// A widget a bundle lists under an availability check.
+public struct _OptionalWidget<W: Widget>: Widget {
+    package let widget: W?
+    nonisolated package init(widget: W?) { self.widget = widget }
+    nonisolated public init() { widget = nil }
+    public var body: EmptyWidgetConfiguration { EmptyWidgetConfiguration() }
 }
 
 /// The widgets a bundle lists (they are made again when asked for, as each is a value).

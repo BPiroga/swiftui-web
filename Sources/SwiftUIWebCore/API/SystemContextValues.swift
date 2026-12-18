@@ -254,6 +254,8 @@ extension View {
 
 /// Options for an item of a customizable toolbar.
 public struct ToolbarCustomizationOptions: OptionSet, Sendable {
+    public typealias Element = ToolbarCustomizationOptions
+    public typealias ArrayLiteralElement = ToolbarCustomizationOptions
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     /// The item stays available in the overflow menu when the user removes it from the bar.
