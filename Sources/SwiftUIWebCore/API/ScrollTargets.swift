@@ -535,6 +535,23 @@ public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
         self.anchor = anchor
     }
 
+    /// Aligns views to `anchor` of the visible region, with the automatic limit.
+    public init(anchor: UnitPoint?) {
+        self.init(limitBehavior: .automatic, anchor: anchor)
+    }
+
+    /// The behavior limits a scroll to a nearby view when its limit applies: always for the
+    /// limited behaviors, and in a compact horizontal size class for the automatic one.
+    public func properties(context: ScrollTargetBehaviorPropertiesContext) -> ScrollTargetBehaviorProperties {
+        var properties = ScrollTargetBehaviorProperties()
+        switch limitBehavior.role {
+        case .automatic: properties.limitsScrolls = context.environment.horizontalSizeClass == .compact
+        case .always, .alwaysByOne, .alwaysByFew: properties.limitsScrolls = true
+        case .never: properties.limitsScrolls = false
+        }
+        return properties
+    }
+
     public func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext) {
         guard !context.targets.isEmpty else { return }
         let limit: Int?

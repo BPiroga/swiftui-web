@@ -66,6 +66,14 @@ extension View {
 
 /// One structural child of a view, usable as a view itself.
 public struct Subview: View {
+    /// How a container sizes its subviews: all alike along some axes, or each its own.
+    public enum ContainerSizingOptions: Equatable, Sendable {
+        /// Subviews share the same size along the axes.
+        case uniform(axis: Axis.Set)
+        /// Subviews are sized individually.
+        case variable
+    }
+
     /// The identity SwiftUI assigns: the `ForEach` element's or `id(_:)` value, else the index.
     public struct ID: Hashable, @unchecked Sendable {
         package let value: AnyHashable

@@ -279,6 +279,8 @@ extension EnvironmentValues {
 public struct TextInputFormattingControlPlacement: Sendable {
     /// A set of places for formatting controls.
     public struct Set: OptionSet, Sendable {
+        public typealias Element = Set
+        public typealias ArrayLiteralElement = Set
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
         /// The bar under a window's toolbar (macOS).
