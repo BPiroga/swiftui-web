@@ -74,8 +74,8 @@ private struct Source { var isOn: Binding<Bool> }
         let pinch = MagnifyGesture.Value(magnification: 2, velocity: 0, startAnchor: .center, startLocation: .zero,
                                          time: Date(timeIntervalSince1970: 5))
         #expect(pinch.time.timeIntervalSince1970 == 5)
-        let across = WiggleSymbolEffect().custom(angle: .degrees(170))
-        let upward = WiggleSymbolEffect().custom(angle: .degrees(80))
+        let across = WiggleSymbolEffect.wiggle.custom(angle: .degrees(170))
+        let upward = WiggleSymbolEffect.wiggle.custom(angle: .degrees(80))
         #expect(across._kind != upward._kind)
         TimelineViewDefaultContext(date: Date(), cadence: .live).invalidateTimelineContent()
     }
