@@ -87,13 +87,16 @@ extension View {
 }
 
 /// A section and its `sectionActions`, one after the other.
-public struct _SectionActions<Owner: View, Actions: View>: View {
+public struct _SectionActions<Owner: View, Actions: View> {
     package let section: Owner
     package let actions: Actions
-    nonisolated package init(section: Owner, actions: Actions) {
+    package init(section: Owner, actions: Actions) {
         self.section = section
         self.actions = actions
     }
+}
+
+extension _SectionActions: View {
     public var body: some View {
         section
         actions

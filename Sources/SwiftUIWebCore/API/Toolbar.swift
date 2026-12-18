@@ -184,15 +184,17 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent, CustomizableToolb
 }
 
 /// A labeled toolbar item group's content: a control group of the content under the label.
-public struct LabeledToolbarItemGroupContent<Content: View, Label: View>: View {
+public struct LabeledToolbarItemGroupContent<Content: View, Label: View> {
     package let content: Content
     package let label: Label
 
-    nonisolated package init(content: Content, label: Label) {
+    package init(content: Content, label: Label) {
         self.content = content
         self.label = label
     }
+}
 
+extension LabeledToolbarItemGroupContent: View {
     public var body: some View {
         ControlGroup { content } label: { label }
     }
