@@ -90,7 +90,7 @@ extension View {
 public struct _SectionActions<Owner: View, Actions: View>: View {
     package let section: Owner
     package let actions: Actions
-    package init(section: Owner, actions: Actions) {
+    nonisolated package init(section: Owner, actions: Actions) {
         self.section = section
         self.actions = actions
     }

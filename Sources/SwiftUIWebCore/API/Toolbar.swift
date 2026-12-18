@@ -188,7 +188,7 @@ public struct LabeledToolbarItemGroupContent<Content: View, Label: View>: View {
     package let content: Content
     package let label: Label
 
-    package init(content: Content, label: Label) {
+    nonisolated package init(content: Content, label: Label) {
         self.content = content
         self.label = label
     }
