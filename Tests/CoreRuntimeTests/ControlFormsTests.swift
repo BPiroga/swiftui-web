@@ -38,7 +38,9 @@ private struct Source { var isOn: Binding<Bool> }
         runtime.pointerUp(at: CGPoint(x: header.midX, y: header.midY))
         runtime.layout(in: CGSize(width: 200, height: 200))
         let content = try #require(runtime.probeFrames["content"])
-        #expect(content.minY >= header.maxY)
+        // The stack grew, so the header moved; the content sits right under it.
+        let opened = try #require(runtime.probeFrames["header"])
+        #expect(content.minY >= opened.maxY)
     }
 
     @Test func labelledControlFormsBuild() {
