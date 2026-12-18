@@ -302,6 +302,28 @@ extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
         self.init(item: item, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 
+    /// A titled share link for several links, with the share symbol.
+    public init(_ titleKey: LocalizedStringKey, items: [URL], subject: Text? = nil, message: Text? = nil) {
+        self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, items: [URL], subject: Text? = nil, message: Text? = nil) {
+        self.init(items: items, subject: subject, message: message) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
+    }
+
+    /// A titled share link for several `Transferable` items, each with its preview.
+    @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(_ titleKey: LocalizedStringKey, items: [I], subject: Text? = nil, message: Text? = nil,
+                                                                       preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+        self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(titleKey, systemImage: "square.and.arrow.up") }
+    }
+
+    @_disfavoredOverload
+    @MainActor public init<S: StringProtocol, I: Transferable, PreviewImage, PreviewIcon>(_ title: S, items: [I], subject: Text? = nil, message: Text? = nil,
+                                                                                          preview: (I) -> SharePreview<PreviewImage, PreviewIcon>) {
+        self.init(items: items, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
+    }
+
     /// Shares a `Transferable` item with a preview under the default label.
     @MainActor public init<I: Transferable, PreviewImage, PreviewIcon>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) {
         self.init(item: item, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label("Share\u{2026}", systemImage: "square.and.arrow.up") }

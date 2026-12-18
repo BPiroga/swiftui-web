@@ -116,9 +116,9 @@
           ]
         },
         {
-          "api": "Section (content/header/footer, title forms, deprecated argument orders)",
+          "api": "Section (content/header/footer, title forms, isExpanded forms, deprecated argument orders)",
           "status": "partial",
-          "notes": "Transparent outside List/Form: header, content and footer flatten in order, exact against goldens; inside List: styled header/footer, spacing, pinned first header (list/sections); no Form styling, isExpanded or collapsible; Tier B (Chromium) exact frames, ≤ 0.3 % pixels",
+          "notes": "Transparent outside List/Form: header, content and footer flatten in order, exact against goldens; inside List: styled header/footer, spacing, pinned first header (list/sections); no Form styling; Section(isExpanded:content:header:) and Section(_:isExpanded:content:) show their content while the binding is true, under the header with a trailing disclosure chevron that toggles it with the disclosure animation (2026-12-18); Tier B (Chromium) exact frames, ≤ 0.3 % pixels",
           "fixtures": [
             "section/*"
           ]
@@ -223,7 +223,7 @@
         {
           "api": "Toggle (isOn:label:, title, image, systemImage, configuration) / ToggleStyle / ToggleStyleConfiguration / toggleStyle",
           "status": "partial",
-          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (approximate from macOS 26.6), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).",
+          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (approximate from macOS 26.6), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18)",
           "fixtures": [
             "toggle/basic",
             "toggle/styles",
@@ -286,7 +286,7 @@
         {
           "api": "NavigationSplitView (two/three columns, columnVisibility, preferredCompactColumn) / NavigationSplitViewVisibility / navigationSplitViewColumnWidth / NavigationSplitViewStyle",
           "status": "partial",
-          "notes": "The macOS 27 split (regenerated 2026-10-11): a 144 pt sidebar column from the edge (251 fill, a half-point line), a 200 pt content column with a 1 pt divider, the detail in the rest; column widths are the defaults clamped to the range; visibility through the binding, Runtime.toggleSidebar(), ⌃⌘S and the toolbar's sidebar button in painted chrome; dividers drag within the range and a sidebar dragged under half its minimum collapses; a compact width (iOS) shows the preferred column and pushes the detail; sidebar lists take the sidebar style; links in the leading columns push onto the detail; the styles look alike; no material or collapse animation",
+          "notes": "The macOS 27 split (regenerated 2026-10-11): a 144 pt sidebar column from the edge (251 fill, a half-point line), a 200 pt content column with a 1 pt divider, the detail in the rest; column widths are the defaults clamped to the range; visibility through the binding, Runtime.toggleSidebar(), ⌃⌘S and the toolbar's sidebar button in painted chrome; dividers drag within the range and a sidebar dragged under half its minimum collapses; a compact width (iOS) shows the preferred column and pushes the detail; sidebar lists take the sidebar style; links in the leading columns push onto the detail; the styles look alike; no material or collapse animation; NavigationSplitViewVisibility is Codable by name, for SceneStorage (2026-12-18)",
           "fixtures": [
             "splitview/basic",
             "splitview/widths",
@@ -319,7 +319,7 @@
         {
           "api": "Stepper (value/step/bounds, closure and format forms, onEditingChanged)",
           "status": "partial",
-          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; no keyboard control",
+          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; no keyboard control; the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18)",
           "fixtures": [
             "stepper/basic",
             "stepper/steps"
@@ -401,7 +401,7 @@
         {
           "api": "Menu / MenuStyle / menuIndicator / contextMenu / ContextMenu",
           "status": "partial",
-          "notes": "Pull-down and split buttons exact; menus, submenus and context menus through the presentation layer (rows, separators; no hover highlight, checked items, section headers or keyboard navigation); iOS profile: the label alone in the accent colour (ios/menu/basic); toggle and picker rows with check marks, section headers, hover highlight, menuActionDismissBehavior, the split button's open look and contextMenu(forSelectionType:) on lists (2026-10-04; the open menus stay unmeasured). The iOS 13 form, `contextMenu(ContextMenu { … })`, opens like the closure form, and a nil menu leaves the enclosing view's menu in charge (pf-everyday, 2026-11-27, Clendar)",
+          "notes": "Pull-down and split buttons exact; menus, submenus and context menus through the presentation layer (rows, separators; no hover highlight, checked items, section headers or keyboard navigation); iOS profile: the label alone in the accent colour (ios/menu/basic); toggle and picker rows with check marks, section headers, hover highlight, menuActionDismissBehavior, the split button's open look and contextMenu(forSelectionType:) on lists (2026-10-04; the open menus stay unmeasured). The iOS 13 form, `contextMenu(ContextMenu { … })`, opens like the closure form, and a nil menu leaves the enclosing view's menu in charge (pf-everyday, 2026-11-27, Clendar); Menu(_:image:content:) with an ImageResource and the image and systemImage forms with a primaryAction (2026-12-18)",
           "fixtures": [
             "menu/basic",
             "ios/menu/basic"
@@ -542,7 +542,7 @@
         {
           "api": "LazyVStack / LazyHStack / LazyVGrid / LazyHGrid / GridItem (fixed, flexible, adaptive) / PinnedScrollableViews",
           "status": "partial",
-          "notes": "Stacks fill their cross axis; grids resolve fixed/flexible (clamped, no redistribution)/adaptive tracks and flow cells line by line, the tracks placed by the grid's alignment and cells aligned by their item's; section headers and footers take a line of their own in grids; inside a scroll view a ForEach creates its elements as they come within a viewport of the visible region (placeholders sized by the created ones keep the content's extent; scrollTo creates the element it targets), and pinnedViews pins section headers and footers to the scroll view's edges (2026-09-19, lazy/pinned-*, lazy/laziness, lazy/grid-*); created elements are kept rather than released Right-to-left (2026-10-09): LazyVGrid columns run from the right (layout/rtl-grid).",
+          "notes": "Stacks fill their cross axis; grids resolve fixed/flexible (clamped, no redistribution)/adaptive tracks and flow cells line by line, the tracks placed by the grid's alignment and cells aligned by their item's; section headers and footers take a line of their own in grids; inside a scroll view a ForEach creates its elements as they come within a viewport of the visible region (placeholders sized by the created ones keep the content's extent; scrollTo creates the element it targets), and pinnedViews pins section headers and footers to the scroll view's edges (2026-09-19, lazy/pinned-*, lazy/laziness, lazy/grid-*); created elements are kept rather than released Right-to-left (2026-10-09): LazyVGrid columns run from the right (layout/rtl-grid).; GridItem and GridItem.Size are Equatable (2026-12-18)",
           "fixtures": [
             "lazy/stacks",
             "lazy/grids",
@@ -598,7 +598,7 @@
         {
           "api": "ShareLink (item(s), title, custom label, Transferable items with SharePreview) / ShareAction.systemHandler",
           "status": "partial",
-          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's",
+          "notes": "A bordered button with the share symbol; Transferable items reach the host as links, texts or typed data with the subject, message and preview title (2026-10-11), an item whose DataRepresentation exporter is async prepared when the link is tapped and shared once ready, in the items' given order (2026-11-28, issues 462 and 487; in the browser, Web Share needs the tap's activation, which Chrome keeps for about five seconds, so a slower export can't open the sheet); the browser's Web Share (files where canShare allows) and the native NSSharingServicePicker (images, files); Link shows the hand pointer on hover; the sheet's own looks are the host's; titled forms for several links or several Transferable items with previews (2026-12-18)",
           "fixtures": [
             "sharelink/basic"
           ]
@@ -606,7 +606,7 @@
         {
           "api": "TimelineView / TimelineSchedule (periodic, everyMinute, explicit, animation, custom)",
           "status": "partial",
-          "notes": "Wakes through main-actor Task.sleep (no Foundation timers on wasm); the animation schedule follows host frames; timelines pause while the host is hidden and render the current date when it shows (2026-10-11); lowFrequency accepted (always normal on the web); no Timer APIs",
+          "notes": "Wakes through main-actor Task.sleep (no Foundation timers on wasm); the animation schedule follows host frames; timelines pause while the host is hidden and render the current date when it shows (2026-10-11); lowFrequency accepted (always normal on the web); no Timer APIs; Context.invalidateTimelineContent() has nothing to reset, since each entry renders as it comes (2026-12-18)",
           "fixtures": [
             "timeline/basic"
           ]
@@ -913,9 +913,9 @@
           "noFixture": "ContentShapeTests.shortcutsAreTheShapes: each shortcut’s path is the shape’s."
         },
         {
-          "api": "Button(_:systemImage:action:) / (_:systemImage:role:action:) / (_:image:action:) / (role:action:)",
+          "api": "Button(_:systemImage:action:) / (_:systemImage:role:action:) / (_:image:action:) / (_:image:role:action:) / (role:action:)",
           "status": "full",
-          "notes": "The iOS 17 label forms over Label(_:systemImage:) and Label(_:image:) (decision 0021, 2026-10-12); Button(role:action:) (iOS 26) shows the role's system mark: an xmark for close, a checkmark for confirm, read as Close and Done (2026-11-18)",
+          "notes": "The iOS 17 label forms over Label(_:systemImage:) and Label(_:image:) (decision 0021, 2026-10-12); Button(role:action:) (iOS 26) shows the role's system mark: an xmark for close, a checkmark for confirm, read as Close and Done (2026-11-18); Button(_:image:role:action:) with an ImageResource (2026-12-18)",
           "noFixture": "AppAPIGapsTests; the label itself is label/basic."
         },
         {
@@ -989,7 +989,7 @@
         {
           "api": "@FocusState (Bool, optional Hashable) / focused(_:) / focused(_:equals:) / defaultFocus / focusSection / focusScope / prefersDefaultFocus / resetFocus / @FocusedValue(_:) of an observable object / focusedValue(_:) / focusedSceneValue(_:)",
           "status": "full",
-          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04); an @Observable object published by type with focusedValue(_:) or focusedSceneValue(_:) (or nil, which clears it) is read with @FocusedValue(T.self), as OscarWeather's commands find its presentation coordinator (2026-12-01)",
+          "notes": "State and browser focus mirror each other in both directions (click, Tab, blur, programmatic); focus on buttons and focusable views too (Docs/elements/Keyboard.md); FocusedValues, focusedValue/focusedSceneValue, @FocusedValue and @FocusedBinding follow keyboard focus; defaultFocus on appearance, focus sections in the Tab order, scopes with a preferred default and resetFocus, focus restored after a presentation closes (2026-10-04); an @Observable object published by type with focusedValue(_:) or focusedSceneValue(_:) (or nil, which clears it) is read with @FocusedValue(T.self), as OscarWeather's commands find its presentation coordinator (2026-12-01); FocusedValues is Equatable (hashable values by value, objects by identity) (2026-12-18)",
           "fixtures": [
             "focus/basic"
           ]
@@ -1361,7 +1361,7 @@
         {
           "api": "gesture / highPriorityGesture / simultaneousGesture (also the name:isEnabled: forms) / GestureMask / DragGesture / LongPressGesture / TapGesture / SpatialTapGesture / SpatialEventGesture / SpatialEventCollection / MagnifyGesture / RotateGesture / MagnificationGesture / RotationGesture / onLongPressGesture / sequenced / simultaneously / exclusively / GestureState / updating / map / AnyGesture",
           "status": "full",
-          "notes": "Recognisers fed by the press events of the deepest interactive node (highPriorityGesture takes the press first, simultaneousGesture ancestors share it, GestureMask honoured); drags report local or global values with velocity, long presses tick on the animation clock, taps count within 0.35 s and SpatialTapGesture reports where the last one landed, local or global; pinches from control-wheel events, Safari gesture events and two touches reach the magnify and rotate gestures; GestureState applies the updating and reset transactions (Docs/elements/Gestures.md); gesture(_:isEnabled:) and its high-priority and simultaneous forms: a disabled gesture leaves presses to the subviews, as the subviews mask does (2026-11-25, Mlem); SpatialEventGesture reports each press as one touch contact in a SpatialEventCollection, active while it moves and ended or cancelled on release, with the held modifier keys, local or global; no stylus pose (2026-12-11); the name:isEnabled: forms keep the name for nothing, since no UIKit gesture recognizer relates to it, and isEnabled works as above (2026-12-15)",
+          "notes": "Recognisers fed by the press events of the deepest interactive node (highPriorityGesture takes the press first, simultaneousGesture ancestors share it, GestureMask honoured); drags report local or global values with velocity, long presses tick on the animation clock, taps count within 0.35 s and SpatialTapGesture reports where the last one landed, local or global; pinches from control-wheel events, Safari gesture events and two touches reach the magnify and rotate gestures; GestureState applies the updating and reset transactions (Docs/elements/Gestures.md); gesture(_:isEnabled:) and its high-priority and simultaneous forms: a disabled gesture leaves presses to the subviews, as the subviews mask does (2026-11-25, Mlem); SpatialEventGesture reports each press as one touch contact in a SpatialEventCollection, active while it moves and ended or cancelled on release, with the held modifier keys, local or global; no stylus pose (2026-12-11); the name:isEnabled: forms keep the name for nothing, since no UIKit gesture recognizer relates to it, and isEnabled works as above (2026-12-15); MagnifyGesture.Value and RotateGesture.Value carry the event time (2026-12-18)",
           "fixtures": [
             "gesture/basic",
             "gesture/pinch"
@@ -1486,7 +1486,7 @@
         {
           "api": "symbolEffect (pulse, scale, variableColor, bounce, wiggle, rotate, breathe, appear, disappear; isActive and value forms) / SymbolEffectOptions / symbolEffectsRemoved",
           "status": "partial",
-          "notes": "Whole-symbol motion on the animation clock: indefinite effects while active, discrete ones per value change with repeat and speed options; the stand-in glyphs have one layer, so by-layer and variable-colour layers are approximated; appear and disappear as indefinite effects fade the symbol in, or out until inactive (ButtonKit’s loading styles, 2026-11-15; modelled, not measured); replace accepted as a plain transition (Docs/elements/SymbolEffect.md)",
+          "notes": "Whole-symbol motion on the animation clock: indefinite effects while active, discrete ones per value change with repeat and speed options; the stand-in glyphs have one layer, so by-layer and variable-colour layers are approximated; appear and disappear as indefinite effects fade the symbol in, or out until inactive (ButtonKit’s loading styles, 2026-11-15; modelled, not measured); replace accepted as a plain transition (Docs/elements/SymbolEffect.md); WiggleSymbolEffect.custom(angle:) wiggles across or up and down, whichever is nearer the angle (2026-12-18)",
           "fixtures": [
             "symboleffect/basic"
           ]

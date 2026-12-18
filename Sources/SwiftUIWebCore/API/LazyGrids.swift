@@ -4,9 +4,9 @@
 // its cells as they scroll into view and pins the sections' headers and footers.
 
 /// A description of a row or a column in a lazy grid.
-public struct GridItem: Sendable {
+public struct GridItem: Equatable, Sendable {
     /// The size in the minor axis of one or more rows or columns in a grid layout.
-    public enum Size: Sendable {
+    public enum Size: Equatable, Sendable {
         case fixed(CGFloat)
         case flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity)
         case adaptive(minimum: CGFloat, maximum: CGFloat = .infinity)

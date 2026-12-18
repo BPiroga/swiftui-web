@@ -104,6 +104,24 @@ public struct NavigationSplitViewVisibility: Equatable, Hashable, Sendable {
     public static let automatic = NavigationSplitViewVisibility(kind: .automatic)
 }
 
+extension NavigationSplitViewVisibility: Codable {
+    private static let names: [(Kind, String)] = [(.automatic, "automatic"), (.all, "all"), (.doubleColumn, "doubleColumn"), (.detailOnly, "detailOnly")]
+
+    /// Encodes the visibility by its name (`"all"`), so a scene can keep it in `SceneStorage`.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(Self.names.first { $0.0 == kind }?.1 ?? "automatic")
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let name = try decoder.singleValueContainer().decode(String.self)
+        guard let kind = Self.names.first(where: { $0.1 == name })?.0 else {
+            throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Unknown visibility \(name)"))
+        }
+        self.init(kind: kind)
+    }
+}
+
 /// A view that represents a column in a navigation split view.
 public struct NavigationSplitViewColumn: Equatable, Hashable, Sendable {
     package enum Kind: Hashable, Sendable { case sidebar, content, detail }

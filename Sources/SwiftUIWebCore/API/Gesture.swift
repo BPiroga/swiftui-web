@@ -169,7 +169,10 @@ public struct MagnifyGesture: Gesture {
         public var startAnchor: UnitPoint
         /// Where the pinch started, in the view's space.
         public var startLocation: CGPoint
-        public init(magnification: CGFloat, velocity: CGFloat, startAnchor: UnitPoint, startLocation: CGPoint) {
+        /// When the pinch's latest event occurred.
+        public var time: Date
+        public init(magnification: CGFloat, velocity: CGFloat, startAnchor: UnitPoint, startLocation: CGPoint, time: Date = Date(timeIntervalSince1970: 0)) {
+            self.time = time
             self.magnification = magnification
             self.velocity = velocity
             self.startAnchor = startAnchor
@@ -192,7 +195,10 @@ public struct RotateGesture: Gesture {
         public var velocity: Angle
         public var startAnchor: UnitPoint
         public var startLocation: CGPoint
-        public init(rotation: Angle, velocity: Angle, startAnchor: UnitPoint, startLocation: CGPoint) {
+        /// When the pinch's latest event occurred.
+        public var time: Date
+        public init(rotation: Angle, velocity: Angle, startAnchor: UnitPoint, startLocation: CGPoint, time: Date = Date(timeIntervalSince1970: 0)) {
+            self.time = time
             self.rotation = rotation
             self.velocity = velocity
             self.startAnchor = startAnchor

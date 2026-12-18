@@ -103,6 +103,26 @@ extension Toggle where Label == SwiftUIWebCore.Label<Text, Image> {
     public init<S: StringProtocol>(_ title: S, systemImage name: String, isOn: Binding<Bool>) {
         self.init(isOn: isOn) { SwiftUIWebCore.Label(title, systemImage: name) }
     }
+
+    /// A toggle over several sources, labelled by a title and an image of the app's asset catalogs.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, image: ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+        self.init(sources: sources, isOn: isOn) { SwiftUIWebCore.Label(titleKey, image: image) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, image: ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+        self.init(sources: sources, isOn: isOn) { SwiftUIWebCore.Label(title, image: image) }
+    }
+
+    /// A toggle over several sources, labelled by a title and a system symbol.
+    public init<C: RandomAccessCollection>(_ titleKey: LocalizedStringKey, systemImage: String, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+        self.init(sources: sources, isOn: isOn) { SwiftUIWebCore.Label(titleKey, systemImage: systemImage) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, C: RandomAccessCollection>(_ title: S, systemImage: String, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>) {
+        self.init(sources: sources, isOn: isOn) { SwiftUIWebCore.Label(title, systemImage: systemImage) }
+    }
 }
 
 extension Toggle where Label == ToggleStyleConfiguration.Label {

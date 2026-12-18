@@ -43,6 +43,10 @@ public struct TimelineViewDefaultContext {
         self.date = date
         self.cadence = cadence
     }
+
+    /// Resets any views the timeline rendered ahead of time. A page renders each entry as it
+    /// comes, so there is nothing kept to reset.
+    public func invalidateTimelineContent() {}
 }
 
 /// Holds a timeline view's content builder (a class so the runtime's field reflection ignores it).
