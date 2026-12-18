@@ -105,5 +105,26 @@ import SwiftUIWebHeadless
         relayout(r)
         #expect(r.probeFrames["Apple"] == nil)
     }
+
+    final class Picked: @unchecked Sendable { var id: String? }
+
+    struct SelectableOutline: View {
+        let picked: Picked
+        var body: some View {
+            List([Node(id: "Fruits", children: [Node(id: "Apple", children: nil)]), Node(id: "Water", children: nil)], children: \.children,
+                 selection: Binding(get: { picked.id }, set: { picked.id = $0 })) { node in
+                Text(node.id)._probe(node.id)
+            }
+        }
+    }
+
+    @Test func outlineRowsSelectWithAPress() {
+        // `List(_:children:selection:rowContent:)`: a press on a row's text selects that row.
+        let picked = Picked()
+        let r = runtime(SelectableOutline(picked: picked))
+        let water = r.probeFrames["Water"]!
+        r.pointerDown(at: CGPoint(x: 60, y: water.midY)); r.pointerUp(at: CGPoint(x: 60, y: water.midY))
+        #expect(picked.id == "Water")
+    }
 }
 #endif

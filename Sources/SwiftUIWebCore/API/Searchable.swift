@@ -3,6 +3,7 @@
 // chrome; on iOS 26 a navigation stack puts it in a capsule at the bottom of the screen
 // (Runtime/SearchNodes.swift, ios/search). Suggestions, scopes, tokens and completions:
 // Docs/elements/Toolbar.md.
+import WebFoundation
 
 /// Where a search field goes; every placement lands in the window toolbar (macOS) or at the
 /// bottom of the navigation stack (iOS) here.
@@ -171,6 +172,40 @@ public final class _SearchTokens {
                           tokens.wrappedValue = value
                           return true
                       })
+    }
+
+    /// `searchable(text:editableTokens:)`: each token view gets a binding to its own element,
+    /// read and written by its position in the collection.
+    package static func makeEditable<C, T: View>(_ tokens: Binding<C>, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> _SearchTokens
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        let plain = make(tokens) { (_: C.Element) in EmptyView() }
+        return _SearchTokens(count: plain.count,
+                             views: {
+                                 let current = tokens.wrappedValue
+                                 var views: [AnyView] = []
+                                 var offset = 0
+                                 for element in current {
+                                     let position = offset
+                                     let element = Binding<C.Element>(
+                                         get: {
+                                             let value = tokens.wrappedValue
+                                             guard position < value.count else { return element }
+                                             return value[value.index(value.startIndex, offsetBy: position)]
+                                         },
+                                         set: { newValue in
+                                             var value = tokens.wrappedValue
+                                             guard position < value.count else { return }
+                                             let index = value.index(value.startIndex, offsetBy: position)
+                                             value.replaceSubrange(index...index, with: CollectionOfOne(newValue))
+                                             tokens.wrappedValue = value
+                                         })
+                                     views.append(AnyView(token(element)))
+                                     offset += 1
+                                 }
+                                 return views
+                             },
+                             remove: plain.remove,
+                             append: plain.append)
     }
 }
 
@@ -404,6 +439,63 @@ extension View {
     where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
         modifier(_SearchableModifier(text: text, prompt: Text(prompt).resolvedString, placement: placement, isPresented: isPresented,
                                      tokens: _SearchTokens.make(tokens, token: token)))
+    }
+
+    /// Tokens the user can edit in place: each token view gets a binding to its element.
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, placement: SearchFieldPlacement = .automatic,
+                                                   prompt: Text? = nil, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: prompt?.resolvedString, placement: placement, isPresented: nil,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, placement: SearchFieldPlacement = .automatic,
+                                                   prompt: LocalizedStringKey, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: Text(prompt).resolvedString, placement: placement, isPresented: nil,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    @_disfavoredOverload
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, placement: SearchFieldPlacement = .automatic,
+                                                   prompt: LocalizedStringResource, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: Text(prompt).resolvedString, placement: placement, isPresented: nil,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    @_disfavoredOverload
+    nonisolated public func searchable<C, T: View, S: StringProtocol>(text: Binding<String>, editableTokens: Binding<C>, placement: SearchFieldPlacement = .automatic,
+                                                                      prompt: S, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: String(prompt), placement: placement, isPresented: nil,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    /// Editable tokens and a presentation binding.
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, isPresented: Binding<Bool>,
+                                                   placement: SearchFieldPlacement = .automatic,
+                                                   prompt: Text? = nil, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: prompt?.resolvedString, placement: placement, isPresented: isPresented,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, isPresented: Binding<Bool>,
+                                                   placement: SearchFieldPlacement = .automatic,
+                                                   prompt: LocalizedStringKey, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: Text(prompt).resolvedString, placement: placement, isPresented: isPresented,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
+    }
+
+    @_disfavoredOverload
+    nonisolated public func searchable<C, T: View>(text: Binding<String>, editableTokens: Binding<C>, isPresented: Binding<Bool>,
+                                                   placement: SearchFieldPlacement = .automatic,
+                                                   prompt: LocalizedStringResource, @ViewBuilder token: @escaping (Binding<C.Element>) -> T) -> some View
+    where C: RandomAccessCollection & RangeReplaceableCollection, C.Element: Identifiable {
+        modifier(_SearchableModifier(text: text, prompt: Text(prompt).resolvedString, placement: placement, isPresented: isPresented,
+                                     tokens: _SearchTokens.makeEditable(editableTokens, token: token)))
     }
 
     /// The suggestions the enclosing search shows while it is presented: in place of the content
