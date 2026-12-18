@@ -40,7 +40,7 @@ private struct WeeklyProvider: TimelineProvider {
 
     @Test func anOutlineGroupOfViewsStillListsItsRows() {
         let runtime = Runtime()
-        runtime.mount(List { OutlineGroup([Node(id: 1, children: nil), Node(id: 2, children: nil)]) { Text("Row \($0.id)") } })
+        runtime.mount(List { OutlineGroup([Node(id: 1, children: nil), Node(id: 2, children: nil)], children: \.children) { Text("Row \($0.id)") } })
         runtime.layout(in: CGSize(width: 320, height: 480))
         let labels = runtime.semanticsTree().compactMap(\.label)
         #expect(labels.contains("Row 1") && labels.contains("Row 2"))
