@@ -81,6 +81,8 @@ extension View {
 
     /// Custom actions for a section, shown after its content (iOS shows them as items after the
     /// section's rows; here they follow the section).
+    /// Disfavored: a tab section's `sectionActions` (TabContent) wins where both apply.
+    @_disfavoredOverload
     nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         _SectionActions(section: self, actions: content())
     }
