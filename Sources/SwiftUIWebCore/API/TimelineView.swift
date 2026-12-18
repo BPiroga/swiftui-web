@@ -124,8 +124,19 @@ public struct AnimationTimelineSchedule: TimelineSchedule, Sendable {
         self.paused = paused
     }
 
-    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> PeriodicTimelineSchedule.Entries {
-        PeriodicTimelineSchedule.Entries(next_: startDate, interval: minimumInterval ?? 1.0 / 60)
+    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+        Entries(next_: startDate, interval: minimumInterval ?? 1.0 / 60)
+    }
+
+    /// The dates of an animation schedule: one per frame, no closer than its minimum interval.
+    public struct Entries: Sequence, IteratorProtocol, Sendable {
+        var next_: Date
+        let interval: TimeInterval
+        public mutating func next() -> Date? {
+            let current = next_
+            next_ = next_.addingTimeInterval(interval)
+            return current
+        }
     }
 }
 
