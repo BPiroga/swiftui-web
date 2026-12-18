@@ -39,6 +39,11 @@ package enum _SceneStore {
 }
 
 extension SceneStorage {
+    /// Creates a property that keeps a tab view's customization for the scene.
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) where Value == TabViewCustomization {
+        self.init(AppStorage(wrappedValue: wrappedValue, key, store: store ?? _SceneStore.defaults))
+    }
+
     public init(wrappedValue: Value, _ key: String) where Value == Bool {
         self.init(AppStorage(wrappedValue: wrappedValue, key, store: _SceneStore.defaults))
     }

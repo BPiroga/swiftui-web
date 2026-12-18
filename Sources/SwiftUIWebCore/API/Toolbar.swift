@@ -149,6 +149,11 @@ public struct ToolbarItem<ID: Hashable, Content: View>: ToolbarContent, Customiz
         self.content = content()
     }
 
+    /// A customizable item that shows by default.
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) where ID == String {
+        self.init(id: id, placement: placement, showsByDefault: true, content: content)
+    }
+
     package var showsByDefault = true
 
     public var body: Never { return fatalError("ToolbarItem has no body") }
@@ -166,8 +171,33 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent, CustomizableToolb
         self.content = content()
     }
 
+    /// A group with a label: its content goes in a control group under that label, which can
+    /// collapse it to a menu.
+    public init<C: View, L: View>(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> C,
+                                  @ViewBuilder label: () -> L) where Content == LabeledToolbarItemGroupContent<C, L> {
+        self.placement = placement
+        self.content = LabeledToolbarItemGroupContent(content: content(), label: label())
+    }
+
     public var body: Never { return fatalError("ToolbarItemGroup has no body") }
     nonisolated public var _toolbarItems: [_ToolbarItemData] { MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(content), isGroup: true)] } }
+}
+
+/// A labeled toolbar item group's content: a control group of the content under the label.
+public struct LabeledToolbarItemGroupContent<Content: View, Label: View> {
+    package let content: Content
+    package let label: Label
+
+    package init(content: Content, label: Label) {
+        self.content = content
+        self.label = label
+    }
+}
+
+extension LabeledToolbarItemGroupContent: View {
+    public var body: some View {
+        ControlGroup { content } label: { label }
+    }
 }
 
 /// The builder's list of contents.

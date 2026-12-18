@@ -191,6 +191,15 @@ extension AppStorage {
 }
 
 extension AppStorage {
+    /// Creates a property that keeps a tab view's customization, as JSON data.
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) where Value == TabViewCustomization {
+        self.init(key: key, store: store, defaultValue: wrappedValue,
+                  read: { _Defaults.data($0, $1).flatMap { try? JSONDecoder().decode(TabViewCustomization.self, from: $0) } },
+                  write: { if let data = try? JSONEncoder().encode($2) { _Defaults.set($0, $1, data) } })
+    }
+}
+
+extension AppStorage {
     /// Creates a property that can read and write an optional boolean user default.
     public init(_ key: String, store: UserDefaults? = nil) where Value == Bool? {
         self.init(key: key, store: store, defaultValue: nil, read: { _Defaults.bool($0, $1).map(Optional.some) },

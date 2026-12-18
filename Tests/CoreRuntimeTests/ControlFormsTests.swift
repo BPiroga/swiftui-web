@@ -81,5 +81,43 @@ private struct Source { var isOn: Binding<Bool> }
         #expect(across._kind != upward._kind)
         TimelineViewDefaultContext(date: Date(), cadence: .live).invalidateTimelineContent()
     }
+
+    @Test func sectionActionsFollowTheSection() {
+        let runtime = Runtime()
+        runtime.mount(List {
+            Section("Fruit") { Text("Apple") }
+                .sectionActions { Button("Add") {} }
+        })
+        runtime.layout(in: CGSize(width: 320, height: 480))
+        let buttons = runtime.semanticsTree().filter { $0.role == .button && $0.label == "Add" }
+        #expect(buttons.count == 1)
+    }
+
+    @Test func tabCustomizationIsStoredAsData() throws {
+        let suite = try #require(UserDefaults(suiteName: "ControlFormsTests.tabs"))
+        suite.removeObject(forKey: "tabs")
+        let stored = AppStorage<TabViewCustomization>("tabs", store: suite)
+        #expect(stored.wrappedValue == TabViewCustomization())
+        var custom = TabViewCustomization()
+        custom[tab: "inbox"].tabBarVisibility = .hidden
+        stored.wrappedValue = custom
+        #expect(AppStorage<TabViewCustomization>("tabs", store: suite).wrappedValue == custom)
+        #expect(SceneStorage<TabViewCustomization>("tabs", store: suite).wrappedValue == custom)
+    }
+
+    @Test func toolbarFormsBuild() {
+        let item = ToolbarItem(id: "share") { Text("Share") }
+        #expect(item.showsByDefault && item.id == "share")
+        let group = ToolbarItemGroup(placement: .primaryAction) {
+            Button("A") {}
+            Button("B") {}
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+        #expect(group._toolbarItems.count == 1)
+        if #available(macOS 15.0, *) {
+            _ = Color.red.task(id: 1, name: "load", executorPreference: globalConcurrentExecutor) {}
+        }
+    }
 }
 #endif
