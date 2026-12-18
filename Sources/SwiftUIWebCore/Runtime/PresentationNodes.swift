@@ -823,6 +823,7 @@ package final class WindowHandle: ViewNode, _Interactive {
     package func pressBegan(at point: CGPoint) {
         guard let owner else { return }
         start = (point, owner.panel.origin, CGSize(width: owner.panel.width, height: owner.panel.height - owner.titleBarHeight))
+        if mode == .resize { runtime.interactiveResizeChanged(in: owner, true) }
     }
 
     package func pressMoved(to point: CGPoint) {
@@ -835,7 +836,10 @@ package final class WindowHandle: ViewNode, _Interactive {
         runtime.requestLayout(invalidatingSizes: mode == .resize)
     }
 
-    package func pressEnded(inside: Bool) { start = nil }
+    package func pressEnded(inside: Bool) {
+        if start != nil, mode == .resize, let owner { runtime.interactiveResizeChanged(in: owner, false) }
+        start = nil
+    }
     package var semantics: SemanticsNode {
         SemanticsNode(role: .group, label: "", frame: owner?.dragBarFrame ?? .zero, identifier: ObjectIdentifier(self).hashValue)
     }

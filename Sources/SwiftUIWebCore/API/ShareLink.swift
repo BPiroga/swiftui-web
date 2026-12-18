@@ -321,3 +321,19 @@ extension ShareLink where Label == SwiftUIWebCore.Label<Text, Image> {
         self.init(item: item, subject: subject, message: message, preview: preview) { SwiftUIWebCore.Label(title, systemImage: "square.and.arrow.up") }
     }
 }
+
+extension View {
+    /// Configures the view's document for navigation: the title bar's document proxy on macOS
+    /// and the share item of the navigation title on iOS. A page's title has neither, so the
+    /// document is accepted without effect.
+    nonisolated public func navigationDocument<D: Transferable>(_ document: D) -> some View { self }
+
+    /// Configures the view's document for navigation, with a preview for sharing it.
+    nonisolated public func navigationDocument<D: Transferable, I1, I2>(_ document: D, preview: SharePreview<I1, I2>) -> some View { self }
+
+    /// Configures the view's document for navigation by its file URL.
+    nonisolated public func navigationDocument(_ url: URL) -> some View { self }
+
+    /// Configures the view's document for navigation by its file URL, with a preview.
+    nonisolated public func navigationDocument<I1, I2>(_ url: URL, preview: SharePreview<I1, I2>) -> some View { self }
+}

@@ -1,5 +1,6 @@
 // `if #available` in a `SceneBuilder` (buildLimitedAvailability and buildOptional), the scene
 // modifiers a page accepts without effect, and small conformances (sw-scenes).
+import Foundation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -44,6 +45,11 @@ import SwiftUIWebCore
         runtime.layout(in: CGSize(width: 100, height: 100))
         let hidden = Color.red.toolbarVisibility(.hidden, for: .windowToolbar)
         #expect((hidden as? ModifiedContent<Color, _ToolbarVisibilityModifier>)?.modifier.visibility == .hidden)
+        // Accepted without effect: the view is unchanged.
+        let url = URL(fileURLWithPath: "/notes.txt")
+        #expect(Color.red.navigationDocument(url) as? Color == .red)
+        #expect(Color.red.navigationDocument("notes", preview: SharePreview("Notes")) as? Color == .red)
+        #expect(Color.red.handGestureShortcut(.primaryAction) as? Color == .red)
         let otherBar = Color.red.toolbarVisibility(.hidden, for: .bottomBar)
         #expect((otherBar as? ModifiedContent<Color, _ToolbarVisibilityModifier>)?.modifier.visibility == .automatic)
     }

@@ -142,6 +142,55 @@ package final class OpenURLHandlerNode<Content: View>: TypedNode<ModifiedContent
     override package var nodeDescription: String { "OnOpenURL" }
 }
 
+/// A node that hears its window's interactive resizes.
+@MainActor
+package protocol _InteractiveResizeHandling: AnyObject {
+    func interactiveResizeChanged(_ resizing: Bool)
+}
+
+/// `onInteractiveResizeChange`: a handler registered with the runtime while mounted.
+@MainActor
+package final class InteractiveResizeNode<Content: View>: TypedNode<ModifiedContent<Content, _InteractiveResizeModifier>>, _InteractiveResizeHandling {
+    package private(set) var child: TypedNode<Content>!
+
+    init(_ context: _NodeContext<ModifiedContent<Content, _InteractiveResizeModifier>>) {
+        super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
+        child = Content._makeNode(_NodeContext(view: context.view.content, parent: self, environment: context.environment))
+        runtime.interactiveResizeHandlers.append(WeakNode(node: self))
+    }
+
+    override package func update(view: ModifiedContent<Content, _InteractiveResizeModifier>, environment: EnvironmentValues, force: Bool) {
+        self.view = view
+        self.environment = environment
+        clearNeedsUpdate()
+        child.update(view: view.content, environment: environment, force: force)
+    }
+
+    package func interactiveResizeChanged(_ resizing: Bool) { view.modifier.action(resizing) }
+
+    override package func unmount() {
+        runtime.interactiveResizeHandlers.removeAll { $0.node === self || $0.node == nil }
+        super.unmount()
+    }
+
+    override package var structuralChildren: [ViewNode] { [child] }
+    override package var layoutChildren: [ViewNode] { child.layoutChildren }
+    override package var nodeDescription: String { "OnInteractiveResizeChange" }
+}
+
+extension Runtime {
+    /// Tells the handlers inside `window` (a presentation's node) that its grip drag started or
+    /// ended.
+    package func interactiveResizeChanged(in window: ViewNode, _ resizing: Bool) {
+        for entry in interactiveResizeHandlers {
+            guard let node = entry.node else { continue }
+            var ancestor = node.parent
+            while let current = ancestor, current !== window { ancestor = current.parent }
+            if ancestor != nil { (node as? any _InteractiveResizeHandling)?.interactiveResizeChanged(resizing) }
+        }
+    }
+}
+
 /// `onContinueUserActivity`: a handler registered with the runtime while mounted.
 @MainActor
 package final class ContinueActivityHandlerNode<Content: View>: TypedNode<ModifiedContent<Content, _OnContinueUserActivityModifier>> {

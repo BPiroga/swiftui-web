@@ -125,6 +125,8 @@ import WebFoundation   // FileWrapper
 
     struct Rich: App {
         static let log = Log()
+        /// What the tools window's `onInteractiveResizeChange` heard.
+        nonisolated(unsafe) static var resizes: [Bool] = []
         var body: some Scene {
             DocumentGroup(newDocument: Doc(text: "hello")) { config in
                 Button(config.document.text) { config.document.text += "!" }._probe("doc")
@@ -141,7 +143,10 @@ import WebFoundation   // FileWrapper
                 .defaultPosition(.topLeading)
                 .windowResizability(.contentSize)
                 .windowStyle(.hiddenTitleBar)
-            Window("Tools", id: "tools") { Button("Press") { Rich.log.log.append("press") }._probe("press") }
+            Window("Tools", id: "tools") {
+                Button("Press") { Rich.log.log.append("press") }._probe("press")
+                    .onInteractiveResizeChange { Rich.resizes.append($0) }
+            }
         }
     }
 
@@ -186,7 +191,12 @@ import WebFoundation   // FileWrapper
         let grip = CGPoint(x: tools.panel.maxX - 6, y: tools.panel.maxY - 6)
         r.pointerMoved(to: grip)
         #expect(r.pointerStyle == .frameResize(position: .bottomTrailing))
-        r.pointerDown(at: grip); r.pointerMoved(to: CGPoint(x: grip.x + 40, y: grip.y + 20)); r.pointerUp(at: CGPoint(x: grip.x + 40, y: grip.y + 20))
+        Rich.resizes = []
+        r.pointerDown(at: grip)
+        #expect(Rich.resizes == [true])
+        r.pointerMoved(to: CGPoint(x: grip.x + 40, y: grip.y + 20)); r.pointerUp(at: CGPoint(x: grip.x + 40, y: grip.y + 20))
+        // The grip drag told the window's views it started and ended; the bar drag told none.
+        #expect(Rich.resizes == [true, false])
         let sized = tools.panel
         relayout(r)
         #expect(tools.panel.width == sized.width + 40 && tools.panel.height == sized.height + 20, "\(sized) \(tools.panel)")
