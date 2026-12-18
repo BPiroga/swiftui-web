@@ -220,5 +220,15 @@ import SwiftUIWebHeadless
         let a = r.probeFrames["a"]!, b = r.probeFrames["b"]!, c = r.probeFrames["c"]!
         #expect(a.minX > b.minX && b.maxX == c.minX)
     }
+
+    /// `layoutDirectionBehavior(_:)` mirrors a view in the direction it names and leaves a
+    /// `.fixed` view as written.
+    @Test func viewLayoutDirectionBehavior() {
+        let mirrors = commands(runtime(Image(systemName: "arrow.right").layoutDirectionBehavior(.mirrors)))
+        let fixed = commands(runtime(Image(systemName: "arrow.right").layoutDirectionBehavior(.fixed)))
+        let otherWay = commands(runtime(Image(systemName: "arrow.right").layoutDirectionBehavior(.mirrors(in: .leftToRight))))
+        #expect(mirrors.contains { $0.hasPrefix("concat") && $0.contains("-1") })
+        #expect(!fixed.contains { $0.hasPrefix("concat") } && !otherWay.contains { $0.hasPrefix("concat") })
+    }
 }
 #endif

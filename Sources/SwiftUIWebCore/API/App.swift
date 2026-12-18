@@ -40,6 +40,38 @@ public enum SceneBuilder {
         })
     }
     public static func buildExpression<Content: Scene>(_ content: Content) -> Content { content }
+    /// An `if #available` scene: kept behind the marker so `buildOptional` can take it.
+    public static func buildLimitedAvailability(_ scene: some Scene) -> any Scene & _LimitedAvailabilitySceneMarker {
+        _LimitedAvailabilityScene(content: scene)
+    }
+    /// The scene of an `if #available` block, or no windows when the block didn't run.
+    public static func buildOptional(_ scene: (any Scene & _LimitedAvailabilitySceneMarker)?) -> some Scene {
+        _OptionalScene(content: scene)
+    }
+}
+
+/// A scene that came from an `if #available` block in a `SceneBuilder`.
+@MainActor @preconcurrency
+public protocol _LimitedAvailabilitySceneMarker {
+    /// The windows of the scene behind the marker.
+    func _markedWindows() -> [_WindowDescriptor]
+}
+
+/// The scene of an `if #available` block.
+public struct _LimitedAvailabilityScene<Content: Scene>: Scene, _LimitedAvailabilitySceneMarker {
+    let content: Content
+    public typealias Body = Never
+    public var body: Never { fatalError("_LimitedAvailabilityScene has no body") }
+    public static func _windows(of scene: _LimitedAvailabilityScene<Content>) -> [_WindowDescriptor] { Content._windows(of: scene.content) }
+    public func _markedWindows() -> [_WindowDescriptor] { Content._windows(of: content) }
+}
+
+/// An optional `if #available` scene: its windows, or none.
+public struct _OptionalScene: Scene {
+    let content: (any Scene & _LimitedAvailabilitySceneMarker)?
+    public typealias Body = Never
+    public var body: Never { fatalError("_OptionalScene has no body") }
+    public static func _windows(of scene: _OptionalScene) -> [_WindowDescriptor] { scene.content?._markedWindows() ?? [] }
 }
 
 /// Two or more scenes in a `SceneBuilder` block.
@@ -378,6 +410,14 @@ extension Scene {
     /// Specifies the external events this scene handles (accepted: one window takes them all).
     public func handlesExternalEvents(matching conditions: Set<String>) -> some Scene { self }
 
+    /// Sets whether the system restores this scene's windows at launch. A page reopens the
+    /// windows the app declares (and a value window's saved value) either way, so it's accepted.
+    public func restorationBehavior(_ behavior: SceneRestorationBehavior) -> some Scene { self }
+
+    /// Sets the role the window manager gives this scene's windows (macOS). A page has one
+    /// window manager, the runtime's, which treats every window alike; accepted.
+    public func windowManagerRole(_ role: WindowManagerRole) -> some Scene { self }
+
     /// Transforms the environment value of the key path for every window's root.
     public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some Scene {
         nonisolated(unsafe) let keyPath = keyPath
@@ -519,4 +559,26 @@ extension App {
         }
         return main.make(nil)
     }
+}
+
+/// Whether a scene's windows are restored when the app launches again.
+public struct SceneRestorationBehavior: Sendable {
+    package enum Role: Sendable { case automatic, disabled }
+    package let role: Role
+    /// The system's default: restore the windows.
+    public static let automatic = SceneRestorationBehavior(role: .automatic)
+    /// Don't restore the windows.
+    public static let disabled = SceneRestorationBehavior(role: .disabled)
+}
+
+/// How the window manager treats a scene's windows.
+public struct WindowManagerRole: Sendable {
+    package enum Role: Sendable { case associated, automatic, principal }
+    package let role: Role
+    /// Windows that belong to the app's principal windows (an inspector, a palette).
+    public static let associated = WindowManagerRole(role: .associated)
+    /// The role the scene's kind implies.
+    public static let automatic = WindowManagerRole(role: .automatic)
+    /// The app's main windows.
+    public static let principal = WindowManagerRole(role: .principal)
 }

@@ -103,6 +103,10 @@ extension View {
     nonisolated public func onContinueUserActivity(_ activityType: String, perform action: @escaping @MainActor (NSUserActivity) -> Void) -> some View {
         modifier(_OnContinueUserActivityModifier(activityType: activityType, action: action))
     }
+
+    /// Says which external events (URLs, activities) the view's window prefers or allows. A page
+    /// is one window, which gets every event, so the preference is accepted without effect.
+    nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
 }
 
 extension NSUserActivity {

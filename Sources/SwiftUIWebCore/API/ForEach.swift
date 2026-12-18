@@ -14,10 +14,40 @@ public protocol DynamicViewContent: View {
     /// This content with `drop` as the drop between its rows (`ForEach` keeps it; other content
     /// has no rows of its own and returns itself).
     func _droppingBetweenRows(_ drop: _ForEachDrop) -> Self
+
+    /// This content with `action` as its rows' deletion (`ForEach` keeps it; other content
+    /// returns itself).
+    func _deletingRows(_ action: ((IndexSet) -> Void)?) -> Self
+
+    /// This content with `action` as its rows' move (`ForEach` keeps it; other content returns
+    /// itself).
+    func _movingRows(_ action: ((IndexSet, Int) -> Void)?) -> Self
 }
 
 extension DynamicViewContent {
     public func _droppingBetweenRows(_ drop: _ForEachDrop) -> Self { self }
+    public func _deletingRows(_ action: ((IndexSet) -> Void)?) -> Self { self }
+    public func _movingRows(_ action: ((IndexSet, Int) -> Void)?) -> Self { self }
+
+    /// Sets the deletion action on any dynamic content (what generic code over
+    /// `DynamicViewContent` reaches; `ForEach`'s own form returns the `ForEach`).
+    public func onDelete(perform action: ((IndexSet) -> Void)?) -> some DynamicViewContent {
+        _deletingRows(action)
+    }
+
+    /// Sets the move action on any dynamic content.
+    public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> some DynamicViewContent {
+        _movingRows(action)
+    }
+
+    /// Sets the insertion action on any dynamic content: a drop between the rows carrying one
+    /// of the content types calls it with the offset and item providers for the dropped items.
+    public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void) -> some DynamicViewContent {
+        _droppingBetweenRows(_ForEachDrop(
+            accepts: { !$0.itemProviders(for: supportedContentTypes).isEmpty },
+            perform: { item, offset, _ in action(offset, item.itemProviders(for: supportedContentTypes)) },
+            isTargeted: { _ in }))
+    }
 
     /// Makes the rows a drop destination for `payloadType`: a drop between them calls `action`
     /// with the values and the offset to insert them at (SwiftUI's form on any dynamic content,
@@ -168,6 +198,9 @@ extension ForEach where Content: View {
         copy._dropInsert = drop
         return copy
     }
+
+    public func _deletingRows(_ action: ((IndexSet) -> Void)?) -> ForEach<Data, ID, Content> { onDelete(perform: action) }
+    public func _movingRows(_ action: ((IndexSet, Int) -> Void)?) -> ForEach<Data, ID, Content> { onMove(perform: action) }
 }
 
 /// A `ForEach`'s drop between its rows: whether an item is accepted, the action with the

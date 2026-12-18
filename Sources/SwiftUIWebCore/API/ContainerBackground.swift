@@ -8,7 +8,7 @@ import Foundation
 #endif
 
 /// The kind of container a `containerBackground` modifier is for.
-public struct ContainerBackgroundPlacement: Sendable {
+public struct ContainerBackgroundPlacement: Hashable, Sendable {
     package let name: String
     package init(_ name: String) { self.name = name }
 
