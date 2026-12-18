@@ -273,3 +273,16 @@ extension KeyPress: CustomDebugStringConvertible {
         "KeyPress(phase: \(phase.debugDescription), key: \(String(key.character).debugDescription), characters: \(characters.debugDescription), modifiers: \(modifiers.rawValue))"
     }
 }
+
+/// A finger and wrist movement that activates a button or toggle (watchOS's double tap).
+public struct HandGestureShortcut: Sendable {
+    package let name: String
+    /// The shortcut for the screen's primary action.
+    public static let primaryAction = HandGestureShortcut(name: "primaryAction")
+}
+
+extension View {
+    /// Assigns a hand gesture shortcut to the control. A page hears no hand gestures, so the
+    /// control keeps its ordinary press, keyboard and pointer input.
+    nonisolated public func handGestureShortcut(_ shortcut: HandGestureShortcut, isEnabled: Bool = true) -> some View { self }
+}

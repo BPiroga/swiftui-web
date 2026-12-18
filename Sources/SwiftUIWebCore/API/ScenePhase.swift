@@ -37,6 +37,19 @@ extension _OnOpenURLModifier: ViewModifier {
     }
 }
 
+/// `onInteractiveResizeChange`: hears the enclosing window's grip drags while mounted.
+public struct _InteractiveResizeModifier {
+    package let action: (Bool) -> Void
+    package init(action: @escaping (Bool) -> Void) { self.action = action }
+}
+
+extension _InteractiveResizeModifier: ViewModifier {
+    public typealias Body = Never
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        InteractiveResizeNode(context)
+    }
+}
+
 /// `onContinueUserActivity`: registers a handler for an activity type while the view is mounted.
 public struct _OnContinueUserActivityModifier {
     package let activityType: String
@@ -107,6 +120,13 @@ extension View {
     /// Says which external events (URLs, activities) the view's window prefers or allows. A page
     /// is one window, which gets every event, so the preference is accepted without effect.
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
+
+    /// Adds an action to perform when the enclosing window starts (true) and stops (false)
+    /// being resized by its grip. The page itself is resized by the browser, which reports no
+    /// interactive resize.
+    nonisolated public func onInteractiveResizeChange(_ action: @escaping (Bool) -> Void) -> some View {
+        modifier(_InteractiveResizeModifier(action: action))
+    }
 }
 
 extension NSUserActivity {

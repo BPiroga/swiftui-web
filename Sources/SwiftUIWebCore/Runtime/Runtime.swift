@@ -149,6 +149,8 @@ public final class Runtime {
     package var focusedValueObservers: [WeakNode] = []
     /// The mounted `onOpenURL` and `onContinueUserActivity` handlers, in tree order.
     package var openURLHandlers: [WeakNode] = []
+    /// `onInteractiveResizeChange` actions, called while a window's grip is dragged.
+    package var interactiveResizeHandlers: [WeakNode] = []
     package var activityHandlers: [WeakNode] = []
     package var advertisedActivities: [WeakNode] = []
     /// Completion callbacks claimed from transactions, waiting for the next layout to start
