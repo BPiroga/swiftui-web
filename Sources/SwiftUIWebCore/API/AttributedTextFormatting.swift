@@ -371,7 +371,9 @@ extension AttributedString {
     /// Replaces the selected characters with `newContent`, attributes and all (inserts it at an
     /// insertion point), and leaves the selection an insertion point after it.
     public mutating func replaceSelection(_ selection: inout AttributedTextSelection, with newContent: some AttributedStringProtocol) {
-        let inserted = AttributedString(newContent)
+        // Through its whole slice: Foundation on Linux makes a string from a substring, not
+        // from any attributed string.
+        let inserted = AttributedString(newContent[newContent.startIndex..<newContent.endIndex])
         let offsets = selection._offsets(in: self)
         replaceSubrange(_characterRange(offsets), with: inserted)
         let end = offsets.lowerBound + inserted.characters.count
