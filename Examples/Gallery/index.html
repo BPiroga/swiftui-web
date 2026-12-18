@@ -81,6 +81,10 @@ button:hover{background:#f5f5f7}
 <script type="module">
   import { init } from "./.build/wasm/plugins/PackageToJS/outputs/Package/index.js";
   const wasm = new URL("./.build/wasm/plugins/PackageToJS/outputs/Package/Gallery.wasm", import.meta.url);
+  // The fixtures' code is not in the module: fetched alongside it, handed to the gallery when it lands.
+  fetch(new URL("./.build/wasm/plugins/PackageToJS/outputs/Package/assets/fixture-sources.txt", import.meta.url))
+    .then((r) => (r.ok ? r.text() : "")).catch(() => "")
+    .then((text) => { window.__fixtureSources = text; window.__fixtureSourcesLoaded?.(); });
   const screen = document.getElementById("loading");
   const fill = screen.querySelector(".fill"), status = screen.querySelector(".status");
   const phase = (text) => { status.textContent = text; fill.classList.add("indeterminate"); fill.style.width = ""; };
