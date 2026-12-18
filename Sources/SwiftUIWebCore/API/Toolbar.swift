@@ -344,6 +344,10 @@ extension View {
         modifier(_ToolbarVisibilityModifier(visibility: bars.isEmpty || bars.contains(where: { $0 == .automatic || $0 == .windowToolbar || $0 == .navigationBar }) ? visibility : .automatic))
     }
 
+    /// Sets how the window toolbar shows in full screen (macOS). A page never takes its window
+    /// full screen, so the setting is accepted without effect.
+    nonisolated public func windowToolbarFullScreenVisibility(_ visibility: WindowToolbarFullScreenVisibility) -> some View { self }
+
     /// Shows or hides the window toolbar (the newer name for `toolbar(_:for:)`); other bars are
     /// accepted without effect.
     nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
@@ -582,4 +586,16 @@ extension EnvironmentValues {
     /// The side of the window a vertical toolbar runs along, if the toolbar is vertical: nil,
     /// as the page's toolbars are horizontal.
     public var toolbarVerticalEdge: HorizontalEdge? { nil }
+}
+
+/// How the window toolbar shows when its window is full screen (macOS).
+public struct WindowToolbarFullScreenVisibility: Sendable {
+    package enum Role: Sendable { case automatic, onHover, visible }
+    package let role: Role
+    /// The system's default.
+    public static let automatic = WindowToolbarFullScreenVisibility(role: .automatic)
+    /// Hidden until the pointer moves to the top of the screen.
+    public static let onHover = WindowToolbarFullScreenVisibility(role: .onHover)
+    /// Shown above the window's content.
+    public static let visible = WindowToolbarFullScreenVisibility(role: .visible)
 }
