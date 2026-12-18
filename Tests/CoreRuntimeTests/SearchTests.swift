@@ -202,5 +202,37 @@ private struct Root: View {
         runtime.layout(in: CGSize(width: 320, height: 480))
         #expect(runtime.presentations.isEmpty && runtime.toolbarFrame?.height == 52)
     }
+
+    /// `searchable(text:editableTokens:)`: each token view gets a binding to its element; a
+    /// write through it changes that element in the collection.
+    @Test func editableTokensBindEachElement() {
+        final class Held: @unchecked Sendable { var bindings: [Binding<Fruit>] = [] }
+        struct Editable: View {
+            let model: SearchModel
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }
+                        .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }),
+                                    editableTokens: Binding(get: { model.tokens }, set: { model.tokens = $0 }),
+                                    prompt: "Find fruit") { $fruit in Text(fruit.name) }
+                }
+            }
+        }
+        let model = SearchModel()
+        model.tokens = [Fruit(name: "Apple"), Fruit(name: "Kiwi")]
+        let runtime = runtime(Editable(model: model))
+        #expect(field(runtime)?.label == "Find fruit")
+        let held = Held()
+        let tokens = _SearchTokens.makeEditable(Binding(get: { model.tokens }, set: { model.tokens = $0 })) { fruit in
+            let _ = held.bindings.append(fruit)
+            Text(fruit.wrappedValue.name)
+        }
+        #expect(tokens.count() == 2 && tokens.views().count == 2 && held.bindings.count == 2)
+        #expect(held.bindings[1].wrappedValue.name == "Kiwi")
+        held.bindings[1].wrappedValue = Fruit(name: "Fig")
+        #expect(model.tokens.map(\.name) == ["Apple", "Fig"])
+        tokens.remove(0)
+        #expect(model.tokens.map(\.name) == ["Fig"])
+    }
 }
 #endif

@@ -862,4 +862,38 @@ extension List {
     {
         self.init { OutlineGroup(data, id: id, children: children, content: rowContent) }
     }
+
+    /// A list of tree-structured data that selects a single row, any row at any depth.
+    public init<Data, RowContent>(_ data: Data, children: KeyPath<Data.Element, Data?>, selection: Binding<SelectionValue?>?,
+                                  @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent)
+    where Content == OutlineGroup<Data, Data.Element.ID, RowContent>, Data: RandomAccessCollection, Data.Element: Identifiable, RowContent: View
+    {
+        self.content = OutlineGroup(data, children: children, content: rowContent)
+        self.selection = _ListSelection.single(selection)
+    }
+
+    /// A list of tree-structured data that selects several rows.
+    public init<Data, RowContent>(_ data: Data, children: KeyPath<Data.Element, Data?>, selection: Binding<Set<SelectionValue>>?,
+                                  @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent)
+    where Content == OutlineGroup<Data, Data.Element.ID, RowContent>, Data: RandomAccessCollection, Data.Element: Identifiable, RowContent: View
+    {
+        self.content = OutlineGroup(data, children: children, content: rowContent)
+        self.selection = _ListSelection.multiple(selection)
+    }
+
+    public init<Data, ID, RowContent>(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, selection: Binding<SelectionValue?>?,
+                                      @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent)
+    where Content == OutlineGroup<Data, ID, RowContent>, Data: RandomAccessCollection, ID: Hashable, RowContent: View
+    {
+        self.content = OutlineGroup(data, id: id, children: children, content: rowContent)
+        self.selection = _ListSelection.single(selection)
+    }
+
+    public init<Data, ID, RowContent>(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, selection: Binding<Set<SelectionValue>>?,
+                                      @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent)
+    where Content == OutlineGroup<Data, ID, RowContent>, Data: RandomAccessCollection, ID: Hashable, RowContent: View
+    {
+        self.content = OutlineGroup(data, id: id, children: children, content: rowContent)
+        self.selection = _ListSelection.multiple(selection)
+    }
 }
