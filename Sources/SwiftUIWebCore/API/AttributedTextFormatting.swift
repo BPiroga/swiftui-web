@@ -189,6 +189,19 @@ public struct AttributedTextSelection: Equatable, @unchecked Sendable {
         storage = range.isEmpty ? .insertionPoint(range.lowerBound) : .range(range)
     }
 
+    /// The characters in `ranges`: their whole span, from the first range's start to the last
+    /// one's end (an editor here selects one run of characters); a new editor's selection when
+    /// the set is empty.
+    @available(macOS 15, iOS 18, *)
+    public init(ranges: RangeSet<AttributedString.Index>) {
+        let all = ranges.ranges
+        guard let first = all.first, let last = all.last else {
+            self.init()
+            return
+        }
+        self.init(range: first.lowerBound..<last.upperBound)
+    }
+
     /// Where the selection is in `text`, kept within its characters.
     public func indices(in text: AttributedString) -> Indices {
         switch storage {
@@ -203,6 +216,42 @@ public struct AttributedTextSelection: Equatable, @unchecked Sendable {
     /// The attributes text typed at the selection takes.
     public func typingAttributes(in text: AttributedString) -> AttributeContainer {
         _typingAttributes ?? AttributeContainer()
+    }
+
+    /// Which side of an insertion point typed text and the caret belong to; the framework
+    /// decides here.
+    public func affinity(in text: AttributedString) -> TextSelectionAffinity { .automatic }
+
+    /// The attributes of the selection: those of every run the selection covers in part or in
+    /// whole, or the typing attributes at an insertion point.
+    public func attributes(in text: AttributedString) -> Attributes<AttributedString> {
+        switch indices(in: text) {
+        case .insertionPoint:
+            return Attributes(containers: [typingAttributes(in: text)])
+        case .ranges(let ranges):
+            var containers: [AttributeContainer] = []
+            for range in ranges {
+                for run in text[range].runs { containers.append(run.attributes) }
+            }
+            return Attributes(containers: containers)
+        }
+    }
+
+    /// The attribute containers of a selection, one for each run it covers (or the typing
+    /// attributes at an insertion point).
+    public struct Attributes<Text>: Sequence {
+        public typealias Element = AttributeContainer
+        public typealias Iterator = IndexingIterator<[AttributeContainer]>
+        package let containers: [AttributeContainer]
+
+        package init(containers: [AttributeContainer]) { self.containers = containers }
+
+        public func makeIterator() -> Iterator { containers.makeIterator() }
+
+        /// The values one attribute takes across the selection, a run without it giving nil.
+        public subscript<K: AttributedStringKey>(_ type: K.Type) -> some Sequence<K.Value?> where K.Value: Sendable {
+            containers.map { $0[K.self] }
+        }
     }
 
     /// The selection as character offsets in `text`.
@@ -307,5 +356,63 @@ extension View {
     /// has none, so there is nothing to show.
     nonisolated public func textInputFormattingControlVisibility(_ visibility: Visibility, for placement: TextInputFormattingControlPlacement.Set) -> some View {
         self
+    }
+}
+
+extension AttributedString {
+    /// The characters at offsets `offsets` of the string's characters.
+    private func _characterRange(_ offsets: Range<Int>) -> Range<AttributedString.Index> {
+        let count = characters.count
+        let lower = characters.index(startIndex, offsetBy: Swift.max(0, Swift.min(offsets.lowerBound, count)))
+        let upper = characters.index(startIndex, offsetBy: Swift.max(0, Swift.min(offsets.upperBound, count)))
+        return lower..<upper
+    }
+
+    /// Replaces the selected characters with `newContent`, attributes and all (inserts it at an
+    /// insertion point), and leaves the selection an insertion point after it.
+    public mutating func replaceSelection(_ selection: inout AttributedTextSelection, with newContent: some AttributedStringProtocol) {
+        let inserted = AttributedString(newContent)
+        let offsets = selection._offsets(in: self)
+        replaceSubrange(_characterRange(offsets), with: inserted)
+        let end = offsets.lowerBound + inserted.characters.count
+        selection = AttributedTextSelection(_offsets: end..<end, in: self)
+    }
+
+    /// Replaces the selected characters with `newContent` in the attributes typed text takes:
+    /// the typing attributes at an insertion point, the first selected character's otherwise.
+    /// The selection is left an insertion point after the new characters.
+    public mutating func replaceSelection(_ selection: inout AttributedTextSelection, withCharacters newContent: some Collection<Character>) {
+        let offsets = selection._offsets(in: self)
+        let attributes: AttributeContainer
+        if offsets.isEmpty {
+            attributes = selection.typingAttributes(in: self)
+        } else {
+            attributes = self[_characterRange(offsets)].runs.first?.attributes ?? AttributeContainer()
+        }
+        replaceSelection(&selection, with: AttributedString(String(newContent), attributes: attributes))
+    }
+
+    /// Changes the attributes of every selected run through `body`, or the typing attributes at
+    /// an insertion point. The selection keeps its characters.
+    public mutating func transformAttributes<E: Error>(in selection: inout AttributedTextSelection, body: (inout AttributeContainer) throws(E) -> Void) throws(E) {
+        let offsets = selection._offsets(in: self)
+        if offsets.isEmpty {
+            var typing = selection.typingAttributes(in: self)
+            try body(&typing)
+            selection._typingAttributes = typing
+            return
+        }
+        // The runs as character offsets, so each change finds its characters afresh.
+        var runs: [(Range<Int>, AttributeContainer)] = []
+        for run in self[_characterRange(offsets)].runs {
+            let lower = characters.distance(from: startIndex, to: run.range.lowerBound)
+            let upper = characters.distance(from: startIndex, to: run.range.upperBound)
+            runs.append((lower..<upper, run.attributes))
+        }
+        for (range, attributes) in runs {
+            var container = attributes
+            try body(&container)
+            self[_characterRange(range)].setAttributes(container)
+        }
     }
 }
