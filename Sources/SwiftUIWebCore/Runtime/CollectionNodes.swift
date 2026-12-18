@@ -225,7 +225,11 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
     TypedNode<Section<Parent, Content, Footer>>
 {
     package private(set) var header: TypedNode<Parent>!
-    package private(set) var content: TypedNode<Content>!
+    /// The content; a collapsible section (`Section(isExpanded:)`) holds it in `expandable`
+    /// instead, present only while expanded, under a header with a disclosure chevron.
+    package private(set) var content: TypedNode<Content>?
+    private var expandable: TypedNode<_ExpandableSectionContent<Content>>?
+    private var expandableHeader: TypedNode<_ExpandableSectionHeader>?
     package private(set) var footer: TypedNode<Footer>!
     /// In a menu the header is a small secondary row (`_MenuSectionHeader`) instead.
     private var menuHeader: TypedNode<AnyView>?
@@ -233,11 +237,19 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
     init(_ context: _NodeContext<Section<Parent, Content, Footer>>) {
         super.init(view: context.view, parent: context.parent, runtime: context.runtime,
                    environment: context.environment)
-        header = Parent._makeNode(_NodeContext(view: context.view.header, parent: self, environment: Self.headerEnvironment(context.environment)))
-        content = Content._makeNode(_NodeContext(view: context.view.content, parent: self, environment: context.environment))
-        footer = Footer._makeNode(_NodeContext(view: context.view.footer, parent: self, environment: Self.headerEnvironment(context.environment, footer: true)))
-        if context.environment._inMenu, !(context.view.header is EmptyView) {
-            menuHeader = AnyView._makeNode(_NodeContext(view: AnyView(_MenuSectionHeader(header: AnyView(context.view.header))), parent: self, environment: context.environment))
+        let view = context.view
+        header = Parent._makeNode(_NodeContext(view: view.header, parent: self, environment: Self.headerEnvironment(context.environment)))
+        if let isExpanded = view.isExpanded {
+            expandableHeader = _ExpandableSectionHeader._makeNode(_NodeContext(view: _ExpandableSectionHeader(header: AnyView(view.header), isExpanded: isExpanded),
+                                                                               parent: self, environment: Self.headerEnvironment(context.environment)))
+            expandable = _ExpandableSectionContent<Content>._makeNode(_NodeContext(view: _ExpandableSectionContent(content: view.content, isExpanded: isExpanded.wrappedValue),
+                                                                                   parent: self, environment: context.environment))
+        } else {
+            content = Content._makeNode(_NodeContext(view: view.content, parent: self, environment: context.environment))
+        }
+        footer = Footer._makeNode(_NodeContext(view: view.footer, parent: self, environment: Self.headerEnvironment(context.environment, footer: true)))
+        if context.environment._inMenu, !(view.header is EmptyView) {
+            menuHeader = AnyView._makeNode(_NodeContext(view: AnyView(_MenuSectionHeader(header: AnyView(view.header))), parent: self, environment: context.environment))
         }
     }
 
@@ -246,7 +258,13 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
         self.environment = environment
         clearNeedsUpdate()
         header.update(view: view.header, environment: Self.headerEnvironment(environment), force: force)
-        content.update(view: view.content, environment: environment, force: force)
+        content?.update(view: view.content, environment: environment, force: force)
+        if let expandable {
+            let isExpanded = view.isExpanded ?? .constant(true)
+            expandableHeader?.update(view: _ExpandableSectionHeader(header: AnyView(view.header), isExpanded: isExpanded),
+                                     environment: Self.headerEnvironment(environment), force: force)
+            expandable.update(view: _ExpandableSectionContent(content: view.content, isExpanded: isExpanded.wrappedValue), environment: environment, force: force)
+        }
         footer.update(view: view.footer, environment: Self.headerEnvironment(environment, footer: true), force: force)
         menuHeader?.update(view: AnyView(_MenuSectionHeader(header: AnyView(view.header))), environment: environment, force: force)
     }
@@ -261,15 +279,18 @@ package final class SectionNode<Parent: View, Content: View, Footer: View>:
         return styled
     }
 
-    override package var structuralChildren: [ViewNode] { [menuHeader ?? header, content, footer] }
+    private var shownHeader: ViewNode { menuHeader ?? expandableHeader ?? header }
+    private var shownContent: ViewNode { content ?? expandable! }
+
+    override package var structuralChildren: [ViewNode] { [shownHeader, shownContent, footer] }
     override package var layoutChildren: [ViewNode] {
-        (menuHeader ?? header).layoutChildren + content.layoutChildren + footer.layoutChildren
+        shownHeader.layoutChildren + shownContent.layoutChildren + footer.layoutChildren
     }
     override package var nodeDescription: String { "Section" }
 }
 
 extension SectionNode: _SectionNodeProviding {
-    package var _headerNode: ViewNode { header }
-    package var _contentNode: ViewNode { content }
+    package var _headerNode: ViewNode { expandableHeader ?? header }
+    package var _contentNode: ViewNode { shownContent }
     package var _footerNode: ViewNode { footer }
 }

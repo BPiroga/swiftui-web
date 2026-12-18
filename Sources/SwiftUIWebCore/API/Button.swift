@@ -144,6 +144,14 @@ extension Button where Label == SwiftUIWebCore.Label<Text, Image> {
     public init<S: StringProtocol>(_ title: S, image: ImageResource, action: @escaping @MainActor () -> Void) {
         self.init(action: action) { SwiftUIWebCore.Label(title, image: image) }
     }
+    /// Creates a button with a role and a label from a title and an image of the asset catalogs.
+    public init(_ titleKey: LocalizedStringKey, image: ImageResource, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(role: role, action: action) { SwiftUIWebCore.Label(titleKey, image: image) }
+    }
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, image: ImageResource, role: ButtonRole?, action: @escaping @MainActor () -> Void) {
+        self.init(role: role, action: action) { SwiftUIWebCore.Label(title, image: image) }
+    }
 }
 
 extension Button where Label == Text {

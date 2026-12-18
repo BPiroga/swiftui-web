@@ -319,7 +319,8 @@ final class MagnifyRecognizer: _GestureRecognizer<MagnifyGesture.Value> {
     override var recognizesPinch: Bool { true }
 
     private func value(_ event: PinchEvent, start: PinchEvent) -> MagnifyGesture.Value {
-        MagnifyGesture.Value(magnification: event.scale, velocity: velocity, startAnchor: _pinchAnchor(start), startLocation: start.location)
+        MagnifyGesture.Value(magnification: event.scale, velocity: velocity, startAnchor: _pinchAnchor(start), startLocation: start.location,
+            time: Date(timeIntervalSince1970: event.time))
     }
 
     override func pinchBegan(_ event: PinchEvent) {
@@ -360,7 +361,8 @@ final class RotateRecognizer: _GestureRecognizer<RotateGesture.Value> {
     override var recognizesPinch: Bool { true }
 
     private func value(_ event: PinchEvent, start: PinchEvent) -> RotateGesture.Value {
-        RotateGesture.Value(rotation: .radians(event.rotation), velocity: .radians(velocity), startAnchor: _pinchAnchor(start), startLocation: start.location)
+        RotateGesture.Value(rotation: .radians(event.rotation), velocity: .radians(velocity), startAnchor: _pinchAnchor(start), startLocation: start.location,
+            time: Date(timeIntervalSince1970: event.time))
     }
 
     override func pinchBegan(_ event: PinchEvent) {

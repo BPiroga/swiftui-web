@@ -36,6 +36,25 @@ public struct FocusedValues {
     }
 }
 
+extension FocusedValues: Equatable {
+    /// Equal when both hold the same keys with equal values: hashable values compare by value,
+    /// objects by identity.
+    public static func == (lhs: FocusedValues, rhs: FocusedValues) -> Bool {
+        guard lhs.values.count == rhs.values.count else { return false }
+        for (key, left) in lhs.values {
+            guard let right = rhs.values[key] else { return false }
+            if let a = left as? AnyHashable, let b = right as? AnyHashable {
+                if a != b { return false }
+            } else if type(of: left) is AnyClass, type(of: right) is AnyClass {
+                if (left as AnyObject) !== (right as AnyObject) { return false }
+            } else {
+                return false
+            }
+        }
+        return true
+    }
+}
+
 /// A property wrapper for observing values from the focused view or one of its ancestors.
 @propertyWrapper
 public struct FocusedValue<Value>: DynamicProperty {

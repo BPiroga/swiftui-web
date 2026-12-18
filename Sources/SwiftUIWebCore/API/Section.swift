@@ -7,11 +7,15 @@ public struct Section<Parent, Content, Footer> {
     package let header: Parent
     package let content: Content
     package let footer: Footer
+    /// A collapsible section's binding (`init(isExpanded:content:header:)`): its content shows
+    /// while it is true, and a chevron in the header toggles it.
+    package var isExpanded: Binding<Bool>?
 
-    package init(header: Parent, content: Content, footer: Footer) {
+    package init(header: Parent, content: Content, footer: Footer, isExpanded: Binding<Bool>? = nil) {
         self.header = header
         self.content = content
         self.footer = footer
+        self.isExpanded = isExpanded
     }
 }
 
@@ -61,6 +65,58 @@ extension Section where Parent == Text, Content: View, Footer == EmptyView {
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
         self.init(header: Text(title), content: content(), footer: EmptyView())
+    }
+}
+
+extension Section where Parent: View, Content: View, Footer == EmptyView {
+    /// Creates a section that expands and collapses with the binding, under the header.
+    public init(isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) {
+        self.init(header: header(), content: content(), footer: EmptyView(), isExpanded: isExpanded)
+    }
+}
+
+extension Section where Parent == Text, Content: View, Footer == EmptyView {
+    /// Creates a section titled by a localized key that expands and collapses with the binding.
+    public init(_ titleKey: LocalizedStringKey, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content) {
+        self.init(header: Text(titleKey), content: content(), footer: EmptyView(), isExpanded: isExpanded)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content) {
+        self.init(header: Text(title), content: content(), footer: EmptyView(), isExpanded: isExpanded)
+    }
+}
+
+/// A collapsible section's header: the header, then the disclosure chevron at the trailing edge;
+/// a press toggles the section with the disclosure animation.
+package struct _ExpandableSectionHeader {
+    package let header: AnyView
+    package let isExpanded: Binding<Bool>
+}
+
+extension _ExpandableSectionHeader: View {
+    package var body: some View {
+        let binding = isExpanded
+        return Button(action: { withAnimation(PlatformMetrics.disclosureAnimation) { binding.wrappedValue.toggle() } }) {
+            HStack(spacing: PlatformMetrics.disclosureChevronSpacing) {
+                header
+                Spacer(minLength: 0)
+                _DisclosureChevron(isExpanded: binding.wrappedValue)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A collapsible section's content, present only while the section is expanded.
+package struct _ExpandableSectionContent<Content: View> {
+    package let content: Content
+    package let isExpanded: Bool
+}
+
+extension _ExpandableSectionContent: View {
+    @ViewBuilder package var body: some View {
+        if isExpanded { content }
     }
 }
 

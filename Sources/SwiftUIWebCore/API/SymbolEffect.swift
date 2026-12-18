@@ -74,6 +74,15 @@ public struct WiggleSymbolEffect: IndefiniteSymbolEffect, DiscreteSymbolEffect {
     public var right: WiggleSymbolEffect { left }
     public var up: WiggleSymbolEffect { var e = self; e.turn = nil; e.horizontal = false; return e }
     public var down: WiggleSymbolEffect { up }
+    /// A wiggle along the angle's direction: across for angles nearer the horizontal, up and
+    /// down otherwise.
+    public func custom(angle: Angle) -> WiggleSymbolEffect {
+        var e = self
+        let degrees = abs(angle.degrees.truncatingRemainder(dividingBy: 180))
+        e.turn = nil
+        e.horizontal = degrees <= 45 || degrees >= 135
+        return e
+    }
     public var byLayer: WiggleSymbolEffect { self }
     public var wholeSymbol: WiggleSymbolEffect { self }
 }
