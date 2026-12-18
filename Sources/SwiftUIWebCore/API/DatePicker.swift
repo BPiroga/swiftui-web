@@ -9,6 +9,8 @@ import Foundation
 
 /// A control for selecting an absolute date.
 public struct DatePicker<Label: View>: View {
+    /// The components a date picker displays.
+    public typealias Components = DatePickerComponents
     package let label: Label
     package let selection: Binding<Date>
     package let minimum: Date?
@@ -136,6 +138,8 @@ extension DatePicker where Label == Text {
 
 /// The components of a date that a date picker shows.
 public struct DatePickerComponents: OptionSet, Sendable {
+    public typealias Element = DatePickerComponents
+    public typealias ArrayLiteralElement = DatePickerComponents
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
     /// Displays hour and minute components based on the locale.

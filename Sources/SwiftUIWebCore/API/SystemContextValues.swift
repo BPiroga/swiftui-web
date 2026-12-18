@@ -324,6 +324,8 @@ extension Scene {
 
 /// What a file dialog shows of the files it browses (macOS).
 public struct FileDialogBrowserOptions: OptionSet, Sendable {
+    public typealias Element = FileDialogBrowserOptions
+    public typealias ArrayLiteralElement = FileDialogBrowserOptions
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     /// Packages show as folders that can be opened.
