@@ -98,7 +98,7 @@ func queryValue(_ key: String, in search: String) -> String? {
 func requestedFixture(in search: String) -> String? { queryValue("fixture", in: search) }
 
 /// Three panes: every fixture listed on the left (`#list`); the code that declares the selected
-/// one in the middle (`#code`, from the generated `FixtureSources`, highlighted by highlight.js
+/// one in the middle (`#code`, from `FixtureSources` once the page has fetched them, highlighted by highlight.js
 /// when the CDN is reachable); and its preview on the right (`#app`, sized to the fixture) with
 /// its behaviour steps as buttons. Selecting a fixture updates the URL (`?fixture=<name>`) without
 /// reloading, so links stay shareable and the Tier B job (`Playwright/tier-b.mjs`) can still open
@@ -120,6 +120,7 @@ final class Gallery {
     private var host: CanvasHost?
     private var instance: FixtureInstance?
     private var source: FixtureSource?
+    private var shownName: String?
     private var wholeFile = false
     private var closures: [JSClosure] = []
     private let lineHeight = 18.0   // matches `--line` in index.html
@@ -167,6 +168,26 @@ final class Gallery {
         }
         closures.append(step)
         JSObject.global.__galleryStep = .object(step)
+        // The code arrives apart from the module (assets/fixture-sources.txt, fetched by
+        // index.html): `window.__fixtureSourcesLoaded()` fires when it lands, and it may already
+        // have landed.
+        let sources = JSClosure { [weak self] _ in
+            MainActor.assumeIsolated { self?.loadSources() }
+            return .undefined
+        }
+        closures.append(sources)
+        JSObject.global.__fixtureSourcesLoaded = .object(sources)
+        loadSources()
+    }
+
+    /// Reads the fetched fixture code once, then shows the selected fixture's.
+    private func loadSources() {
+        guard FixtureSources.all.isEmpty, let text = JSObject.global.__fixtureSources.string, !text.isEmpty else { return }
+        FixtureSources.load(text)
+        if let shownName {
+            source = FixtureSources.source(for: shownName)
+            renderCode()
+        }
     }
 
     private func on(_ target: JSObject, _ event: String, _ handler: @escaping @MainActor (JSObject) -> Void) {
@@ -226,6 +247,7 @@ final class Gallery {
             app.style.object!.height = .string("0px")
             document.title = .string("SwiftUIWeb gallery")
             instance = nil
+            shownName = nil
             source = nil
             renderCode()
             host?.mount(AnyView(EmptyView()))
@@ -245,6 +267,7 @@ final class Gallery {
             buttons += "<button type=\"button\" data-step=\"\(i)\">\(i + 1). \(step.name)</button>"
         }
         steps.innerHTML = .string(buttons)
+        shownName = fixture.name
         source = FixtureSources.source(for: fixture.name)
         renderCode()
 
@@ -348,7 +371,7 @@ final class Gallery {
             band.hidden = .boolean(true)
             return
         }
-        let text = wholeFile ? source.fileContents : source.declaration
+        let text = wholeFile ? FixtureSources.files[source.file] ?? "" : source.declaration
         let firstLine = wholeFile ? 1 : source.firstLine
         let lineCount = text.split(separator: "\n", omittingEmptySubsequences: false).count
         code.innerHTML = .string(highlighted(text))

@@ -84,6 +84,8 @@ done
 # The full SF Symbol layout table (sw-symbols): fetched by the host on the first symbol outside
 # the built-in set.
 cp "$ROOT/Fixtures/Goldens/symbol/metrics-full.txt" "$BUNDLE/assets/symbol-metrics.txt"
+# The gallery's fixture code (scripts/gen-fixture-sources.py): fetched by the page, not linked.
+case "$PKG" in *Gallery|*Gallery/) cp "$ROOT/Examples/Gallery/.build/fixture-sources.txt" "$BUNDLE/assets/";; esac
 # No Apple font is ever published (its license allows mock-ups only): assets.py leaves them out
 # of an app's fonts, a package resource that is one is removed here, and the bundle is checked.
 python3 -I "$ROOT/scripts/check-fonts.py" --remove "$BUNDLE"

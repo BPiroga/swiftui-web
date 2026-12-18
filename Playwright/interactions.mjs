@@ -40,6 +40,7 @@ const suite = [
   ['animation-probe', 'an animated frame grows over time and settles'],
   ['timeline-probe', 'a periodic timeline ticks'],
   ['foundation-probe', "Foundation's time zones, locale and dates from the browser"],
+  ['gallery-code-probe', "the gallery's code pane fills from the fetched fixture code"],
 ].filter(([name]) => !only || only.includes(name.replace(/-probe$/, '')) || only.includes(name));
 
 const run = (name) => new Promise(done => {
