@@ -201,6 +201,9 @@ public enum PreviewPlatform: Hashable, Sendable {
 
 /// A device a preview targets (ignored: the gallery renders the macOS or iOS profile).
 public struct PreviewDevice: RawRepresentable, ExpressibleByStringLiteral, Sendable {
+    public typealias StringLiteralType = String
+    public typealias ExtendedGraphemeClusterLiteralType = String
+    public typealias UnicodeScalarLiteralType = String
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public init(stringLiteral value: String) { rawValue = value }

@@ -430,6 +430,8 @@ extension View {
 
 /// The types of triggers that result in a submit action.
 public struct SubmitTriggers: OptionSet, Sendable {
+    public typealias Element = SubmitTriggers
+    public typealias ArrayLiteralElement = SubmitTriggers
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let text = SubmitTriggers(rawValue: 1 << 0)
