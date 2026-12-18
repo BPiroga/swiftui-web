@@ -1,7 +1,6 @@
 /// A type of view that generates views from an underlying collection of identified data.
-#if os(WASI)
-import WebFoundation
-#else
+import WebFoundation   // NSItemProvider off Apple's platforms
+#if !os(WASI)
 import Foundation
 #endif
 public protocol DynamicViewContent: View {
