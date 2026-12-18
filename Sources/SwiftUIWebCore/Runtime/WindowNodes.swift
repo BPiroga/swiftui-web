@@ -23,6 +23,9 @@ extension Runtime {
             self.dismissWindow(id: id, value: value)
         }
         rootEnvironment.openSettings = OpenSettingsAction { [weak self] in self?.openSettings() }
+        if documentDescriptor?.documentType?.makeNew != nil {
+            rootEnvironment._newDocument = { [weak self] in _ = self?.newDocument() }
+        }
         root.environment = rootEnvironment
         root.reapply?(rootEnvironment)
     }
