@@ -58,8 +58,12 @@ public protocol _LimitedAvailabilitySceneMarker {
 }
 
 /// The scene of an `if #available` block.
-public struct _LimitedAvailabilityScene<Content: Scene>: Scene, _LimitedAvailabilitySceneMarker {
+public struct _LimitedAvailabilityScene<Content: Scene> {
     let content: Content
+}
+
+// The conformances sit in extensions so the builder (not main-actor isolated) can make one.
+extension _LimitedAvailabilityScene: Scene, _LimitedAvailabilitySceneMarker {
     public typealias Body = Never
     public var body: Never { fatalError("_LimitedAvailabilityScene has no body") }
     public static func _windows(of scene: _LimitedAvailabilityScene<Content>) -> [_WindowDescriptor] { Content._windows(of: scene.content) }
@@ -67,8 +71,11 @@ public struct _LimitedAvailabilityScene<Content: Scene>: Scene, _LimitedAvailabi
 }
 
 /// An optional `if #available` scene: its windows, or none.
-public struct _OptionalScene: Scene {
+public struct _OptionalScene {
     let content: (any Scene & _LimitedAvailabilitySceneMarker)?
+}
+
+extension _OptionalScene: Scene {
     public typealias Body = Never
     public var body: Never { fatalError("_OptionalScene has no body") }
     public static func _windows(of scene: _OptionalScene) -> [_WindowDescriptor] { scene.content?._markedWindows() ?? [] }
