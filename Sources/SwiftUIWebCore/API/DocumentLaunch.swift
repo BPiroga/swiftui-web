@@ -97,7 +97,7 @@ extension DefaultDocumentGroupLaunchActions: View {
 
 /// Opens a new document window (File > New); set by the runtime with the app's scenes.
 package struct _NewDocumentKey: EnvironmentKey {
-    package nonisolated(unsafe) static let defaultValue: (@MainActor () -> Void)? = nil
+    package static let defaultValue: (@MainActor () -> Void)? = nil
 }
 
 extension EnvironmentValues {
@@ -112,10 +112,10 @@ extension EnvironmentValues {
 /// document.
 public struct NewDocumentButton<Label: View> {
     package let label: Text?
-    package let prepare: (@Sendable () async throws -> Void)?
+    package let prepare: (() async throws -> Void)?
     @Environment(\._newDocument) private var newDocument
 
-    package init(label: Text?, prepare: (@Sendable () async throws -> Void)?) {
+    package init(label: Text?, prepare: (() async throws -> Void)?) {
         self.label = label
         self.prepare = prepare
     }
@@ -146,7 +146,7 @@ extension NewDocumentButton where Label == Text {
     }
 
     /// Creates and opens new documents, after preparing the new document's file.
-    public init(_ label: Text? = nil, contentType: UTType, prepareDocumentURL: @escaping @Sendable () async throws -> URL? = { nil }) {
+    public init(_ label: Text? = nil, contentType: UTType, prepareDocumentURL: @escaping () async throws -> URL? = { nil }) {
         self.init(label: label, prepare: { _ = try await prepareDocumentURL() })
     }
 
@@ -156,14 +156,14 @@ extension NewDocumentButton where Label == Text {
     }
 
     @_disfavoredOverload
-    public init(_ title: LocalizedStringResource, contentType: UTType, prepareDocumentURL: @escaping @Sendable () async throws -> URL? = { nil }) {
+    public init(_ title: LocalizedStringResource, contentType: UTType, prepareDocumentURL: @escaping () async throws -> URL? = { nil }) {
         self.init(label: Text(title), prepare: { _ = try await prepareDocumentURL() })
     }
 
     /// Creates and opens a new document after preparing it.
     @_disfavoredOverload
     public init<D: FileDocument>(_ title: LocalizedStringResource, for documentType: D.Type = D.self, contentType: UTType? = nil,
-                                 prepareDocument: @escaping @Sendable () async throws -> D? = { nil }) {
+                                 prepareDocument: @escaping () async throws -> D? = { nil }) {
         self.init(label: Text(title), prepare: { _ = try await prepareDocument() })
     }
 }
