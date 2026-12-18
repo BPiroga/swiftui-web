@@ -400,6 +400,19 @@ extension View {
 
     /// Adds a bottom bar to the tab view's sidebar (kept: the page's tab view has no sidebar).
     nonisolated public func tabViewSidebarBottomBar<Content: View>(@ViewBuilder content: () -> Content) -> some View { self }
+
+    /// Puts views in the toolbar of a region of this container's own, like a tab view's sidebar
+    /// (kept: the page's tab view has no sidebar).
+    nonisolated public func contentToolbar<Content: View>(for placement: ContentToolbarPlacement, @ViewBuilder content: () -> Content) -> some View { self }
+}
+
+/// A region of a container's interface with its own toolbar, for `contentToolbar(for:content:)`.
+public struct ContentToolbarPlacement: Hashable, Sendable {
+    package let name: String
+    package init(name: String) { self.name = name }
+
+    /// The sidebar of a tab view in the sidebar-adaptable style.
+    public static let tabViewSidebar = ContentToolbarPlacement(name: "tabViewSidebar")
 }
 
 // MARK: - Tabs without a role or label

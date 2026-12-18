@@ -324,6 +324,7 @@ extension TableRowContent {
 
 extension Never: TableColumnContent, TableRowContent {
     public typealias TableRowValue = Never
+    public typealias TableRowBody = Never
     public typealias TableColumnSortComparator = Never
     public var tableColumnBody: Never { return fatalError() }
     public var tableRowBody: Never { return fatalError() }

@@ -105,6 +105,19 @@ extension _SectionActions: View {
     }
 }
 
+/// To a container reading sections, the actions belong to the section (its `actions`); other
+/// pieces keep them after them, as the body does.
+extension _SectionActions: _StructuralView {
+    package func _structure() -> [_Structural] {
+        let pieces = _Subviews.structure(of: section)
+        guard pieces.count == 1, case .section(let id, let header, let content, let footer, var values) = pieces[0] else {
+            return pieces + _Subviews.structure(of: actions)
+        }
+        values[_SectionActionsKey.self] = AnyView(actions)
+        return [.section(id: id, header: header, content: content, footer: footer, values: values)]
+    }
+}
+
 /// An action whose isolation travels with it, handed to the task modifier's main-actor runner.
 package final class _IsolatedAction: @unchecked Sendable {
     package let run: @isolated(any) () async -> Void

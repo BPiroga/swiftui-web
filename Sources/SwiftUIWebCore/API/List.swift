@@ -800,19 +800,26 @@ extension EnvironmentValues {
 
 /// A structure that computes views and disclosure groups on demand from an underlying
 /// collection of tree-structured, identified data.
-public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Content: View>: View {
+/// Its content is views (a list's rows) or table rows (a table's, from `init(_:children:)`).
+public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Content> {
     package let data: Data
     package let idPath: KeyPath<Data.Element, ID>
     package let children: KeyPath<Data.Element, Data?>
     package let content: (Data.Element) -> Content
 
-    public init(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) {
+    package init(data: Data, idPath: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, content: @escaping (Data.Element) -> Content) {
         self.data = data
-        self.idPath = id
+        self.idPath = idPath
         self.children = children
         self.content = content
     }
 
+    public init(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) where Content: View {
+        self.init(data: data, idPath: id, children: children, content: content)
+    }
+}
+
+extension OutlineGroup: View where Content: View {
     public var body: some View {
         ForEach(data, id: idPath) { element in
             _OutlineItem(element: element, idPath: idPath, children: children, content: content, depth: 0)
@@ -821,8 +828,40 @@ public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Content: 
 }
 
 extension OutlineGroup where Data.Element: Identifiable, ID == Data.Element.ID {
-    public init(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) {
+    public init(_ data: Data, children: KeyPath<Data.Element, Data?>, @ViewBuilder content: @escaping (Data.Element) -> Content) where Content: View {
         self.init(data, id: \.id, children: children, content: content)
+    }
+
+    /// A table's rows from a tree: a `TableRow` for each element, its children's rows nested
+    /// under it (collapsed at first).
+    public init(_ data: Data, children: KeyPath<Data.Element, Data?>) where Content == TableRow<Data.Element> {
+        self.init(data: data, idPath: \.id, children: children, content: { TableRow($0) })
+    }
+}
+
+extension OutlineGroup: TableRowContent where Content: TableRowContent, Data.Element: Identifiable, Content.TableRowValue == Data.Element {
+    public typealias TableRowValue = Data.Element
+    public typealias TableRowBody = Never
+    nonisolated public var tableRowBody: Never { return fatalError() }
+
+    nonisolated public static func _makeRows(content: _GraphValue<OutlineGroup<Data, ID, Content>>, inputs: _TableRowInputs) -> _TableRowOutputs {
+        let group = content.value()
+        return _TableRowOutputs(rows: group._outlineRows(group.data))
+    }
+}
+
+extension OutlineGroup where Content: TableRowContent, Data.Element: Identifiable, Content.TableRowValue == Data.Element {
+    /// Each element's rows, its children's nested under the last of them.
+    nonisolated package func _outlineRows(_ data: Data) -> [_DeclaredTableRow<Data.Element>] {
+        var result: [_DeclaredTableRow<Data.Element>] = []
+        for element in data {
+            var rows = _tableRows(content(element))
+            if !rows.isEmpty, let kids = element[keyPath: children] {
+                rows[rows.count - 1].children = _outlineRows(kids)
+            }
+            result += rows
+        }
+        return result
     }
 }
 
