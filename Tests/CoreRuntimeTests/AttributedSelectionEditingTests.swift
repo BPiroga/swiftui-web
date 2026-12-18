@@ -2,7 +2,6 @@
 // replacing the selected characters, changing the selected runs' attributes, reading them back,
 // and a selection made from a range set.
 import Testing
-import Foundation
 import SwiftUI
 import SwiftUIWebCore
 
