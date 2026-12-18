@@ -397,3 +397,14 @@ public struct AccessoryWidgetBackground: View {
         Color.primary.opacity(0.12)
     }
 }
+
+// MARK: - Background tasks
+
+extension WidgetConfiguration {
+    /// Runs `action` when the system hands the widget extension a background task, as a background
+    /// URL session's events. A page wakes no widget extension, so the configuration is kept as it
+    /// is and the action never runs.
+    nonisolated public func backgroundTask<D: Sendable, R: Sendable>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some WidgetConfiguration {
+        self
+    }
+}

@@ -142,6 +142,8 @@ public struct SectionConfiguration: Identifiable {
     public let footer: SubviewsCollection
     /// The values the section set for its container.
     public let containerValues: ContainerValues
+    /// The section's `sectionActions`, as one view (empty when it has none).
+    public let actions: Actions
 
     @MainActor package init(id: AnyHashable, header: [Subview], content: [Subview], footer: [Subview], containerValues: ContainerValues) {
         self.id = ID(value: id)
@@ -149,7 +151,23 @@ public struct SectionConfiguration: Identifiable {
         self.content = SubviewsCollection(content)
         self.footer = SubviewsCollection(footer)
         self.containerValues = containerValues
+        self.actions = Actions(content: containerValues[_SectionActionsKey.self])
     }
+
+    /// A section's custom actions, type-erased.
+    public struct Actions {
+        package let content: AnyView?
+        package init(content: AnyView?) { self.content = content }
+    }
+}
+
+extension SectionConfiguration.Actions: View {
+    public var body: some View { content }
+}
+
+/// Where a section keeps its `sectionActions` (on the section, not its subviews).
+package struct _SectionActionsKey: ContainerValueKey {
+    package static var defaultValue: AnyView? { nil }
 }
 
 /// A view's sections: each `Section` one, consecutive views outside a section gathered into one
