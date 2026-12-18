@@ -63,10 +63,15 @@ public struct _EmptyWidgetBundle: Widget {
 }
 
 /// A widget a bundle lists under an availability check.
-public struct _OptionalWidget<W: Widget>: Widget {
+public struct _OptionalWidget<W: Widget> {
     package let widget: W?
     nonisolated package init(widget: W?) { self.widget = widget }
     nonisolated public init() { widget = nil }
+}
+
+// The conformance is in an extension so the initializers stay nonisolated, as the builders run
+// outside the main actor.
+extension _OptionalWidget: Widget {
     public var body: EmptyWidgetConfiguration { EmptyWidgetConfiguration() }
 }
 
