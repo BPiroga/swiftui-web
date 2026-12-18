@@ -27,7 +27,7 @@ import SwiftUIWebHeadless
         #expect(a != nil && c != nil)
         if let a, let c { #expect(c.minY >= a.maxY && abs(a.midX - c.midX) < 0.5) }
         let layout = GridLayout()
-        let _: GridLayout.Cache = GridLayout.Cache()
+        #expect(GridLayout.Cache.self != Void.self as Any.Type)
         #expect(layout.animatableData == GridLayout.AnimatableData(-1, -1))
     }
 
