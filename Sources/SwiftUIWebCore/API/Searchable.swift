@@ -3,6 +3,7 @@
 // chrome; on iOS 26 a navigation stack puts it in a capsule at the bottom of the screen
 // (Runtime/SearchNodes.swift, ios/search). Suggestions, scopes, tokens and completions:
 // Docs/elements/Toolbar.md.
+import WebFoundation
 
 /// Where a search field goes; every placement lands in the window toolbar (macOS) or at the
 /// bottom of the navigation stack (iOS) here.
