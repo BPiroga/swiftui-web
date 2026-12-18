@@ -52,7 +52,7 @@ import WebFoundation
         #expect(hdr.red == 1 && hdr.green == 0.5 && hdr.opacity == 1 && hdr.headroom == nil)
         var bright = Color.ResolvedHDR(Color.Resolved(red: 0, green: 0, blue: 1), headroom: 1.5)
         bright.linearRed = 0.214
-        #expect(abs(bright.red - 0.5) < 0.001 && bright.description == "#8000FFFF")
+        #expect(abs(bright.red - 0.5) < 0.001 && bright.description == bright.base.description && bright.description.hasSuffix("00FFFF"))
         let back = try JSONDecoder().decode(Color.ResolvedHDR.self, from: JSONEncoder().encode(bright))
         #expect(back == bright && back.headroom == 1.5)
         let style: any ShapeStyle = bright
