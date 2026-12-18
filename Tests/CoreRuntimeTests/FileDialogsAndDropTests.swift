@@ -82,6 +82,18 @@ private struct ItemExporter: View {
     }
 }
 
+private struct Mover: View {
+    let model: DialogModel
+    let files: [URL]
+    var body: some View {
+        Color.clear.frame(width: 10, height: 10)
+            .fileMover(isPresented: Binding(get: { model.exporting }, set: { model.exporting = $0 }), files: files,
+                       onCompletion: { result in
+                           if case .success(let urls) = result { model.exported += urls } else { model.failures += 1 }
+                       }, onCancellation: { model.cancellations += 1 })
+    }
+}
+
 @Suite @MainActor struct FileDialogsTests {
     private func run(_ runtime: Runtime) {
         for _ in 0..<3 { runtime.layout(in: CGSize(width: 100, height: 100)) }
@@ -159,6 +171,37 @@ private struct ItemExporter: View {
         // The browser keeps no file: the completion gets a readable copy.
         #expect(model.exported.count == 1)
         #expect(try Data(contentsOf: model.exported[0]) == Data("Buy milk".utf8))
+    }
+
+    @Test func moverSavesTheFilesAndRemovesTheOriginals() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mover-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let first = directory.appendingPathComponent("notes.txt"), second = directory.appendingPathComponent("photo.png")
+        try Data("Buy milk".utf8).write(to: first)
+        try Data([1, 2, 3]).write(to: second)
+        let model = DialogModel()
+        let runtime = Runtime()
+        var saved: [(Data, String, UTType)] = []
+        runtime.documentSaveHandler = { data, name, type, _ in saved.append((data, name, type)); return URL(fileURLWithPath: "/moved/" + name) }
+        runtime.mount(Mover(model: model, files: [first, second]))
+        run(runtime)
+        #expect(saved.isEmpty)
+        model.exporting = true
+        run(runtime)
+        #expect(!model.exporting)
+        #expect(saved.map(\.1) == ["notes.txt", "photo.png"] && saved[0].0 == Data("Buy milk".utf8) && saved[1].2 == .png)
+        #expect(model.exported == [URL(fileURLWithPath: "/moved/notes.txt"), URL(fileURLWithPath: "/moved/photo.png")])
+        #expect(!FileManager.default.fileExists(atPath: first.path) && !FileManager.default.fileExists(atPath: second.path))
+
+        // Nothing to move cancels.
+        let empty = DialogModel()
+        let other = Runtime()
+        other.documentSaveHandler = { _, _, _, _ in nil }
+        other.mount(Mover(model: empty, files: []))
+        run(other)
+        empty.exporting = true
+        run(other)
+        #expect(empty.cancellations == 1 && empty.exported.isEmpty)
     }
 
     @Test func exporterSavesATransferableItem() {

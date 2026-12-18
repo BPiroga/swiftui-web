@@ -224,6 +224,83 @@ extension View {
     }
 }
 
+extension View {
+    /// Moves `file` out through the host's save panel (a download in a browser): the bytes are
+    /// saved under the file's name, the original is removed, and the completion gets where it
+    /// went. A nil file moves nothing.
+    nonisolated public func fileMover(isPresented: Binding<Bool>, file: URL?,
+                                      onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void) -> some View {
+        modifier(_FileMoverModifier(isPresented: isPresented, files: file.map { [$0] } ?? [],
+                                    box: _FileDialogBox(completion: { onCompletion($0.map { $0[0] }) }, cancellation: {})))
+    }
+
+    /// Moves `file` out through the host's save panel; `onCancellation` runs when there is no
+    /// file to move.
+    nonisolated public func fileMover(isPresented: Binding<Bool>, file: URL?,
+                                      onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void,
+                                      onCancellation: @escaping () -> Void) -> some View {
+        modifier(_FileMoverModifier(isPresented: isPresented, files: file.map { [$0] } ?? [],
+                                    box: _FileDialogBox(completion: { onCompletion($0.map { $0[0] }) }, cancellation: onCancellation)))
+    }
+
+    /// Moves the files out through the host's save panel, one after another; the completion
+    /// gets where they went.
+    nonisolated public func fileMover<C: Collection>(isPresented: Binding<Bool>, files: C,
+                                                     onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void) -> some View where C.Element == URL {
+        modifier(_FileMoverModifier(isPresented: isPresented, files: Array(files), box: _FileDialogBox(completion: onCompletion, cancellation: {})))
+    }
+
+    /// Moves the files out through the host's save panel; `onCancellation` runs when there are
+    /// none to move.
+    nonisolated public func fileMover<C: Collection>(isPresented: Binding<Bool>, files: C,
+                                                     onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void,
+                                                     onCancellation: @escaping () -> Void) -> some View where C.Element == URL {
+        modifier(_FileMoverModifier(isPresented: isPresented, files: Array(files), box: _FileDialogBox(completion: onCompletion, cancellation: onCancellation)))
+    }
+}
+
+/// `fileMover`: when the binding turns true, each file's bytes go through the host's save panel
+/// under its name and, once all are saved, the originals are removed. The completion gets the
+/// new locations (readable copies when the host keeps no file, as a browser's download does).
+public struct _FileMoverModifier {
+    package let isPresented: Binding<Bool>
+    package let files: [URL]
+    package let box: _FileDialogBox
+
+    package init(isPresented: Binding<Bool>, files: [URL], box: _FileDialogBox) {
+        self.isPresented = isPresented
+        self.files = files
+        self.box = box
+    }
+}
+
+extension _FileMoverModifier: ViewModifier {
+    public func body(content: Content) -> some View {
+        let isPresented = self.isPresented, files = self.files, box = self.box
+        return _FileDialogTrigger(content: content, isPresented: isPresented, present: _FileDialogPresenter { runtime in
+            isPresented.wrappedValue = false
+            guard let save = runtime?.documentSaveHandler else {
+                box.completion(.failure(_FileDialogError(description: "No save panel: the host installs none.")))
+                return
+            }
+            guard !files.isEmpty else { box.cancellation(); return }
+            do {
+                var moved: [URL] = []
+                for file in files {
+                    let data = try Data(contentsOf: file)
+                    let name = file.lastPathComponent
+                    let type = UTType(filenameExtension: file.pathExtension) ?? .data
+                    moved.append(save(data, name, type, nil) ?? _TransferItem.storeFile(data, name: name))
+                }
+                for file in files where !moved.contains(file) { try? FileManager.default.removeItem(at: file) }
+                box.completion(.success(moved))
+            } catch {
+                box.completion(.failure(error))
+            }
+        })
+    }
+}
+
 /// A saved file's name: the one given (with the type's extension when it has none), else
 /// "Untitled" with it.
 private func _exportName(_ name: String?, _ type: UTType) -> String {

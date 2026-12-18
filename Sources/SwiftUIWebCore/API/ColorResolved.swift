@@ -135,7 +135,63 @@ extension ShapeStyle {
     package var _asColor: Color? {
         if let color = self as? Color { return color }
         if let resolved = self as? Color.Resolved { return Color(resolved) }
+        if let resolved = self as? Color.ResolvedHDR { return Color(resolved.base) }
         if let blended = self as? any _BlendedStyle { return blended._blendBase._asColor }
         return nil
+    }
+}
+
+extension Color {
+    /// A concrete colour with HDR content headroom (iOS 26). A page paints in standard dynamic
+    /// range, so the headroom is kept as a value and the colour paints as its components.
+    public struct ResolvedHDR: Hashable, Sendable, ShapeStyle, CustomStringConvertible {
+        package var base: Resolved
+        /// How far above standard white the colour may go on an HDR display; nil for none.
+        public var headroom: Float?
+
+        public init(_ color: Color.Resolved, headroom: Float?) {
+            base = color
+            self.headroom = headroom
+        }
+
+        public var red: Float { get { base.red } set { base.red = newValue } }
+        public var green: Float { get { base.green } set { base.green = newValue } }
+        public var blue: Float { get { base.blue } set { base.blue = newValue } }
+        public var opacity: Float { get { base.opacity } set { base.opacity = newValue } }
+        public var linearRed: Float { get { base.linearRed } set { base.linearRed = newValue } }
+        public var linearGreen: Float { get { base.linearGreen } set { base.linearGreen = newValue } }
+        public var linearBlue: Float { get { base.linearBlue } set { base.linearBlue = newValue } }
+
+        /// The components as `#RRGGBBAA`.
+        public var description: String { base.description }
+    }
+
+    /// The colour with HDR content headroom. A page paints in standard dynamic range, so the
+    /// colour is unchanged.
+    public func headroom(_ headroom: Double?) -> Color { self }
+
+    /// The colour's components in `environment`, with no HDR headroom (a page paints in
+    /// standard dynamic range).
+    public func resolveHDR(in environment: EnvironmentValues) -> ResolvedHDR {
+        ResolvedHDR(resolve(in: environment), headroom: nil)
+    }
+}
+
+/// The four components, then the headroom when there is one, in an unkeyed container.
+extension Color.ResolvedHDR: Codable {
+    public init(from decoder: any Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let color = Color.Resolved(red: try container.decode(Float.self), green: try container.decode(Float.self),
+                                   blue: try container.decode(Float.self), opacity: try container.decode(Float.self))
+        self.init(color, headroom: container.isAtEnd ? nil : try container.decode(Float.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(red)
+        try container.encode(green)
+        try container.encode(blue)
+        try container.encode(opacity)
+        if let headroom { try container.encode(headroom) }
     }
 }

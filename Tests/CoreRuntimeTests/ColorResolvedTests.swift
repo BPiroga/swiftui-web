@@ -46,4 +46,16 @@ import WebFoundation
         #expect(style._asColor == Color(red: 0, green: 0, blue: 1))
         #expect(Color.Resolved(red: 0, green: 0, blue: 1).resolveColor(in: EnvironmentValues()) == RGBA(red: 0, green: 0, blue: 1))
     }
+
+    @Test func hdrResolvedColours() throws {
+        let hdr = Color(red: 1, green: 0.5, blue: 0).headroom(2).resolveHDR(in: EnvironmentValues())
+        #expect(hdr.red == 1 && hdr.green == 0.5 && hdr.opacity == 1 && hdr.headroom == nil)
+        var bright = Color.ResolvedHDR(Color.Resolved(red: 0, green: 0, blue: 1), headroom: 1.5)
+        bright.linearRed = 0.214
+        #expect(abs(bright.red - 0.5) < 0.001 && bright.description == "#8000FFFF")
+        let back = try JSONDecoder().decode(Color.ResolvedHDR.self, from: JSONEncoder().encode(bright))
+        #expect(back == bright && back.headroom == 1.5)
+        let style: any ShapeStyle = bright
+        #expect(style._asColor == Color(bright.base))
+    }
 }
