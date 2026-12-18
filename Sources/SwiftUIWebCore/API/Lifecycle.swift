@@ -68,6 +68,42 @@ extension View {
                                                _ action: @escaping @MainActor @Sendable () async -> Void) -> some View {
         modifier(_TaskModifier(id: AnyHashable(_EquatableBox(value)), priority: priority, action: action))
     }
+
+    /// A named task with an executor preference: the page has one thread, so the task runs as
+    /// `task(id:priority:_:)` does and the name and executor are kept by no one.
+    @available(macOS 15.0, *)
+    nonisolated public func task<T: Equatable>(id value: T, name: String? = nil, executorPreference taskExecutor: any TaskExecutor,
+                                               priority: TaskPriority = .userInitiated, file: String = #fileID, line: Int = #line,
+                                               _ action: sending @escaping @isolated(any) () async -> Void) -> some View {
+        let box = _IsolatedAction(action)
+        return modifier(_TaskModifier(id: AnyHashable(_EquatableBox(value)), priority: priority, action: { await box.run() }))
+    }
+
+    /// Custom actions for a section, shown after its content (iOS shows them as items after the
+    /// section's rows; here they follow the section).
+    nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        _SectionActions(section: self, actions: content())
+    }
+}
+
+/// A section and its `sectionActions`, one after the other.
+public struct _SectionActions<Owner: View, Actions: View>: View {
+    package let section: Owner
+    package let actions: Actions
+    package init(section: Owner, actions: Actions) {
+        self.section = section
+        self.actions = actions
+    }
+    public var body: some View {
+        section
+        actions
+    }
+}
+
+/// An action whose isolation travels with it, handed to the task modifier's main-actor runner.
+package final class _IsolatedAction: @unchecked Sendable {
+    package let run: @isolated(any) () async -> Void
+    package init(_ run: sending @escaping @isolated(any) () async -> Void) { self.run = run }
 }
 
 /// Wraps an `Equatable` value so it can be compared through `AnyHashable`.
