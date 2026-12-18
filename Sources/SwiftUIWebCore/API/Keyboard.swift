@@ -255,3 +255,21 @@ extension EnvironmentValues {
         set { self[IsFocusedKey.self] = newValue }
     }
 }
+
+extension KeyPress.Phases: CustomDebugStringConvertible {
+    /// The phases' names, as `[.down, .up]`.
+    public var debugDescription: String {
+        var names: [String] = []
+        if contains(.down) { names.append(".down") }
+        if contains(.repeat) { names.append(".repeat") }
+        if contains(.up) { names.append(".up") }
+        return "[" + names.joined(separator: ", ") + "]"
+    }
+}
+
+extension KeyPress: CustomDebugStringConvertible {
+    /// The press's phase, key, characters and modifiers.
+    public var debugDescription: String {
+        "KeyPress(phase: \(phase.debugDescription), key: \(String(key.character).debugDescription), characters: \(characters.debugDescription), modifiers: \(modifiers.rawValue))"
+    }
+}

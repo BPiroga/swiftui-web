@@ -86,19 +86,25 @@ extension View {
     /// Mirrors the view's rendered output horizontally when the layout direction is right to
     /// left (images are not mirrored by default; `layout/rtl-shapes`).
     public func flipsForRightToLeftLayoutDirection(_ enabled: Bool) -> some View {
-        _FlipsForRightToLeft(enabled: enabled, content: self)
+        _FlipsForRightToLeft(behavior: enabled ? .mirrors : .fixed, content: self)
+    }
+
+    /// Sets how the view's drawing responds to the layout direction: `.mirrors(in:)` flips it
+    /// horizontally about its centre in that direction, `.fixed` draws it as written.
+    public func layoutDirectionBehavior(_ behavior: LayoutDirectionBehavior) -> some View {
+        _FlipsForRightToLeft(behavior: behavior, content: self)
     }
 }
 
 /// `flipsForRightToLeftLayoutDirection`: a horizontal scale of −1 about the centre in a
 /// right-to-left environment, nothing otherwise.
 struct _FlipsForRightToLeft<Content: View>: View {
-    var enabled: Bool
+    var behavior: LayoutDirectionBehavior
     var content: Content
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
-        content.scaleEffect(x: enabled && layoutDirection == .rightToLeft ? -1 : 1, y: 1)
+        content.scaleEffect(x: behavior.flips(in: layoutDirection) ? -1 : 1, y: 1)
     }
 }
 
