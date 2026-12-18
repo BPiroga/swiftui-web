@@ -1614,7 +1614,7 @@
         {
           "api": "Color(uiColor:) / Image(uiImage:) / Font(_ uiFont:)",
           "status": "partial",
-          "notes": "A UIColor resolves per appearance; a UIImage names its catalog image or symbol (template rendering kept) or carries an image context's recording, replayed at its size, scaled when resizable, its silhouette as a template, with pngData() through the host's rasteriser; a UIFont maps to the text style or size and weight",
+          "notes": "A UIColor resolves per appearance; a UIImage names its catalog image or symbol (template rendering kept) or carries an image context's recording, replayed at its size, scaled when resizable, its silhouette as a template, with pngData() through the host's rasteriser; a UIFont maps to the text style or size and weight The trait conversions go both ways: ColorScheme, LayoutDirection, UserInterfaceSizeClass and DynamicTypeSize from their UIKit traits (nil for .unspecified) and back, EdgeInsets from NSDirectionalEdgeInsets and back, and Text.LineStyle from NSUnderlineStyle (single lines in a pattern) and back.",
           "fixtures": [
             "ios/representable/renderedimage"
           ]

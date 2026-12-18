@@ -12,6 +12,8 @@ import Foundation
 public struct KeyPress: Sendable {
     /// The phases of a key press.
     public struct Phases: OptionSet, Hashable, Sendable {
+        public typealias Element = Phases
+        public typealias ArrayLiteralElement = Phases
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
         public static let down = Phases(rawValue: 1)
@@ -77,6 +79,8 @@ public struct KeyboardShortcut: Hashable, Sendable {
 /// The ways a focusable view can be interacted with (accepted; every focusable view here takes
 /// key presses).
 public struct FocusInteractions: OptionSet, Hashable, Sendable {
+    public typealias Element = FocusInteractions
+    public typealias ArrayLiteralElement = FocusInteractions
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let activate = FocusInteractions(rawValue: 1)

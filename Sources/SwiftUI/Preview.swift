@@ -233,6 +233,8 @@ extension View {
 
 /// The orientation of the interface from the user's point of view, as a preview asks for it.
 public struct InterfaceOrientation: CaseIterable, Identifiable, Equatable, Sendable {
+    /// The orientation's name is its identity.
+    public typealias ID = String
     /// The orientation's name.
     public let id: String
 

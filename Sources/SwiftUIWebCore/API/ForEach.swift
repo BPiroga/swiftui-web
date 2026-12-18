@@ -212,6 +212,8 @@ public struct _ForEachDrop {
 
 /// The edit operations a binding-backed `ForEach` or `List` performs on its collection.
 public struct EditActions<Data>: OptionSet, Sendable {
+    public typealias Element = EditActions<Data>
+    public typealias ArrayLiteralElement = EditActions<Data>
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static var delete: EditActions<Data> { EditActions(rawValue: 1) }

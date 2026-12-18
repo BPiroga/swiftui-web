@@ -48,6 +48,8 @@ public struct KeyEquivalent: Hashable, Sendable {
 }
 
 extension KeyEquivalent: ExpressibleByExtendedGraphemeClusterLiteral {
+    public typealias ExtendedGraphemeClusterLiteralType = Character
+    public typealias UnicodeScalarLiteralType = Character
     public init(extendedGraphemeClusterLiteral value: Character) { self.init(value) }
 }
 
