@@ -230,6 +230,7 @@ package final class HoverEffectNode<Content: View>: UnaryLayoutModifierNode<Cont
     private var effectKind: HoverEffect.Kind? {
         guard environment.platformProfile.isIOS, environment._hoverEffectsEnabled, modifier.isEnabled ?? true, environment.isEnabled else { return nil }
         let effect = modifier.effect.kind == .automatic ? (environment._defaultHoverEffect?.kind ?? .highlight) : modifier.effect.kind
+        if effect == .empty { return nil }
         return effect == .automatic ? .highlight : effect
     }
 

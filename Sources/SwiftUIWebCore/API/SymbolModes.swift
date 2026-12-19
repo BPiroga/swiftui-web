@@ -87,6 +87,11 @@ extension View {
         environment(\.materialActiveAppearance, appearance)
     }
 
+    /// Lets gestures in this view handle the events that activate their window.
+    nonisolated public func allowsWindowActivationEvents() -> some View {
+        allowsWindowActivationEvents(true)
+    }
+
     /// Sets whether gestures in this view handle the events that activate their window; a value
     /// set higher in the hierarchy wins, and nil leaves the choice to it.
     nonisolated public func allowsWindowActivationEvents(_ value: Bool?) -> some View {

@@ -81,6 +81,10 @@ extension ToolbarContent {
 extension CustomizableToolbarContent {
     /// Sets whether these items share the toolbar's background (accepted, as above).
     nonisolated public func sharedBackgroundVisibility(_ visibility: Visibility) -> some CustomizableToolbarContent { self }
+
+    /// Identifies these items as the source of a zoom transition with `id` in `namespace`, as
+    /// `ToolbarContent`'s form does, keeping them customizable.
+    nonisolated public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some CustomizableToolbarContent { self }
 }
 
 // MARK: - Presentation sizing

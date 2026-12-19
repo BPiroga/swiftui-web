@@ -63,6 +63,19 @@ public struct UIViewControllerRepresentableContext<Representable: UIViewControll
         self.transaction = transaction
         self.environment = environment
     }
+
+    /// Animates the UIKit view changes `changes` makes with the transaction's animation (as
+    /// `UIView.animate(_:changes:completion:)` does); with no animation, or animations disabled,
+    /// the changes apply at once. `completion` runs when they are done.
+    @MainActor
+    public func animate(changes: () -> Void, completion: (() -> Void)? = nil) {
+        if let animation = transaction.animation, !transaction.disablesAnimations {
+            UIView.animate(animation, changes: changes, completion: completion)
+        } else {
+            changes()
+            completion?()
+        }
+    }
 }
 
 extension UIViewControllerRepresentable {

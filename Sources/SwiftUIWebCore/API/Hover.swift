@@ -191,7 +191,7 @@ extension View {
 /// An effect applied when the pointer hovers over a view (iPadOS pointer effects; macOS views
 /// take none, as SwiftUI's).
 public struct HoverEffect: Hashable, Sendable {
-    package enum Kind: Hashable, Sendable { case automatic, highlight, lift }
+    package enum Kind: Hashable, Sendable { case automatic, highlight, lift, empty }
     package let kind: Kind
 
     /// An effect that attempts to determine the effect automatically (the highlight here).
@@ -200,6 +200,14 @@ public struct HoverEffect: Hashable, Sendable {
     public static let highlight = HoverEffect(kind: .highlight)
     /// The view scales up with a shadow while the pointer hides.
     public static let lift = HoverEffect(kind: .lift)
+}
+
+extension HoverEffect {
+    /// Creates an effect from a custom hover effect: the pointer look its body resolves to, or
+    /// none for an empty or disabled one.
+    public init<E: CustomHoverEffect>(_ effect: E) {
+        self.init(kind: _resolveHoverEffect(effect)?.kind ?? .empty)
+    }
 }
 
 extension View {

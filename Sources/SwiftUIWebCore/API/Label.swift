@@ -7,6 +7,9 @@ import WebFoundation   // LocalizedStringResource
 public struct Label<Title: View, Icon: View>: View {
     nonisolated(unsafe) package let title: Title
     nonisolated(unsafe) package let icon: Icon
+    /// Made by `init(_:)` from a style's configuration: drawn in the default style, not the
+    /// environment's (the custom style that built it).
+    nonisolated(unsafe) package var fromConfiguration = false
 
     /// Creates a label with a custom title and icon.
     nonisolated public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) {
@@ -23,7 +26,17 @@ public struct Label<Title: View, Icon: View>: View {
         // show it again, reading as the title.
         let configuration = LabelStyleConfiguration(
             title: LabelStyleConfiguration.Title(AnyView(title)), icon: LabelStyleConfiguration.Icon(AnyView(icon.accessibilityHidden(true))))
+        let style: any LabelStyle = fromConfiguration ? DefaultLabelStyle() : self.style
         style.makeBodyErased(configuration)
+    }
+}
+
+extension Label where Title == LabelStyleConfiguration.Title, Icon == LabelStyleConfiguration.Icon {
+    /// Creates a label from a label style's configuration, drawn in the default style (a
+    /// custom style's `makeBody` wraps the standard label this way).
+    nonisolated public init(_ configuration: LabelStyleConfiguration) {
+        self.init(title: { configuration.title }, icon: { configuration.icon })
+        fromConfiguration = true
     }
 }
 

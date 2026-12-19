@@ -6,6 +6,9 @@
 /// full-width rows (label leading, control trailing) inset 20 pt, separated by 1 pt lines.
 public struct Form<Content: View>: View {
     package let content: Content
+    /// Made by `init(_:)` from a style's configuration: laid out as the default form, not by
+    /// the environment's style (the custom style that built it).
+    package var fromConfiguration = false
 
     /// Creates a form with the provided content.
     public init(@ViewBuilder content: () -> Content) {
@@ -15,7 +18,9 @@ public struct Form<Content: View>: View {
     @Environment(\.formStyle) private var style
 
     public var body: some View {
-        if let kind = style._kind {
+        if fromConfiguration {
+            _FormBody(content: content, kind: FormStyleKey.defaultValue._kind ?? .columns)
+        } else if let kind = style._kind {
             _FormBody(content: content, kind: kind)
         } else {
             // A custom style lays the form out from its configuration.
@@ -98,6 +103,15 @@ public struct FormStyleConfiguration {
     public let content: FormStyleConfiguration.Content
 
     package init(content: FormStyleConfiguration.Content) { self.content = content }
+}
+
+extension Form where Content == FormStyleConfiguration.Content {
+    /// Creates a form from a form style's configuration, laid out as the default form (a
+    /// custom style's `makeBody` wraps the standard form this way).
+    public init(_ configuration: FormStyleConfiguration) {
+        content = configuration.content
+        fromConfiguration = true
+    }
 }
 
 extension FormStyleConfiguration.Content: View {
