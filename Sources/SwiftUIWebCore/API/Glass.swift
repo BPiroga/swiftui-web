@@ -67,6 +67,9 @@ extension View {
     /// no safe area for the copies to fill, so the view is drawn as it is.
     nonisolated public func backgroundExtensionEffect() -> some View { self }
 
+    /// Extends the view under the safe area when `isEnabled` (drawn as it is here, as above).
+    nonisolated public func backgroundExtensionEffect(isEnabled: Bool) -> some View { self }
+
     /// Associates an identity with the view's glass, for morphing between states.
     nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
 

@@ -127,6 +127,12 @@ public struct GaugeStyleConfiguration {
         package init(view: AnyView) { self.view = view }
         public var body: some View { view }
     }
+    /// A type-erased label for a marked value of a gauge.
+    public struct MarkedValueLabel: View {
+        package let view: AnyView
+        package init(view: AnyView) { self.view = view }
+        public var body: some View { view }
+    }
 
     /// The value, normalised into 0…1.
     public var value: Double
