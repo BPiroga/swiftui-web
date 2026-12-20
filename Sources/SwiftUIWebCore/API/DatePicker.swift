@@ -23,6 +23,15 @@ public struct DatePicker<Label: View>: View {
     @Environment(\._inListRow) private var inListRow
     @Environment(\.platformProfile) private var platform
 
+    /// The picker a style configuration describes.
+    package init(_styleConfiguration configuration: DatePickerStyleConfiguration) where Label == DatePickerStyleConfiguration.Label {
+        label = configuration.label
+        selection = configuration.$selection
+        minimum = configuration.minimumDate
+        maximum = configuration.maximumDate
+        components = configuration.displayedComponents
+    }
+
     /// Creates a date picker with a custom label.
     public init(selection: Binding<Date>, displayedComponents: DatePickerComponents = [.hourAndMinute, .date], @ViewBuilder label: () -> Label) {
         self.label = label()
@@ -200,12 +209,15 @@ public protocol DatePickerStyle {
     typealias Configuration = DatePickerStyleConfiguration
     /// Creates a view that represents the body of a date picker.
     @ViewBuilder func makeBody(configuration: Configuration) -> Body
+    /// Whether this is one of the system styles, which the picker draws itself.
+    var _isSystemStyle: Bool { get }
 }
 
 extension DatePickerStyle {
     public var _kind: _DatePickerStyleKind { .automatic }
-    /// Whether the style gives a body of its own.
-    package var _hasBody: Bool { Body.self != Never.self }
+    public var _isSystemStyle: Bool { false }
+    /// Whether the style gives a body of its own (an app's style).
+    package var _hasBody: Bool { !_isSystemStyle && Body.self != Never.self }
     package func _bodyErased(_ configuration: Configuration) -> AnyView { AnyView(makeBody(configuration: configuration)) }
 }
 
@@ -241,22 +253,43 @@ public struct DatePickerStyleConfiguration {
     }
 }
 
+/// The standard date picker a system style's body draws, in that style.
+public struct _SystemDatePickerStyleBody: View {
+    let configuration: DatePickerStyleConfiguration
+    let style: any DatePickerStyle
+    public var body: some View {
+        DatePicker(_styleConfiguration: configuration).environment(\.datePickerStyle, style)
+    }
+}
+
 /// The default style for date pickers (the textual field with a stepper on macOS).
 public struct DefaultDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .automatic }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 /// A date picker style that displays the components in a compact, textual format.
 public struct CompactDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .compact }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 /// A date picker style that displays the components in an editable field.
 public struct FieldDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .field }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 /// A date picker style that displays the components in an editable field, with adjoining
@@ -264,18 +297,30 @@ public struct FieldDatePickerStyle: DatePickerStyle {
 public struct StepperFieldDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .stepperField }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 /// A date picker style that displays an interactive calendar or clock.
 public struct GraphicalDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .graphical }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 /// iOS: the spinning columns (`WheelDateNode`); the field with a stepper on macOS.
 public struct WheelDatePickerStyle: DatePickerStyle {
     public init() {}
     public var _kind: _DatePickerStyleKind { .wheel }
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemDatePickerStyleBody
+    /// The standard date picker, drawn in this style.
+    public func makeBody(configuration: DatePickerStyleConfiguration) -> Body { Body(configuration: configuration, style: self) }
 }
 
 extension DatePickerStyle where Self == DefaultDatePickerStyle {

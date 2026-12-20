@@ -6,7 +6,7 @@ import SwiftUIWebCore
 import SwiftUIWebHeadless
 
 #if !os(WASI)
-@MainActor private final class TableStyleLog { var style: TableStyle? }
+@MainActor private final class TableStyleLog { var style: _TableAppearance? }
 
 private struct TableStyleProbe: View {
     let log: TableStyleLog
@@ -66,12 +66,12 @@ private struct LineLimitProbe: View {
             TableStyleProbe(log: log).tableStyle(InsetTableStyle(alternatesRowBackgrounds: false))
         })
         runtime.layout(in: CGSize(width: 100, height: 100))
-        #expect(log.style == TableStyle.inset(alternatesRowBackgrounds: false))
+        #expect(log.style == _TableAppearance.inset(alternatesRowBackgrounds: false))
         let banded = TableStyleLog()
         let second = Runtime()
         second.mount(TableStyleProbe(log: banded).tableStyle(InsetTableStyle()))
         second.layout(in: CGSize(width: 100, height: 100))
-        #expect(banded.style == TableStyle.inset)
+        #expect(banded.style == _TableAppearance.inset)
     }
 
     /// Scene commands can be taken out or replaced; a scene's transformEnvironment reaches the
