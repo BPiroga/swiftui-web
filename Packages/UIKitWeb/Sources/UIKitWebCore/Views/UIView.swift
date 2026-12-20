@@ -81,12 +81,46 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     /// Autoresizing to the subviews, then a layout pass.
     private func sizeDidChange(from old: CGSize) {
         drawingCache = nil
+        if storedCornerConfiguration != nil { applyCornerConfiguration() }
         if autoresizesSubviews {
             for subview in subviews where !subview.autoresizingMask.isEmpty && subview.translatesAutoresizingMaskIntoConstraints {
                 subview.applyAutoresizing(from: old, to: bounds.size)
             }
         }
         setNeedsLayout()
+    }
+
+    // MARK: Corners (iOS 26)
+
+    /// The view's corner shape. Set, it decides the layer's corner radius (a capsule follows the
+    /// view's size); unset, it reads the layer's own radius back.
+    open var cornerConfiguration: UICornerConfiguration {
+        get { storedCornerConfiguration ?? .corners(radius: .fixed(Double(layer.cornerRadius))) }
+        set {
+            storedCornerConfiguration = newValue
+            applyCornerConfiguration()
+        }
+    }
+    var storedCornerConfiguration: UICornerConfiguration?
+
+    /// The corner radii the configuration resolves to at the view's size.
+    public func effectiveRadius(corner: UIRectCorner) -> CGFloat {
+        cornerConfiguration.radii(for: bounds.size).radius(of: corner)
+    }
+
+    private func applyCornerConfiguration() {
+        guard let configuration = storedCornerConfiguration else { return }
+        let radii = configuration.radii(for: bounds.size)
+        let largest = max(radii.topLeft, radii.topRight, radii.bottomLeft, radii.bottomRight)
+        var masked: CACornerMask = []
+        if radii.topLeft > 0 { masked.insert(.layerMinXMinYCorner) }
+        if radii.topRight > 0 { masked.insert(.layerMaxXMinYCorner) }
+        if radii.bottomLeft > 0 { masked.insert(.layerMinXMaxYCorner) }
+        if radii.bottomRight > 0 { masked.insert(.layerMaxXMaxYCorner) }
+        layer.cornerRadius = largest
+        layer.maskedCorners = largest > 0 ? masked : .all
+        layer.cornerCurve = .continuous
+        setNeedsDisplay()
     }
 
     // MARK: Appearance

@@ -111,6 +111,13 @@ open class UIVisualEffectView: UIView {
     }
 
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
+        if let glass = effect as? UIGlassEffect {
+            let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
+            // The layer's radius, which a corner configuration sets (a capsule follows the size).
+            let radius = min(layer.cornerRadius, min(rect.width, rect.height) / 2)
+            GlassPainter.paintPlatter(rect, cornerRadius: radius, style: style, clear: glass.style == .clear, tint: glass.tintColor?.rgba(for: style), into: &list)
+            return
+        }
         guard let blur = effect as? UIBlurEffect else { return }
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
         let radius = min(layer.cornerRadius, min(rect.width, rect.height) / 2)
@@ -133,12 +140,17 @@ enum GlassPainter {
     static let darkTint = RGBA(red: 44.0 / 255, green: 44.0 / 255, blue: 46.0 / 255, alpha: 0.75)
 
     /// Paints a capsule (or `cornerRadius`-rounded) platter at `rect` (absolute).
-    static func paintPlatter(_ rect: CGRect, cornerRadius: CGFloat? = nil, style: UIUserInterfaceStyle, shadow: Double = 0.08, into list: inout DisplayList) {
+    /// A clear glass (`UIGlassEffect.Style.clear`) blurs less under a lighter tint; a tint
+    /// colour washes the platter at a third of its alpha.
+    static func paintPlatter(_ rect: CGRect, cornerRadius: CGFloat? = nil, style: UIUserInterfaceStyle, shadow: Double = 0.08, clear: Bool = false, tint: RGBA? = nil, into list: inout DisplayList) {
         let radius = min(cornerRadius ?? rect.height / 2, min(rect.width, rect.height) / 2)
         let path = Path(roundedRect: rect, cornerRadius: radius)
-        list.append(.backdropBlur(path, bounds: rect, radius: sigma))
+        list.append(.backdropBlur(path, bounds: rect, radius: clear ? sigma / 4 : sigma))
         if shadow > 0 { list.append(.beginShadow(RGBA(red: 0, green: 0, blue: 0, alpha: shadow), radius: 10, offset: CGSize(width: 0, height: 4))) }
-        list.append(.fillPath(path, style == .dark ? darkTint : lightTint))
+        var base = style == .dark ? darkTint : lightTint
+        if clear { base.alpha *= 0.4 }
+        list.append(.fillPath(path, base))
         if shadow > 0 { list.append(.endGroup) }
+        if var tint { tint.alpha *= 0.33; list.append(.fillPath(path, tint)) }
     }
 }
