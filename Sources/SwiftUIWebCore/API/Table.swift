@@ -241,7 +241,27 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         return ranked.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }.map(\.2)
     }
 
+    @Environment(\._customTableStyle) private var customStyle
+    /// Set on the copy a custom style's configuration carries, so it draws the table itself
+    /// instead of asking the style again.
+    nonisolated(unsafe) package var _fromStyleConfiguration = false
+
     public var body: some View {
+        if !_fromStyleConfiguration, let customStyle {
+            _styledBody(customStyle)
+        } else {
+            _tableBody
+        }
+    }
+
+    /// The table drawn through an app's style, which gets the standard table as its content.
+    private func _styledBody(_ style: some TableStyle) -> AnyView {
+        var table = self
+        table._fromStyleConfiguration = true
+        return AnyView(style.makeBody(configuration: TableStyleConfiguration(content: AnyView(table))))
+    }
+
+    private var _tableBody: some View {
         // Read the bindings here so observation tracks the models they come from.
         let _: Void = selection?.read() ?? ()
         let order = sortOrder?.wrappedValue ?? []
@@ -371,35 +391,146 @@ public struct TableRow<Value: Identifiable> {
 
 // MARK: - Styles and modifiers
 
-/// The look of a table: the inset style with its bands, or the bordered one.
-public struct TableStyle: Hashable, Sendable {
+/// The look a system table style gives: the inset style with its bands, or the bordered one.
+public struct _TableAppearance: Hashable, Sendable {
     package let bordered: Bool
     package let alternatesRowBackgrounds: Bool
     package init(bordered: Bool, alternatesRowBackgrounds: Bool) {
         self.bordered = bordered
         self.alternatesRowBackgrounds = alternatesRowBackgrounds
     }
-    public static let automatic = TableStyle(bordered: false, alternatesRowBackgrounds: true)
-    public static let inset = TableStyle(bordered: false, alternatesRowBackgrounds: true)
-    public static let bordered = TableStyle(bordered: true, alternatesRowBackgrounds: true)
-    public static func inset(alternatesRowBackgrounds: Bool) -> TableStyle { TableStyle(bordered: false, alternatesRowBackgrounds: alternatesRowBackgrounds) }
-    public static func bordered(alternatesRowBackgrounds: Bool) -> TableStyle { TableStyle(bordered: true, alternatesRowBackgrounds: alternatesRowBackgrounds) }
+    package static let automatic = _TableAppearance(bordered: false, alternatesRowBackgrounds: true)
+    package static let inset = _TableAppearance(bordered: false, alternatesRowBackgrounds: true)
+    package static func inset(alternatesRowBackgrounds: Bool) -> _TableAppearance { _TableAppearance(bordered: false, alternatesRowBackgrounds: alternatesRowBackgrounds) }
+    package static func bordered(alternatesRowBackgrounds: Bool) -> _TableAppearance { _TableAppearance(bordered: true, alternatesRowBackgrounds: alternatesRowBackgrounds) }
 }
 
-/// The inset table style as a type: content inset from the table's edges, banded by default.
+/// A type that applies a custom appearance to all tables within a view.
+@MainActor @preconcurrency
+public protocol TableStyle {
+    /// A view that represents the body of a table.
+    associatedtype Body: View
+    /// The properties of a table.
+    typealias Configuration = TableStyleConfiguration
+    /// Creates a view that represents the body of a table.
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+    /// The look a system style gives the table it draws itself; nil for an app's style.
+    var _appearance: _TableAppearance? { get }
+}
+
+extension TableStyle {
+    public var _appearance: _TableAppearance? { nil }
+}
+
+/// The properties of a table: the standard table, which a style places in its body.
+public struct TableStyleConfiguration {
+    package let content: AnyView
+    package init(content: AnyView) { self.content = content }
+}
+
+/// The standard table a system style draws, with that style's look.
+public struct _SystemTableStyleBody: View {
+    let configuration: TableStyleConfiguration
+    let appearance: _TableAppearance
+    public var body: some View {
+        configuration.content.environment(\._tableStyle, appearance).environment(\._customTableStyle, nil)
+    }
+}
+
+/// The default table style in the current context (the inset style, banded).
+public struct AutomaticTableStyle: Hashable, Sendable {
+    nonisolated public init() {}
+}
+
+/// The table style that describes the behavior and appearance of a table with its content and
+/// selection inset from the table edges, banded by default.
 public struct InsetTableStyle: Hashable, Sendable {
     package let alternatesRowBackgrounds: Bool
     nonisolated public init() { alternatesRowBackgrounds = true }
     nonisolated public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
 }
 
-package struct TableStyleKey: EnvironmentKey { package static let defaultValue = TableStyle.automatic }
+/// The table style that describes the behavior and appearance of a table with a standard
+/// border, banded by default.
+public struct BorderedTableStyle: Hashable, Sendable {
+    package let alternatesRowBackgrounds: Bool
+    nonisolated public init() { alternatesRowBackgrounds = true }
+    nonisolated public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
+}
+
+extension AutomaticTableStyle: TableStyle {
+    public var _appearance: _TableAppearance? { .automatic }
+    public typealias Body = _SystemTableStyleBody
+    public func makeBody(configuration: TableStyleConfiguration) -> Body { Body(configuration: configuration, appearance: .automatic) }
+}
+
+extension InsetTableStyle: TableStyle {
+    public var _appearance: _TableAppearance? { .inset(alternatesRowBackgrounds: alternatesRowBackgrounds) }
+    public typealias Body = _SystemTableStyleBody
+    public func makeBody(configuration: TableStyleConfiguration) -> Body {
+        Body(configuration: configuration, appearance: .inset(alternatesRowBackgrounds: alternatesRowBackgrounds))
+    }
+}
+
+extension BorderedTableStyle: TableStyle {
+    public var _appearance: _TableAppearance? { .bordered(alternatesRowBackgrounds: alternatesRowBackgrounds) }
+    public typealias Body = _SystemTableStyleBody
+    public func makeBody(configuration: TableStyleConfiguration) -> Body {
+        Body(configuration: configuration, appearance: .bordered(alternatesRowBackgrounds: alternatesRowBackgrounds))
+    }
+}
+
+extension TableStyle where Self == AutomaticTableStyle {
+    /// The default table style in the current context.
+    public static var automatic: AutomaticTableStyle { AutomaticTableStyle() }
+}
+
+extension TableStyle where Self == InsetTableStyle {
+    /// The table style with its content and selection inset from the table edges.
+    public static var inset: InsetTableStyle { InsetTableStyle() }
+    /// The inset table style, with or without alternating row backgrounds.
+    public static func inset(alternatesRowBackgrounds: Bool) -> InsetTableStyle { InsetTableStyle(alternatesRowBackgrounds: alternatesRowBackgrounds) }
+}
+
+extension TableStyle where Self == BorderedTableStyle {
+    /// The table style with a standard border.
+    public static var bordered: BorderedTableStyle { BorderedTableStyle() }
+    /// The bordered table style, with or without alternating row backgrounds.
+    public static func bordered(alternatesRowBackgrounds: Bool) -> BorderedTableStyle { BorderedTableStyle(alternatesRowBackgrounds: alternatesRowBackgrounds) }
+}
+
+/// Puts a table style in the environment: a system style's look, or an app's style to draw
+/// tables through.
+public struct _TableStyleModifier<S: TableStyle> {
+    let style: S
+}
+
+extension _TableStyleModifier: ViewModifier {
+    public func body(content: Content) -> some View {
+        let appearance = style._appearance
+        let custom: (any TableStyle)? = appearance == nil ? style : nil
+        return content
+            .environment(\._tableStyle, appearance ?? .automatic)
+            .environment(\._customTableStyle, custom)
+    }
+}
+
+package struct TableStyleKey: EnvironmentKey { package static let defaultValue = _TableAppearance.automatic }
+package struct CustomTableStyleKey: EnvironmentKey {
+    package nonisolated(unsafe) static let defaultValue: (any TableStyle)? = nil
+}
 package struct TableHeadersKey: EnvironmentKey { package static let defaultValue = Visibility.automatic }
 
 extension EnvironmentValues {
-    package var _tableStyle: TableStyle {
+    package var _tableStyle: _TableAppearance {
         get { self[TableStyleKey.self] }
         set { self[TableStyleKey.self] = newValue }
+    }
+    /// The app's table style `tableStyle(_:)` set, which tables draw through; nil for a system
+    /// style.
+    package var _customTableStyle: (any TableStyle)? {
+        get { self[CustomTableStyleKey.self] }
+        set { self[CustomTableStyleKey.self] = newValue }
     }
     package var _tableHeadersVisibility: Visibility {
         get { self[TableHeadersKey.self] }
@@ -408,12 +539,9 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Sets the style for tables within this view (`.inset`, `.bordered`, with or without bands).
-    nonisolated public func tableStyle(_ style: TableStyle) -> some View { environment(\._tableStyle, style) }
-    /// Sets the inset style, with or without bands, for tables within this view.
-    nonisolated public func tableStyle(_ style: InsetTableStyle) -> some View {
-        tableStyle(TableStyle.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
-    }
+    /// Sets the style for tables within this view: a system style (`.inset`, `.bordered`, with
+    /// or without bands) or an app's style, which draws its body around the standard table.
+    nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { modifier(_TableStyleModifier(style: style)) }
     /// Shows or hides the column headers of tables within this view.
     nonisolated public func tableColumnHeaders(_ visibility: Visibility) -> some View { environment(\._tableHeadersVisibility, visibility) }
 }
