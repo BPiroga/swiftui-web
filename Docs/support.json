@@ -3322,9 +3322,9 @@
         },
         {
           "api": "MKMapSnapshotter / MKMapSnapshotter.Options / MKMapSnapshotter.Snapshot / MKMapPointsPerMeterAtLatitude / MKMetersPerMapPointAtLatitude / MKMapView.visibleMapRect / setVisibleMapRect / mapRectThatFits (MapKit)",
-          "status": "stub",
-          "notes": "pf-everyday (2026-11-30, GoCycling's ride share card and route map): a snapshot is drawn from Apple's map tiles, which a page can't load, so every snapshot fails after start returns with MKError.serverFailure, as Apple's does offline, and apps fall back to a card with no map. The projection's scale functions are Web Mercator's. A map view's visible map rect is its region on the projection; edge padding grows the rect by the padding's share of the view.",
-          "noFixture": "Nothing to draw; CoreRuntimeTests HealthAndMapSnapshotTests checks the failed snapshot, the scale and the visible rect"
+          "status": "approximate",
+          "notes": "pf-everyday (2026-11-30, GoCycling's ride share card and route map); Dec 20 (Mlem/OldOS thread): a snapshot is drawn from OpenStreetMap's raster tiles, the ones Map paints, so its look is OpenStreetMap's, not Apple's. The options' region is fitted into the image's size (the axis with room to spare shows more around it, as Apple's does), the zoom is the one whose tiles fill the image's pixels at its scale (at most 64 tiles, a coarser zoom for a larger image), and the tiles are fetched together and drawn where Web Mercator puts them over the map's land colour; the snapshot's point(for:) places a coordinate on that picture. When no tile loads (offline) the snapshot fails after start returns with MKError.serverFailure, as Apple's does, and apps fall back to a card with no map. The map type, buildings, points of interest and dark appearance are not drawn. The projection's scale functions are Web Mercator's. A map view's visible map rect is its region on the projection; edge padding grows the rect by the padding's share of the view.",
+          "noFixture": "The picture is tiles fetched at run time; CoreRuntimeTests HealthAndMapSnapshotTests checks the tiles asked for, the picture's size and where a coordinate falls, the failed snapshot, the scale and the visible rect"
         },
         {
           "api": "GKLocalPlayer / GKPlayer / GKAchievement / GKAchievementDescription / GKLeaderboard / GKGameCenterViewController / GKAccessPoint / GKError (GameKit)",

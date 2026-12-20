@@ -1,6 +1,6 @@
 // GoCycling's health sync, ride share card and route map: a page has no health store, so health
 // data is unavailable and a save fails after the call returns; quantities convert between units
-// of a kind; a map snapshot fails as no tiles can be loaded; the projection's scale is Web
+// of a kind; a map snapshot is drawn from map tiles and fails when none load; the projection's scale is Web
 // Mercator's; a map view's visible map rect is its region; and a picker shown as a navigation
 // link picks as a menu does.
 import Testing
@@ -55,7 +55,34 @@ import Foundation
         #expect(HKQuantity(unit: .meter(), doubleValue: 1).compare(HKQuantity(unit: .foot(), doubleValue: 1)) == .orderedDescending)
     }
 
-    @Test func aSnapshotFailsAsNoTilesLoad() async {
+    @Test func aSnapshotIsDrawnFromTilesAndFailsWhenNoneLoad() async throws {
+        let original = MKMapSnapshotter._loadTile
+        defer { MKMapSnapshotter._loadTile = original }
+        // A 1 × 1 PNG stands in for every tile; the URLs asked for are kept.
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="))
+        let asked = TileLog()
+        MKMapSnapshotter._loadTile = { url in
+            asked.append(url.absoluteString)
+            return png
+        }
+        let toronto = CLLocationCoordinate2D(latitude: 43.65, longitude: -79.38)
+        let drawn = MKMapSnapshotter.Options()
+        drawn.region = MKCoordinateRegion(center: toronto, latitudinalMeters: 2_000, longitudinalMeters: 2_000)
+        drawn.size = CGSize(width: 300, height: 200)
+        drawn.scale = 2
+        let snapshot = try await MKMapSnapshotter(options: drawn).start()
+        #expect(snapshot.image.size == CGSize(width: 300, height: 200))
+        // The centre lands in the middle; the region fits, so its corners stay inside.
+        let middle = snapshot.point(for: toronto)
+        #expect(abs(middle.x - 150) < 0.5 && abs(middle.y - 100) < 0.5, "\(middle)")
+        let urls = asked.urls
+        #expect(!urls.isEmpty && urls.count <= 64)
+        #expect(urls.allSatisfy { $0.hasPrefix("https://tile.openstreetmap.org/") && $0.hasSuffix(".png") })
+        // 2 km in 400 pixels is about five meters a pixel: zoom 14.5 on OpenStreetMap's scale.
+        let level = urls.first.flatMap { Int($0.split(separator: "/")[2]) } ?? 0
+        #expect((14...15).contains(level), "\(urls)")
+
+        MKMapSnapshotter._loadTile = { _ in throw CancellationError() }
         let options = MKMapSnapshotter.Options()
         options.mapRect = MKMapRect(x: 1000, y: 2000, width: 300, height: 400)
         options.size = CGSize(width: 1080, height: 1080)
@@ -102,6 +129,14 @@ import Foundation
         #expect(NavigationLinkPickerStyle()._kind == MenuPickerStyle()._kind)
         _ = Picker("Units", selection: .constant(0)) { Text("Metric").tag(0) }.pickerStyle(.navigationLink)
     }
+}
+
+/// The tile URLs a snapshot asked for, from the tasks that fetch them.
+private final class TileLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+    func append(_ url: String) { lock.lock(); list.append(url); lock.unlock() }
+    var urls: [String] { lock.lock(); defer { lock.unlock() }; return list }
 }
 
 private extension MKMapRect {
