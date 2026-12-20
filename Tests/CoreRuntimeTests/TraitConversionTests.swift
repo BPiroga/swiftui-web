@@ -27,6 +27,18 @@ import UIKitWebCore
         #expect(UIUserInterfaceSizeClass(UserInterfaceSizeClass?.none) == .unspecified)
     }
 
+    @Test func contrastsAndLegibilityWeightsConvertBothWays() {
+        #expect(ColorSchemeContrast(UIAccessibilityContrast.high) == .increased)
+        #expect(ColorSchemeContrast(UIAccessibilityContrast.normal) == .standard)
+        #expect(ColorSchemeContrast(UIAccessibilityContrast.unspecified) == nil)
+        #expect(UIAccessibilityContrast(ColorSchemeContrast.increased) == .high)
+        #expect(UIAccessibilityContrast(ColorSchemeContrast?.none) == .unspecified)
+        #expect(LegibilityWeight(UILegibilityWeight.bold) == .bold)
+        #expect(LegibilityWeight(UILegibilityWeight.unspecified) == nil)
+        #expect(UILegibilityWeight(LegibilityWeight.regular) == .regular)
+        #expect(UILegibilityWeight(LegibilityWeight?.none) == .unspecified)
+    }
+
     @Test func dynamicTypeSizesMatchContentSizeCategoriesInOrder() {
         for (size, category) in zip(DynamicTypeSize.allCases, UIContentSizeCategory.ordered) {
             #expect(DynamicTypeSize(category) == size)

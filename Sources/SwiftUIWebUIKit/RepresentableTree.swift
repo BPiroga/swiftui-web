@@ -62,6 +62,8 @@ final class RepresentableTree: _PlatformViewTree {
         traits.layoutDirection = environment.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
         traits.horizontalSizeClass = environment.horizontalSizeClass.map { $0 == .compact ? .compact : .regular }
         traits.verticalSizeClass = environment.verticalSizeClass.map { $0 == .compact ? .compact : .regular }
+        traits.accessibilityContrast = environment.colorSchemeContrast == .increased ? .high : .normal
+        traits.legibilityWeight = environment.legibilityWeight == .bold ? .bold : .regular
         hosted.traitOverrides = traits
         // A controller dismissing with no presenter of UIKit's closes the presentation the
         // representable sits in (SwiftUI's sheet over an `SFSafariViewController`'s Done).
