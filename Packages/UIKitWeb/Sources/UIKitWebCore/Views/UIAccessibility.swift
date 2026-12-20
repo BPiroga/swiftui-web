@@ -54,7 +54,10 @@ public enum UIAccessibility {
     public static var prefersCrossFadeTransitions: Bool { UIKitScene.shared.hostReducesMotion }
     public static var isReduceTransparencyEnabled: Bool { false }
     public static var isBoldTextEnabled: Bool { false }
-    public static var isDarkerSystemColorsEnabled: Bool { false }
+    /// The host's increase-contrast setting (`prefers-contrast: more`), and the notification
+    /// posted when it changes.
+    public static var isDarkerSystemColorsEnabled: Bool { UIKitScene.shared.hostIncreasesContrast }
+    nonisolated public static let darkerSystemColorsStatusDidChangeNotification = NSNotification.Name("UIAccessibilityDarkerSystemColorsStatusDidChangeNotification")
     public static var isInvertColorsEnabled: Bool { false }
     public static var isGrayscaleEnabled: Bool { false }
     public static var buttonShapesEnabled: Bool { false }

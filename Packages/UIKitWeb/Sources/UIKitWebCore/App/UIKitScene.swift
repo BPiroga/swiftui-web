@@ -203,7 +203,19 @@ public final class UIKitScene: HostedScene {
             NotificationCenter.default.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         }
     }
-    public var hostIncreasesContrast = false
+    /// The host's increase-contrast setting: the screen's accessibility contrast follows it,
+    /// and windows hear of the change as a colour appearance change.
+    public var hostIncreasesContrast = false {
+        didSet {
+            guard hostIncreasesContrast != oldValue else { return }
+            let previous = UIScreen.main.traitCollection
+            UIScreen.main.traitCollection.accessibilityContrast = hostIncreasesContrast ? .high : .normal
+            UITraitCollection.current = UIScreen.main.traitCollection
+            for window in windows { window.propagateTraitChange(from: previous) }
+            NotificationCenter.default.post(name: UIAccessibility.darkerSystemColorsStatusDidChangeNotification, object: nil)
+            setNeedsFrame()
+        }
+    }
     /// The user's text size from the host (a category short name): the screen's preferred
     /// content size category follows it (sw-dynamic-type).
     public var hostDynamicTypeSize: String? {

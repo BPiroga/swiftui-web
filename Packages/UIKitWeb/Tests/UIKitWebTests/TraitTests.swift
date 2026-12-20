@@ -107,4 +107,46 @@ import UIKit
         view.overrideUserInterfaceStyle = .unspecified
         #expect(view.styles.last == .light)
     }
+
+    @Test func theHostsContrastReachesViewsAndTheirObservers() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.hostIncreasesContrast = false
+        scene.configureScreen(size: CGSize(width: 320, height: 480), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+        root.view.addSubview(view)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        #expect(view.traitCollection.accessibilityContrast == .normal)
+        var heard: [UIAccessibilityContrast] = []
+        view.registerForTraitChanges([UITraitAccessibilityContrast.self]) { view, _ in
+            heard.append(view.traitCollection.accessibilityContrast)
+        }
+        scene.hostIncreasesContrast = true
+        #expect(UIAccessibility.isDarkerSystemColorsEnabled)
+        #expect(view.traitCollection.accessibilityContrast == .high)
+        #expect(view.traitCollection[UITraitAccessibilityContrast.self] == .high)
+        #expect(heard == [.high])
+        scene.hostIncreasesContrast = false
+        #expect(heard == [.high, .normal])
+        #expect(!UIAccessibility.isDarkerSystemColorsEnabled)
+    }
+
+    @Test func contrastAndLegibilityOverrideAndMerge() {
+        var overrides = UITraitOverrides()
+        overrides[UITraitLegibilityWeight.self] = .bold
+        overrides.accessibilityContrast = .high
+        #expect(overrides.contains(UITraitLegibilityWeight.self))
+        var traits = UITraitCollection()
+        #expect(traits.legibilityWeight == .regular && traits.accessibilityContrast == .normal)
+        overrides.apply(to: &traits)
+        #expect(traits.legibilityWeight == .bold && traits.accessibilityContrast == .high)
+        let merged = UITraitCollection(traitsFrom: [UITraitCollection(legibilityWeight: .bold), UITraitCollection(accessibilityContrast: .high)])
+        #expect(merged.legibilityWeight == .bold && merged.accessibilityContrast == .high)
+        #expect(UITraitCollection(accessibilityContrast: .high).hasDifferentColorAppearance(comparedTo: UITraitCollection()))
+        #expect(!UITraitCollection(legibilityWeight: .bold).hasDifferentColorAppearance(comparedTo: UITraitCollection()))
+    }
 }

@@ -68,6 +68,50 @@ extension UIUserInterfaceSizeClass {
     }
 }
 
+extension ColorSchemeContrast {
+    /// Creates a contrast from its accessibility contrast equivalent; nil for `.unspecified`.
+    public init?(_ uiAccessibilityContrast: UIAccessibilityContrast) {
+        switch uiAccessibilityContrast {
+        case .normal: self = .standard
+        case .high: self = .increased
+        case .unspecified: return nil
+        }
+    }
+}
+
+extension UIAccessibilityContrast {
+    /// Creates an accessibility contrast from a SwiftUI contrast; `.unspecified` for nil.
+    public init(_ colorSchemeContrast: ColorSchemeContrast?) {
+        switch colorSchemeContrast {
+        case .standard?: self = .normal
+        case .increased?: self = .high
+        case nil: self = .unspecified
+        }
+    }
+}
+
+extension LegibilityWeight {
+    /// Creates a legibility weight from its UIKit equivalent; nil for `.unspecified`.
+    public init?(_ uiLegibilityWeight: UILegibilityWeight) {
+        switch uiLegibilityWeight {
+        case .regular: self = .regular
+        case .bold: self = .bold
+        case .unspecified: return nil
+        }
+    }
+}
+
+extension UILegibilityWeight {
+    /// Creates a UIKit legibility weight from a SwiftUI one; `.unspecified` for nil.
+    public init(_ legibilityWeight: LegibilityWeight?) {
+        switch legibilityWeight {
+        case .regular?: self = .regular
+        case .bold?: self = .bold
+        case nil: self = .unspecified
+        }
+    }
+}
+
 extension DynamicTypeSize {
     /// Creates a Dynamic Type size from its content size category equivalent; nil for
     /// `.unspecified` and for a category UIKit doesn't name.

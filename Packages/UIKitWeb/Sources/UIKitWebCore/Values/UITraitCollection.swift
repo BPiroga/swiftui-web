@@ -31,6 +31,17 @@ public enum UIUserInterfaceLayoutDirection: Int, Sendable {
     case leftToRight = 0, rightToLeft = 1
 }
 
+/// The contrast the interface draws with: `.high` when the person turned on Increase Contrast
+/// (a browser's `prefers-contrast: more`).
+public enum UIAccessibilityContrast: Int, Sendable {
+    case unspecified = -1, normal = 0, high = 1
+}
+
+/// The weight text draws with: `.bold` when the person turned on Bold Text.
+public enum UILegibilityWeight: Int, Sendable {
+    case unspecified = -1, regular = 0, bold = 1
+}
+
 /// A Dynamic Type size, from extra small to the accessibility sizes, in UIKit's order.
 public struct UIContentSizeCategory: Hashable, Sendable, RawRepresentable, Comparable {
     public let rawValue: String
@@ -86,6 +97,10 @@ public struct UITraitCollection: Hashable, Sendable {
     public var preferredContentSizeCategory: UIContentSizeCategory = .large
     /// The edge where bars stand vertically; `.unspecified` where they run along the top and bottom.
     public var verticalBarEdge: UIVerticalBarEdge = .unspecified
+    /// The contrast colours resolve against (`.high` for Increase Contrast).
+    public var accessibilityContrast: UIAccessibilityContrast = .normal
+    /// The weight text draws with (`.bold` for Bold Text).
+    public var legibilityWeight: UILegibilityWeight = .regular
     /// The values of an app's own traits (`UITraitDefinition` types), set through overrides.
     var customTraits = _UICustomTraitValues()
 
@@ -115,6 +130,14 @@ public struct UITraitCollection: Hashable, Sendable {
         self.displayScale = displayScale
     }
 
+    public init(accessibilityContrast: UIAccessibilityContrast) {
+        self.accessibilityContrast = accessibilityContrast
+    }
+
+    public init(legibilityWeight: UILegibilityWeight) {
+        self.legibilityWeight = legibilityWeight
+    }
+
     public init(traitsFrom traits: [UITraitCollection]) {
         var result = UITraitCollection()
         for t in traits {
@@ -124,6 +147,8 @@ public struct UITraitCollection: Hashable, Sendable {
             if t.layoutDirection != .unspecified { result.layoutDirection = t.layoutDirection }
             if t.preferredContentSizeCategory != .unspecified { result.preferredContentSizeCategory = t.preferredContentSizeCategory }
             if t.verticalBarEdge != .unspecified { result.verticalBarEdge = t.verticalBarEdge }
+            if t.accessibilityContrast != .unspecified { result.accessibilityContrast = t.accessibilityContrast }
+            if t.legibilityWeight != .unspecified { result.legibilityWeight = t.legibilityWeight }
             result.customTraits.merge(t.customTraits)
         }
         self = result
@@ -148,7 +173,7 @@ public struct UITraitCollection: Hashable, Sendable {
 
     /// Whether the appearance differs between two collections (`traitCollectionDidChange`).
     public func hasDifferentColorAppearance(comparedTo other: UITraitCollection?) -> Bool {
-        userInterfaceStyle != other?.userInterfaceStyle
+        userInterfaceStyle != other?.userInterfaceStyle || accessibilityContrast != other?.accessibilityContrast
     }
 
     /// Runs `body` with these traits current.
@@ -176,6 +201,8 @@ public struct UITraitOverrides: Hashable, Sendable {
     public var layoutDirection: UITraitEnvironmentLayoutDirection?
     public var preferredContentSizeCategory: UIContentSizeCategory?
     public var displayScale: CGFloat?
+    public var accessibilityContrast: UIAccessibilityContrast?
+    public var legibilityWeight: UILegibilityWeight?
     /// An app's own traits set here.
     var customTraits = _UICustomTraitValues()
 
@@ -189,6 +216,8 @@ public struct UITraitOverrides: Hashable, Sendable {
         if let layoutDirection { traits.layoutDirection = layoutDirection }
         if let preferredContentSizeCategory { traits.preferredContentSizeCategory = preferredContentSizeCategory }
         if let displayScale { traits.displayScale = displayScale }
+        if let accessibilityContrast { traits.accessibilityContrast = accessibilityContrast }
+        if let legibilityWeight { traits.legibilityWeight = legibilityWeight }
         traits.customTraits.merge(customTraits)
     }
 
@@ -346,6 +375,15 @@ public enum UITraitLayoutDirection: UITraitDefinition {
 public enum UITraitPreferredContentSizeCategory: UITraitDefinition {
     public static var defaultValue: UIContentSizeCategory { .unspecified }
     public static var _storage: _UITraitStorage<UIContentSizeCategory>? { _UITraitStorage(collection: \.preferredContentSizeCategory, overrides: \.preferredContentSizeCategory) }
+}
+public enum UITraitAccessibilityContrast: UITraitDefinition {
+    public static var defaultValue: UIAccessibilityContrast { .unspecified }
+    public static var affectsColorAppearance: Bool { true }
+    public static var _storage: _UITraitStorage<UIAccessibilityContrast>? { _UITraitStorage(collection: \.accessibilityContrast, overrides: \.accessibilityContrast) }
+}
+public enum UITraitLegibilityWeight: UITraitDefinition {
+    public static var defaultValue: UILegibilityWeight { .unspecified }
+    public static var _storage: _UITraitStorage<UILegibilityWeight>? { _UITraitStorage(collection: \.legibilityWeight, overrides: \.legibilityWeight) }
 }
 
 extension UITraitCollection {
