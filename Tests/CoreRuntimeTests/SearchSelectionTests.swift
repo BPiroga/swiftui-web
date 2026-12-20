@@ -27,11 +27,13 @@ private struct Probe: View {
         let runtime = Runtime(environment: environment)
         runtime.textEngine = IOSToolbarEnvironmentTests.ProportionalTextEngine()
         runtime.mount(NavigationStack {
-            List { Text("Kiwi") }
+            List {
+                Text("Kiwi")
+                Probe(log: log)
+            }
                 .navigationTitle("Fruit")
                 .searchable(text: Binding(get: { query }, set: { query = $0 }), prompt: "Find fruit")
                 .searchSelection(Binding(get: { selection }, set: { selection = $0 }))
-                .background(Probe(log: log))
         })
         runtime.layout(in: CGSize(width: 375, height: 667))
         #expect(log.sawBinding)
