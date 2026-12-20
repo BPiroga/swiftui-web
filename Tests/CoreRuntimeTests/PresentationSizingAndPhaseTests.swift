@@ -20,10 +20,10 @@ private struct HalfWidth: PresentationSizing {
     @Test func sizingsProposeFromTheirContent() {
         let context = PresentationSizingContext()
         #expect(FittedPresentationSizing().proposedSize(for: root, context: context) == ProposedViewSize(width: 320, height: 480))
-        #expect(PresentationSizing.fitted.fitted(horizontal: false, vertical: true).proposedSize(for: root, context: context) == ProposedViewSize(width: nil, height: 480))
+        #expect(FittedPresentationSizing().fitted(horizontal: false, vertical: true).proposedSize(for: root, context: context) == ProposedViewSize(width: nil, height: 480))
         #expect(AutomaticPresentationSizing().proposedSize(for: root, context: context) == .unspecified)
-        #expect(PresentationSizing.page.proposedSize(for: root, context: context) == .unspecified)
-        #expect(PresentationSizing.form.proposedSize(for: root, context: context) == .unspecified)
+        #expect(PagePresentationSizing().proposedSize(for: root, context: context) == .unspecified)
+        #expect(FormPresentationSizing().proposedSize(for: root, context: context) == .unspecified)
         #expect(HalfWidth().proposedSize(for: root, context: context) == ProposedViewSize(width: 160, height: nil))
     }
 
