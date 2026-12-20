@@ -321,7 +321,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     // MARK: Painting
 
     private func isSelected(_ element: Element) -> Bool {
-        guard let selection = view.selection else { return false }
+        guard let selection = view.selection, !isSelectionDisabled(element) else { return false }
         if let value = linkValue(of: element), selection.accepts(value) { return selection.isSelected(value) }
         guard let id = selectionValue(of: element) else { return false }
         return selection.isSelected(id)
@@ -331,8 +331,14 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
     /// explicit tag wins over the `ForEach` id, as in SwiftUI: SimpleToDo's `Set<ToDoItem>`
     /// over rows identified by the items' ids), else its id.
     private func selectionValue(of element: Element) -> AnyHashable? {
+        if isSelectionDisabled(element) { return nil }
         if let selection = view.selection, let tag = element.node.layoutValue(for: TagKey.self), selection.accepts(tag) { return tag }
         return element.id
+    }
+
+    /// Whether `selectionDisabled(_:)` keeps the row from being selected.
+    private func isSelectionDisabled(_ element: Element) -> Bool {
+        element.node.layoutValue(for: SelectionDisabledKey.self)
     }
 
     /// The value of the value link a row is or holds (`NavigationLink(value:)`).
@@ -1002,7 +1008,8 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         // iOS edit mode with a selection: a press anywhere on the row toggles its selection (its
         // circle); a link in the row does not push.
         if isEditing, environment.platformProfile.isIOS, let selection = view.selection {
-            let value = linkValue(of: element).flatMap { selection.accepts($0) ? $0 : nil } ?? selectionValue(of: element)
+            let value = isSelectionDisabled(element) ? nil
+                : linkValue(of: element).flatMap { selection.accepts($0) ? $0 : nil } ?? selectionValue(of: element)
             if let value {
                 selection.toggle(value)
                 runtime.setNeedsDisplay()
@@ -1012,7 +1019,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         let activation = linkActivation(of: element)
         // In a list with a selection, a value link's value is the row's tag (SwiftUI): the press
         // selects it rather than pushing, and a split view's compact width shows the detail.
-        if let value = activation?.linkValue, let selection = view.selection, selection.accepts(value) {
+        if let value = activation?.linkValue, let selection = view.selection, selection.accepts(value), !isSelectionDisabled(element) {
             selection.select([value])
             environment._navigationContext?.showDetail? { selection.select([]) }
             runtime.setNeedsDisplay()
@@ -1020,7 +1027,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         }
         activation?.run()
         if let selection = view.selection, let id = selectionValue(of: element) {
-            let rows = elements.filter { $0.kind == .row && $0.id != nil }
+            let rows = elements.filter { $0.kind == .row && $0.id != nil && !isSelectionDisabled($0) }
             let index = rows.firstIndex { selectionValue(of: $0) == id }
             let modifiers = runtime.pointerModifiers.shortcutModifiers
             if !selection.isMultiple || environment.platformProfile.isIOS {
@@ -1070,7 +1077,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if runtime.lastKeyTime - typeAheadTime > 1 { typeAhead = "" }
             typeAhead += press.characters.lowercased()
             typeAheadTime = runtime.lastKeyTime
-            let rows = elements.filter { $0.kind == .row && $0.id != nil }
+            let rows = elements.filter { $0.kind == .row && $0.id != nil && !isSelectionDisabled($0) }
             guard let index = rows.firstIndex(where: { rowText($0).lowercased().hasPrefix(typeAhead) }) else { return false }
             selectionAnchor = index
             selection.select([selectionValue(of: rows[index])!])
@@ -1087,7 +1094,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             if deleted { runtime.setNeedsDisplay() }
             return deleted
         }
-        let rows = elements.filter { $0.kind == .row && $0.id != nil }
+        let rows = elements.filter { $0.kind == .row && $0.id != nil && !isSelectionDisabled($0) }
         guard !rows.isEmpty else { return false }
         let current = rows.lastIndex { selection.isSelected(selectionValue(of: $0)!) }
         let target: Int
