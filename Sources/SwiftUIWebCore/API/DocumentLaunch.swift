@@ -443,3 +443,22 @@ extension DocumentLaunchView {
                   contentTypes: contentTypes, onDocumentOpen: onDocumentOpen)
     }
 }
+
+// MARK: - Document browser context menus
+
+extension View {
+    /// Adds to a document launch view actions that take the selected files. A page has no
+    /// document browser to select files in (the document group opens with a new document), so
+    /// the menu is accepted and never shown.
+    nonisolated public func documentBrowserContextMenu<M: View>(@ViewBuilder _ menu: @escaping ([URL]?) -> M) -> some View {
+        self
+    }
+}
+
+extension Scene {
+    /// Adds to a document group launch scene actions that take the selected files. A page has
+    /// no document browser, so the menu is accepted and never shown.
+    public func documentBrowserContextMenu<M: View>(@ViewBuilder _ menu: @escaping ([URL]?) -> M) -> some Scene {
+        self
+    }
+}

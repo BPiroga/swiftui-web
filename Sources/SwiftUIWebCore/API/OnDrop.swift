@@ -468,3 +468,28 @@ package final class OnDropNode<Content: View>: UnaryLayoutModifierNode<Content, 
 
     override package var nodeDescription: String { "OnDrop" }
 }
+
+// MARK: - itemProvider
+
+extension View {
+    /// Provides a closure that vends the drag representation of this view's data: the view
+    /// becomes a drag source carrying the provider's text, as `onDrag(_:)` does. A nil closure,
+    /// or one that returns nil, makes no drag source.
+    nonisolated public func itemProvider(_ action: Optional<() -> NSItemProvider?>) -> some View {
+        modifier(_ItemProviderModifier(action: action))
+    }
+}
+
+public struct _ItemProviderModifier {
+    let action: (() -> NSItemProvider?)?
+}
+
+extension _ItemProviderModifier: ViewModifier {
+    public func body(content: Content) -> some View {
+        if let provider = action?() {
+            content.draggable(_itemProviderText(provider))
+        } else {
+            content
+        }
+    }
+}

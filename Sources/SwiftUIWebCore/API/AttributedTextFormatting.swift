@@ -418,3 +418,25 @@ extension AttributedString {
         }
     }
 }
+
+// MARK: - Transferable text
+
+extension AttributedTextFormatting {
+    /// A transferable representation of an attributed string interpreted in a SwiftUI
+    /// environment: it exports the text's characters (a browser's clipboard and drags carry
+    /// plain text).
+    public struct Transferable: Sendable {
+        package let text: AttributedString
+
+        /// Creates a transferable representation of `text` as interpreted in `environment`.
+        public init(text: AttributedString, in environment: EnvironmentValues) {
+            self.text = text
+        }
+    }
+}
+
+extension AttributedTextFormatting.Transferable: CoreTransferable.Transferable {
+    public static var transferRepresentation: some TransferRepresentation<AttributedTextFormatting.Transferable> {
+        ProxyRepresentation(exporting: { (item: AttributedTextFormatting.Transferable) in String(item.text.characters) })
+    }
+}
