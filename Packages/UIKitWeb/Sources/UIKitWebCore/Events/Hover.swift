@@ -4,6 +4,7 @@
 // end when it leaves; a `UIPointerInteraction`'s delegate picks the pointer's look, which the
 // host shows as its cursor (a browser's CSS cursor). A hosted tree hovers the same way from its
 // host's pointer (SwiftUIWeb's representables).
+import WebFoundation   // NSValue for the text-line rects (Foundation's on Apple's platforms)
 
 /// A continuous gesture recognizer that follows the pointer while it is over the view, with no
 /// press: `began` on entry, `changed` on every move inside, `ended` on exit.
