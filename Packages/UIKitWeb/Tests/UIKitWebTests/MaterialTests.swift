@@ -77,4 +77,44 @@ import UIKit
         let tints = commands.compactMap { command -> RGBA? in if case .fillPath(_, let c, _) = command { return c } else { return nil } }
         #expect(tints.contains { $0.alpha == GlassPainter.lightTint.alpha })
     }
+
+    /// iOS 26's glass effect view in a capsule, as SwiftUIExperiments' swipe-row action bar
+    /// builds it: the platter blurs the ground under the glass tint, rounded to half its height.
+    @Test func aGlassEffectViewInACapsule() {
+        let effect = UIGlassEffect(style: .regular)
+        effect.isInteractive = true
+        let glass = UIVisualEffectView(effect: effect)
+        let commands = render { root in
+            glass.frame = CGRect(x: 20, y: 40, width: 200, height: 44)
+            glass.cornerConfiguration = .capsule()
+            root.addSubview(glass)
+        }
+        #expect(glass.layer.cornerRadius == 22 && glass.effectiveRadius(corner: .topLeft) == 22)
+        let blur = commands.first { if case .backdropBlur = $0 { return true } else { return false } }
+        guard case .backdropBlur(_, let bounds, let radius, _)? = blur else { Issue.record("no glass"); return }
+        #expect(bounds == CGRect(x: 20, y: 40, width: 200, height: 44) && radius == GlassPainter.sigma)
+        let tints = commands.compactMap { command -> RGBA? in if case .fillPath(_, let c, _) = command { return c } else { return nil } }
+        #expect(tints.contains { $0.alpha == GlassPainter.lightTint.alpha })
+        // A capsule follows the view's size.
+        glass.frame = CGRect(x: 20, y: 40, width: 200, height: 60)
+        #expect(glass.layer.cornerRadius == 30)
+    }
+
+    @Test func cornerConfigurationsResolveAtTheViewsSize() {
+        let size = CGSize(width: 100, height: 40)
+        let capped = UICornerConfiguration.capsule(maximumRadius: 12).radii(for: size)
+        #expect(capped.topLeft == 12 && capped.bottomRight == 12)
+        let top = UICornerConfiguration.uniformTopRadius(.fixed(8)).radii(for: size)
+        #expect(top.topLeft == 8 && top.topRight == 8 && top.bottomLeft == 0 && top.bottomRight == 0)
+        let big = UICornerConfiguration.corners(radius: .fixed(50)).radii(for: size)
+        #expect(big.topLeft == 20)
+        let concentric = UICornerConfiguration.corners(radius: .containerConcentric(minimum: 6)).radii(for: size)
+        #expect(concentric.bottomLeft == 6)
+        let view = UIView(frame: CGRect(origin: .zero, size: size))
+        view.layer.cornerRadius = 5
+        #expect(view.cornerConfiguration == .corners(radius: .fixed(5)))
+        view.cornerConfiguration = .uniformTopRadius(.fixed(8))
+        #expect(view.layer.cornerRadius == 8 && view.layer.maskedCorners == [.layerMinXMinYCorner, .layerMaxXMinYCorner])
+        #expect(UIGlassEffect(style: .clear).style == .clear && UIGlassContainerEffect().spacing == 0)
+    }
 }
