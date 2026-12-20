@@ -1455,7 +1455,7 @@
         {
           "api": "copyable / cuttable / pasteDestination / PasteButton",
           "status": "partial",
-          "notes": "⌘C, ⌘X and ⌘V around the focused view through the app's pasteboard (Transferable values, the same conversions as drops); copies write their text to the host clipboard; the system clipboard is not read (Docs/elements/DragDrop.md)",
+          "notes": "⌘C, ⌘X and ⌘V around the focused view through the app's pasteboard (Transferable values, the same conversions as drops); copies write their text to the host clipboard; the system clipboard is not read (Docs/elements/DragDrop.md) PasteButton is a plain view type as on Apple, with the item provider forms (supportedContentTypes or supportedTypes, with or without a validator), disabled while nothing on the pasteboard fits (2026-12-20).",
           "fixtures": [
             "demo/pasteboard"
           ]
@@ -1634,7 +1634,7 @@
         {
           "api": "UIHostingConfiguration",
           "status": "partial",
-          "notes": "SwiftUI content as a table or collection cell's contentConfiguration with margins (16 sideways, 15 above and below, measured), background(_:) and minSize (56 by default); table rows are the fit plus the separator point, collection list cells the fit; the cell's configuration state rebuilds the content through configurationUpdateHandler",
+          "notes": "SwiftUI content as a table or collection cell's contentConfiguration with margins (16 sideways, 15 above and below, measured), background(_:) and minSize (56 by default); table rows are the fit plus the separator point, collection list cells the fit; the cell's configuration state rebuilds the content through configurationUpdateHandler UIHostingConfiguration.updated(for:) keeps its content for the cell's new state (2026-12-20).",
           "fixtures": [
             "ios/representable/hostingcells",
             "ios/representable/hostingmargins",

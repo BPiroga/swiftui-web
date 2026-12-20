@@ -22,6 +22,10 @@ public struct UIHostingConfiguration<Content: View, Background: View>: UIContent
         background = EmptyView()
     }
 
+    /// The configuration for a cell's new state: the same content, which reads what it needs
+    /// from its environment.
+    public func updated(for state: any UIConfigurationState) -> UIHostingConfiguration<Content, Background> { self }
+
     init(content: Content, background: Background, margins: EdgeInsets?, minimumSize: CGSize) {
         self.content = content
         self.background = background
