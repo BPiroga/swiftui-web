@@ -1,7 +1,8 @@
 // Map snapshots and the map projection's scale (GoCycling's ride share card). A snapshot is
-// drawn from Apple's map tiles, which a page can't load, so every snapshot fails after the call
-// returns with `MKError.serverFailure`, as Apple's does offline; apps fall back to a card with
-// no map. The scale functions are the Web Mercator projection's own, and a map view's visible
+// drawn from OpenStreetMap's raster tiles, the ones `Map` paints, at the zoom that fills the
+// image's pixels: the region fitted into the image's size (the shorter side grows, as Apple's
+// does), each tile fetched and drawn where Web Mercator puts it. When no tile loads (offline) it
+// fails after the call returns with `MKError.serverFailure`, as Apple's does. The scale functions are the Web Mercator projection's own, and a map view's visible
 // map rect is its region on that projection.
 #if os(WASI)
 import WebFoundation
@@ -9,6 +10,9 @@ import WebFoundation
 import Foundation
 #endif
 import SwiftUI
+#if canImport(FoundationNetworking) && !os(WASI)
+import FoundationNetworking   // Linux keeps URLSession here
+#endif
 
 // MARK: - Projection scale
 
@@ -91,8 +95,8 @@ extension MKMapView {
 
 // MARK: - Snapshots
 
-/// Makes a picture of a map. A page can't load the map tiles a snapshot is drawn from, so a
-/// snapshot fails, after `start` returns, with `MKError.serverFailure`.
+/// Makes a picture of a map from OpenStreetMap's tiles; with no tiles to load it fails, after
+/// `start` returns, with `MKError.serverFailure`.
 open class MKMapSnapshotter: NSObject, @unchecked Sendable {
     /// What to take a picture of, and how.
     open class Options: NSObject, @unchecked Sendable {
@@ -152,25 +156,139 @@ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
     /// Starts the snapshot; the handler hears that it failed, after this returns.
     open func start(completionHandler: @escaping CompletionHandler) { start(with: .main, completionHandler: completionHandler) }
 
-    /// Starts the snapshot, calling the handler on `queue`: with `MKError.serverFailure`, as no
-    /// map tiles can be loaded.
+    /// Starts the snapshot, calling the handler on `queue` with the picture, or with
+    /// `MKError.serverFailure` when no map tile loads.
     open func start(with queue: DispatchQueue, completionHandler: @escaping CompletionHandler) {
         generation += 1
         isLoading = true
         let token = generation, carried = _Carried((self, completionHandler))
-        queue.async {
-            let (snapshotter, completion) = carried.value
-            guard snapshotter.generation == token, snapshotter.isLoading else { return }
-            snapshotter.isLoading = false
-            completion(nil, MKError(.serverFailure))
+        let plan = _SnapshotPlan(options)
+        Task {
+            let result: Result<Snapshot, any Error>
+            do { result = .success(try await plan.take()) } catch { result = .failure(error) }
+            queue.async {
+                let (snapshotter, completion) = carried.value
+                guard snapshotter.generation == token, snapshotter.isLoading else { return }
+                snapshotter.isLoading = false
+                switch result {
+                case .success(let snapshot): completion(snapshot, nil)
+                case .failure(let error): completion(nil, error)
+                }
+            }
         }
     }
 
-    /// Takes the snapshot: it fails with `MKError.serverFailure`.
+    /// Takes the snapshot; it throws `MKError.serverFailure` when no map tile loads.
     open func start() async throws -> Snapshot {
-        throw MKError(.serverFailure)
+        try await _SnapshotPlan(options).take()
+    }
+
+    /// Fetches one tile's PNG bytes (the browser's fetch on wasm); tests put a stand-in here.
+    nonisolated(unsafe) public static var _loadTile: @Sendable (URL) async throws -> Data = { url in
+        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url))
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { throw MKError(.serverFailure) }
+        return data
     }
 
     /// Stops the snapshot without calling its handler.
     open func cancel() { isLoading = false }
+}
+
+// MARK: - Drawing a snapshot
+
+/// What a snapshot shows (the options' region fitted into its size) and the tiles that cover it.
+struct _SnapshotPlan: @unchecked Sendable {   // the trait collection is only carried along
+    static let tileURL = "https://tile.openstreetmap.org"
+    static let background = (red: 0.93, green: 0.93, blue: 0.91)
+
+    let size: CGSize
+    let scale: CGFloat
+    let traits: UITraitCollection
+    /// The map rect the image shows: the region's, grown on one axis to the image's shape.
+    let mapRect: MKMapRect
+    /// Image points per map point.
+    let pointsPerMapPoint: Double
+    let level: Int
+
+    init(_ options: MKMapSnapshotter.Options) {
+        size = options.size
+        scale = max(options.scale, 1)
+        traits = options.traitCollection
+        let region = options.region._mapRect
+        let width = Double(max(size.width, 1)), height = Double(max(size.height, 1))
+        let rect = region.width > 0 && region.height > 0 ? region
+            : MKMapRect(x: region.midX - 1, y: region.midY - 1, width: 2, height: 2)
+        // The whole region fits: the axis with room to spare shows more around it.
+        let fit = min(width / rect.width, height / rect.height)
+        pointsPerMapPoint = fit
+        let shownWidth = width / fit, shownHeight = height / fit
+        let shown = MKMapRect(x: rect.midX - shownWidth / 2, y: rect.midY - shownHeight / 2, width: shownWidth, height: shownHeight)
+        mapRect = shown
+        // A tile is 256 pixels; at zoom z the world is 256 × 2^z of them, and 2^28 map points.
+        let pixelsPerMapPoint = fit * Double(scale)
+        var zoom = Int((_log2(pixelsPerMapPoint * MKMapSize.world.width / 256)).rounded())
+        zoom = min(max(zoom, 0), 19)
+        // At most 64 tiles: a huge image takes a coarser zoom rather than hundreds of fetches.
+        while zoom > 0, Self.tiles(covering: shown, level: zoom).count > 64 { zoom -= 1 }
+        level = zoom
+    }
+
+    struct Tile: Sendable { let url: URL; let frame: CGRect }
+
+    /// The tiles of `level` over `rect`, as (column, row) pairs; columns run past the world's
+    /// edges and wrap when fetched.
+    static func tiles(covering rect: MKMapRect, level: Int) -> [(x: Int, y: Int)] {
+        let count = 1 << level
+        let side = MKMapSize.world.width / Double(count)
+        let firstX = Int((rect.minX / side).rounded(.down)), lastX = Int(((rect.maxX - 1e-9) / side).rounded(.down))
+        let firstY = max(0, Int((rect.minY / side).rounded(.down))), lastY = min(count - 1, Int(((rect.maxY - 1e-9) / side).rounded(.down)))
+        guard firstX <= lastX, firstY <= lastY else { return [] }
+        return (firstY...lastY).flatMap { y in (firstX...lastX).map { x in (x: x, y: y) } }
+    }
+
+    var tiles: [Tile] {
+        let count = 1 << level
+        let side = MKMapSize.world.width / Double(count)
+        return Self.tiles(covering: mapRect, level: level).compactMap { tile in
+            let wrapped = ((tile.x % count) + count) % count
+            guard let url = URL(string: "\(Self.tileURL)/\(level)/\(wrapped)/\(tile.y).png") else { return nil }
+            let frame = CGRect(x: (Double(tile.x) * side - mapRect.minX) * pointsPerMapPoint,
+                               y: (Double(tile.y) * side - mapRect.minY) * pointsPerMapPoint,
+                               width: side * pointsPerMapPoint, height: side * pointsPerMapPoint)
+            return Tile(url: url, frame: frame)
+        }
+    }
+
+    /// Fetches the tiles together and draws the ones that came; none at all is a failure.
+    func take() async throws -> MKMapSnapshotter.Snapshot {
+        let tiles = self.tiles
+        let load = MKMapSnapshotter._loadTile
+        let loaded: [(Int, Data)] = await withTaskGroup(of: (Int, Data?).self) { group in
+            for (index, tile) in tiles.enumerated() {
+                group.addTask { (index, try? await load(tile.url)) }
+            }
+            var results: [(Int, Data)] = []
+            for await (index, data) in group { if let data { results.append((index, data)) } }
+            return results
+        }
+        guard !loaded.isEmpty else { throw MKError(.serverFailure) }
+        let pieces = loaded.sorted { $0.0 < $1.0 }.map { (frame: tiles[$0.0].frame, data: $0.1) }
+        return await draw(pieces)
+    }
+
+    @MainActor private func draw(_ pieces: [(frame: CGRect, data: Data)]) -> MKMapSnapshotter.Snapshot {
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = scale
+        format.opaque = true
+        let bounds = CGRect(origin: .zero, size: size)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let shade = Self.background
+            UIColor(red: shade.red, green: shade.green, blue: shade.blue, alpha: 1).setFill()
+            context.fill(bounds)
+            for piece in pieces {
+                UIImage(data: piece.data)?.draw(in: piece.frame)
+            }
+        }
+        return MKMapSnapshotter.Snapshot(image: image, traitCollection: traits, mapRect: mapRect, size: size)
+    }
 }
