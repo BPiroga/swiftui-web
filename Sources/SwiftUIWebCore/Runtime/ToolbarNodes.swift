@@ -452,7 +452,7 @@ struct _SearchFieldView: View {
                     }
                 }
             }
-            TextField(source.prompt ?? "Search", text: source.text).textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
+            source.textField(source.prompt ?? "Search").textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
         }
         .padding(.horizontal, 10)
         .frame(minWidth: 120, maxWidth: 325, minHeight: 36, maxHeight: 36)

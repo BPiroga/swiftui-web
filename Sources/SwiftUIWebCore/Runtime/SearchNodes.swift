@@ -15,9 +15,18 @@ package struct SearchSource {
     var setPresented: @MainActor (Bool) -> Void
     /// `searchPresentationToolbarBehavior(.avoidHidingContent)`: the navigation bar stays while presented.
     var keepsBar: Bool
+    /// `searchSelection(_:)`: the field's selection binding.
+    var selection: Binding<TextSelection?>? = nil
 
     @MainActor package var presented: Bool { isPresented() }
     @MainActor package var tokenCount: Int { tokens?.count() ?? 0 }
+
+    /// The search text field, with the selection binding when the app gave one.
+    @MainActor package func textField(_ placeholder: String) -> TextField<Text> {
+        let field = TextField(placeholder, text: text)
+        field.selection = selection
+        return field
+    }
 }
 
 /// The searchable node, found by the navigation stack above it (iOS).
@@ -72,7 +81,8 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
         SearchSource(node: self, text: modifier.text, prompt: modifier.prompt, tokens: modifier.tokens,
                      isPresented: { [weak self] in self?.isPresented ?? false },
                      setPresented: { [weak self] in self?.setPresented($0) },
-                     keepsBar: environment._searchPresentationToolbarBehavior == .avoidHidingContent)
+                     keepsBar: environment._searchPresentationToolbarBehavior == .avoidHidingContent,
+                     selection: environment._searchSelection)
     }
 
     override package func update(view: ModifiedContent<Content, _SearchableModifier>, environment: EnvironmentValues, force: Bool) {
@@ -425,7 +435,7 @@ struct _IOSSearchBarView: View {
                 }
                 .padding(.trailing, PlatformMetrics.searchTokenTextGap)
             }
-            TextField(source.prompt ?? "Search", text: source.text)
+            source.textField(source.prompt ?? "Search")
                 .textFieldStyle(.plain)
                 .font(.body)
                 .focused($focused)
