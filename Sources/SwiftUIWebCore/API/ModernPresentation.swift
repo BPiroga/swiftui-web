@@ -89,15 +89,46 @@ extension CustomizableToolbarContent {
 
 // MARK: - Presentation sizing
 
+/// The content of a presentation, as a sizing measures it.
+public struct PresentationSizingRoot {
+    package let measure: (ProposedViewSize) -> CGSize
+
+    package init(measure: @escaping (ProposedViewSize) -> CGSize) { self.measure = measure }
+
+    /// Asks the content for its size under `proposal`.
+    public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { measure(proposal) }
+}
+
+/// What a presentation sizing knows about where the presentation appears.
+public struct PresentationSizingContext {
+    package init() {}
+}
+
 /// How a sheet sizes itself where the platform lets it choose (iPad, Mac, visionOS).
-public protocol PresentationSizing {}
+public protocol PresentationSizing {
+    /// The size to propose to the presentation's content: nil dimensions leave the platform's
+    /// size.
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize
+}
 
 /// The platform's default size for the content.
-public struct AutomaticPresentationSizing: PresentationSizing, Sendable { public init() {} }
+public struct AutomaticPresentationSizing: PresentationSizing, Sendable {
+    public init() {}
+    /// The platform's size: no dimension proposed.
+    public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize { .unspecified }
+}
 /// A size like a page of paper: the platform's larger sheet.
-public struct PagePresentationSizing: PresentationSizing, Sendable { public init() {} }
+public struct PagePresentationSizing: PresentationSizing, Sendable {
+    public init() {}
+    /// The platform's page sheet size: no dimension proposed.
+    public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize { .unspecified }
+}
 /// A size for a form: the platform's smaller sheet.
-public struct FormPresentationSizing: PresentationSizing, Sendable { public init() {} }
+public struct FormPresentationSizing: PresentationSizing, Sendable {
+    public init() {}
+    /// The platform's form sheet size: no dimension proposed.
+    public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize { .unspecified }
+}
 /// The content's own ideal size.
 public struct FittedPresentationSizing: PresentationSizing, Sendable {
     public let horizontal: Bool
@@ -105,6 +136,12 @@ public struct FittedPresentationSizing: PresentationSizing, Sendable {
     public init(horizontal: Bool = true, vertical: Bool = true) {
         self.horizontal = horizontal
         self.vertical = vertical
+    }
+
+    /// The content's ideal size along the fitted dimensions.
+    public func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        let ideal = root.sizeThatFits(.unspecified)
+        return ProposedViewSize(width: horizontal ? ideal.width : nil, height: vertical ? ideal.height : nil)
     }
 }
 

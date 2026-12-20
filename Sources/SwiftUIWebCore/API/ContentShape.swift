@@ -184,6 +184,7 @@ extension ButtonBorderShape: InsettableShape {
         case .circle: return Circle().path(in: rect)
         }
     }
+    public typealias InsetShape = _InsetShape<ButtonBorderShape>
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<ButtonBorderShape> { _InsetShape(shape: self, amount: amount) }
     public typealias AnimatableData = EmptyAnimatableData
 }

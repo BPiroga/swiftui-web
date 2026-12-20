@@ -9,6 +9,17 @@ public enum ScenePhase: Hashable, Comparable, Sendable {
     case background
     case inactive
     case active
+
+    /// Phases order from hidden to focused: background, inactive, active.
+    public static func < (a: ScenePhase, b: ScenePhase) -> Bool { a.rank < b.rank }
+
+    private var rank: Int {
+        switch self {
+        case .background: return 0
+        case .inactive: return 1
+        case .active: return 2
+        }
+    }
 }
 
 package struct ScenePhaseKey: EnvironmentKey {
