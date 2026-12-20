@@ -115,7 +115,26 @@ public struct TextEditor: View {
     @State private var replacing = false
     @State private var match = 0
 
+    /// Set on the copy a custom style's configuration carries, so it draws the editor itself
+    /// instead of asking the style again.
+    nonisolated(unsafe) package var _fromStyleConfiguration = false
+
     public var body: some View {
+        if !_fromStyleConfiguration && !style._isSystemStyle {
+            _styledBody(style)
+        } else {
+            _editorBody
+        }
+    }
+
+    /// The editor drawn through an app's style, which gets the standard editor as its content.
+    private func _styledBody(_ style: some TextEditorStyle) -> AnyView {
+        var editor = self
+        editor._fromStyleConfiguration = true
+        return AnyView(style.makeBody(configuration: TextEditorStyleConfiguration(content: AnyView(editor))))
+    }
+
+    @ViewBuilder private var _editorBody: some View {
         // Read the text (and the selection) here so observation tracks the model they come from.
         let value = text.wrappedValue
         let selected = selection?.wrappedValue
@@ -269,19 +288,56 @@ package struct _FindBar: View {
 /// A specification for the appearance and interaction of a text editor.
 @MainActor @preconcurrency
 public protocol TextEditorStyle {
+    /// A view that represents the body of a text editor.
+    associatedtype Body: View
+    /// The properties of a text editor.
+    typealias Configuration = TextEditorStyleConfiguration
+    /// Creates a view that represents the body of a text editor.
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
     var _paintsBackground: Bool { get }
+    /// Whether this is one of the system styles, which the editor draws itself.
+    var _isSystemStyle: Bool { get }
+}
+
+extension TextEditorStyle {
+    public var _paintsBackground: Bool { true }
+    public var _isSystemStyle: Bool { false }
+}
+
+/// The properties of a text editor: the standard editor, which a style places in its body.
+public struct TextEditorStyleConfiguration {
+    package let content: AnyView
+    package init(content: AnyView) { self.content = content }
 }
 
 /// The default text editor style (a white background on macOS).
 public struct AutomaticTextEditorStyle: TextEditorStyle {
     public init() {}
     public var _paintsBackground: Bool { true }
+    public var _isSystemStyle: Bool { true }
+
+    public func makeBody(configuration: TextEditorStyleConfiguration) -> Body { Body(configuration: configuration) }
+
+    /// The standard editor drawn in the automatic style.
+    public struct Body: View {
+        let configuration: TextEditorStyleConfiguration
+        public var body: some View { configuration.content.environment(\.textEditorStyle, AutomaticTextEditorStyle()) }
+    }
 }
 
 /// A text editor style with no decoration.
 public struct PlainTextEditorStyle: TextEditorStyle {
     public init() {}
     public var _paintsBackground: Bool { false }
+    public var _isSystemStyle: Bool { true }
+
+    public func makeBody(configuration: TextEditorStyleConfiguration) -> Body { Body(configuration: configuration) }
+
+    /// The standard editor drawn with no decoration.
+    public struct Body: View {
+        let configuration: TextEditorStyleConfiguration
+        public var body: some View { configuration.content.environment(\.textEditorStyle, PlainTextEditorStyle()) }
+    }
 }
 
 extension TextEditorStyle where Self == AutomaticTextEditorStyle {

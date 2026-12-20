@@ -76,7 +76,28 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     package var compactColumn: Binding<NavigationSplitViewColumn>?
     @State private var localCompactColumn = NavigationSplitViewColumn.sidebar
 
+    @Environment(\._navigationSplitViewStyle) private var style
+    /// Set on the copy a custom style's configuration carries, so it draws the split view
+    /// itself instead of asking the style again.
+    nonisolated(unsafe) package var _fromStyleConfiguration = false
+
     public var body: some View {
+        if !_fromStyleConfiguration, let style, !style._isSystemStyle {
+            _styledBody(style)
+        } else {
+            _splitBody
+        }
+    }
+
+    /// The split view drawn through an app's style, which gets the standard split view as its
+    /// content.
+    private func _styledBody(_ style: some NavigationSplitViewStyle) -> AnyView {
+        var split = self
+        split._fromStyleConfiguration = true
+        return AnyView(style.makeBody(configuration: NavigationSplitViewStyleConfiguration(content: AnyView(split))))
+    }
+
+    @ViewBuilder private var _splitBody: some View {
         let binding = visibility ?? $localVisibility
         // Read the visibility inside the body so observation tracks the model it comes from.
         let value = binding.wrappedValue
@@ -238,24 +259,59 @@ extension View {
 /// A type that specifies the appearance and interaction of navigation split views within a
 /// view hierarchy.
 @MainActor @preconcurrency
-public protocol NavigationSplitViewStyle {}
+public protocol NavigationSplitViewStyle {
+    /// A view that represents the body of a navigation split view.
+    associatedtype Body: View
+    /// The properties of a navigation split view instance.
+    typealias Configuration = NavigationSplitViewStyleConfiguration
+    /// Creates a view that represents the body of a navigation split view.
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+    /// Whether this is one of the system styles, which the split view draws itself.
+    var _isSystemStyle: Bool { get }
+}
+
+extension NavigationSplitViewStyle {
+    public var _isSystemStyle: Bool { false }
+}
+
+/// The properties of a navigation split view instance: the standard split view, which a style
+/// places in its body.
+public struct NavigationSplitViewStyleConfiguration {
+    package let content: AnyView
+    package init(content: AnyView) { self.content = content }
+}
+
+/// The standard split view a system style draws (every system style is the macOS look here).
+public struct _SystemNavigationSplitViewStyleBody: View {
+    let configuration: NavigationSplitViewStyleConfiguration
+    public var body: some View { configuration.content }
+}
 
 /// A navigation split style that resolves its appearance automatically based on the current
 /// context.
 public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle {
     public init() {}
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemNavigationSplitViewStyleBody
+    public func makeBody(configuration: NavigationSplitViewStyleConfiguration) -> Body { Body(configuration: configuration) }
 }
 
 /// A navigation split style that reduces the size of the detail content to make room when
 /// showing the leading column or columns.
 public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle {
     public init() {}
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemNavigationSplitViewStyleBody
+    public func makeBody(configuration: NavigationSplitViewStyleConfiguration) -> Body { Body(configuration: configuration) }
 }
 
 /// A navigation split style that attempts to maintain the size of the detail content when
 /// hiding or showing the leading columns.
 public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle {
     public init() {}
+    public var _isSystemStyle: Bool { true }
+    public typealias Body = _SystemNavigationSplitViewStyleBody
+    public func makeBody(configuration: NavigationSplitViewStyleConfiguration) -> Body { Body(configuration: configuration) }
 }
 
 extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle {
@@ -269,20 +325,30 @@ extension NavigationSplitViewStyle where Self == ProminentDetailNavigationSplitV
 }
 
 extension View {
-    /// Sets the style for navigation split views within this view (every style is the macOS
-    /// look here).
+    /// Sets the style for navigation split views within this view. The system styles all draw
+    /// the macOS look here; an app's style draws its body around the standard split view.
     nonisolated public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View {
-        self
+        environment(\._navigationSplitViewStyle, style)
     }
 }
 
 // MARK: - Environment
+
+package struct NavigationSplitViewStyleKey: EnvironmentKey {
+    package nonisolated(unsafe) static let defaultValue: (any NavigationSplitViewStyle)? = nil
+}
 
 package struct SidebarColumnKey: EnvironmentKey {
     package static let defaultValue = false
 }
 
 extension EnvironmentValues {
+    /// The split view style `navigationSplitViewStyle(_:)` set, if any.
+    package var _navigationSplitViewStyle: (any NavigationSplitViewStyle)? {
+        get { self[NavigationSplitViewStyleKey.self] }
+        set { self[NavigationSplitViewStyleKey.self] = newValue }
+    }
+
     /// Whether the view is in a split view's sidebar column (lists default to the sidebar
     /// style, transparent over the panel).
     package var _inSidebarColumn: Bool {
