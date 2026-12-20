@@ -3,6 +3,11 @@
 // `PasteButton` offers them as a button. Hosts that can write the system clipboard get the
 // text export of every copy; reading the system clipboard is not attempted.
 
+import WebFoundation
+#if !os(WASI)
+import Foundation   // on wasm WebFoundation stands in for it
+#endif
+
 public struct _CopyableModifier<T: Transferable> {
     package let payload: () -> [T]
 }
@@ -55,24 +60,67 @@ extension View {
     }
 }
 
-/// A button that pastes the pasteboard's values of a type; disabled while there are none.
-public struct PasteButton<T: Transferable>: View {
-    package let onPaste: ([T]) -> Void
+/// A system button that reads items from the pasteboard and delivers them to a closure;
+/// disabled while none of them fit.
+public struct PasteButton: View {
+    /// Given the pasteboard's items, the paste to run, or nil when none of them fit.
+    package let resolve: @MainActor ([_TransferItem]) -> (() -> Void)?
     @Environment(\._pasteboardGeneration) private var generation
     @Environment(\._pasteboardProbe) private var probe
 
-    public init(payloadType: T.Type = T.self, onPaste: @escaping ([T]) -> Void) {
-        self.onPaste = onPaste
+    /// Creates a button that pastes the pasteboard's values of `payloadType`.
+    public init<T: Transferable>(payloadType: T.Type = T.self, onPaste: @escaping ([T]) -> Void) {
+        resolve = { items in
+            let values = items.compactMap { $0.load(as: T.self) }
+            return values.isEmpty ? nil : { onPaste(values) }
+        }
+    }
+
+    /// Creates a button that pastes the pasteboard's items of the given content types as item
+    /// providers.
+    public init(supportedContentTypes: [UTType], payloadAction: @escaping ([NSItemProvider]) -> Void) {
+        resolve = { items in
+            let providers = PasteButton.providers(items, supportedContentTypes)
+            return providers.isEmpty ? nil : { payloadAction(providers) }
+        }
+    }
+
+    /// Creates a button that pastes the pasteboard's items of the given type identifiers as item
+    /// providers.
+    public init(supportedTypes: [String], payloadAction: @escaping ([NSItemProvider]) -> Void) {
+        self.init(supportedContentTypes: supportedTypes.map { UTType(_declared: $0) }, payloadAction: payloadAction)
+    }
+
+    /// Creates a button that pastes what `validator` makes of the pasteboard's items of the given
+    /// content types; disabled while the validator makes nothing of them.
+    public init<Payload>(supportedContentTypes: [UTType], validator: @escaping ([NSItemProvider]) -> Payload?,
+                         payloadAction: @escaping (Payload) -> Void) {
+        resolve = { items in
+            let providers = PasteButton.providers(items, supportedContentTypes)
+            guard !providers.isEmpty, let payload = validator(providers) else { return nil }
+            return { payloadAction(payload) }
+        }
+    }
+
+    /// Creates a button that pastes what `validator` makes of the pasteboard's items of the given
+    /// type identifiers.
+    public init<Payload>(supportedTypes: [String], validator: @escaping ([NSItemProvider]) -> Payload?,
+                         payloadAction: @escaping (Payload) -> Void) {
+        self.init(supportedContentTypes: supportedTypes.map { UTType(_declared: $0) }, validator: validator, payloadAction: payloadAction)
+    }
+
+    private static func providers(_ items: [_TransferItem], _ types: [UTType]) -> [NSItemProvider] {
+        items.flatMap { $0.itemProviders(for: types) }
     }
 
     public var body: some View {
-        let available = probe.items().compactMap { $0.load(as: T.self) }
+        let paste = resolve(probe.items())
         Button {
-            onPaste(available)
+            paste?()
         } label: {
             Label("Paste", systemImage: "doc.on.clipboard")
         }
-        .disabled(available.isEmpty)
+        .disabled(paste == nil)
         .id(generation)
     }
 }
