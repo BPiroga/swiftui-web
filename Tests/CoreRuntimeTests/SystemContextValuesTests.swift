@@ -61,7 +61,6 @@ import SwiftUIWebHeadless
                 .fileDialogMessage("Pick a file")
                 .fileDialogConfirmationLabel(Text("Open"))
                 .fileExporterFilenameLabel("Export As:")
-                .fileDialogURLEnabled(WebFoundation.Predicate { (url: URL) in url.pathExtension == "txt" })
                 .fileDialogDefaultDirectory(nil)
         }
         #expect(environment?.textSelectionAffinity == .upstream)
@@ -154,6 +153,21 @@ import SwiftUIWebHeadless
     @Test func documentConfiguration() {
         let configuration = DocumentConfiguration(fileURL: nil, isEditable: true)
         #expect(configuration.isEditable && configuration.fileURL == nil)
+    }
+}
+#endif
+
+#if os(Linux)
+/// fileDialogURLEnabled(_:) is accepted (a browser's file picker takes no test over each file);
+/// on Linux and wasm it takes WebFoundation's Predicate.
+@Suite @MainActor struct FileDialogURLEnabledTests {
+    @Test func predicateIsAccepted() {
+        let runtime = Runtime()
+        runtime.mount(Color.clear.frame(width: 10, height: 10)
+            .fileDialogURLEnabled(WebFoundation.Predicate { (url: URL) in url.pathExtension == "txt" })
+            ._probe("dialog"))
+        runtime.layout(in: CGSize(width: 50, height: 50))
+        #expect(runtime.probeFrames["dialog"] != nil)
     }
 }
 #endif
