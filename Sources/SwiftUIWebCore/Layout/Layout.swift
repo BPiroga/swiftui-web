@@ -118,6 +118,11 @@ public struct LayoutSubview: Equatable, Sendable {
         onMain { node.layoutValue(for: K.self) }
     }
 
+    /// The container values the subview's `containerValue(_:_:)` writers set.
+    public var containerValues: ContainerValues {
+        onMain { node.layoutValue(for: _ContainerValuesLayoutKey.self).values }
+    }
+
     /// Asks the subview for its size.
     public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         onMain { node.sizeThatFits(proposal) }

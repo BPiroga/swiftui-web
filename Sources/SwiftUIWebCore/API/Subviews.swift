@@ -52,7 +52,40 @@ public struct _ContainerValueWriter<Content, Value> {
 }
 
 extension _ContainerValueWriter: View where Content: View {
-    public var body: Content { content }
+    /// The content, carrying the value to layouts too (`LayoutSubview.containerValues`); the
+    /// structural pass reads the writer itself.
+    public var body: some View {
+        let keyPath = self.keyPath, value = self.value
+        return content.layoutValue(key: _ContainerValuesLayoutKey.self, value: _ContainerValuesStack { $0[keyPath: keyPath] = value })
+    }
+}
+
+/// The container values the writers around a view set, as a layout sees them.
+package struct _ContainerValuesLayoutKey: LayoutValueKey {
+    package static var defaultValue: _ContainerValuesStack { _ContainerValuesStack { _ in } }
+}
+
+/// The writes of the `containerValue(_:_:)` writers around a view; an outer writer's write comes
+/// after the inner ones', so it wins, as in the structural pass.
+package struct _ContainerValuesStack: _StackingLayoutValue {
+    package let apply: (inout ContainerValues) -> Void
+    package init(apply: @escaping (inout ContainerValues) -> Void) { self.apply = apply }
+
+    package func _stacked(over inner: Any) -> Any {
+        let innerApply = (inner as? _ContainerValuesStack)?.apply
+        let outerApply = apply
+        return _ContainerValuesStack { values in
+            innerApply?(&values)
+            outerApply(&values)
+        }
+    }
+
+    /// The values the writes make.
+    package var values: ContainerValues {
+        var values = ContainerValues()
+        apply(&values)
+        return values
+    }
 }
 
 extension View {
