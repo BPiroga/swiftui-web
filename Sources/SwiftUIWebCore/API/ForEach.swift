@@ -258,9 +258,20 @@ package struct MoveDisabledKey: LayoutValueKey {
     package static let defaultValue = false
 }
 
+/// `selectionDisabled(_:)`: the row can't be selected.
+package struct SelectionDisabledKey: LayoutValueKey {
+    package static let defaultValue = false
+}
+
 extension View {
     /// Keeps a list from deleting this row.
     nonisolated public func deleteDisabled(_ isDisabled: Bool) -> some View { layoutValue(key: DeleteDisabledKey.self, value: isDisabled) }
     /// Keeps a list from moving this row.
     nonisolated public func moveDisabled(_ isDisabled: Bool) -> some View { layoutValue(key: MoveDisabledKey.self, value: isDisabled) }
+
+    /// Keeps this list row from being selected: presses, the arrow keys and iOS edit mode skip
+    /// it, and it never shows as selected.
+    nonisolated public func selectionDisabled(_ isDisabled: Bool = true) -> some View {
+        layoutValue(key: SelectionDisabledKey.self, value: isDisabled)
+    }
 }
