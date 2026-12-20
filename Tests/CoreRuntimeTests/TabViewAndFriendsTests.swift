@@ -198,6 +198,10 @@ import SwiftUIWebHeadless
         #expect(commands.contains { $0.hasPrefix("strokePath") && $0.hasSuffix("@0.2975") })
         #expect(ContentUnavailableView.search.description.text.resolvedString == "Check the spelling or try a new search.")
         #expect(ContentUnavailableView.search(text: "kale").label.text == "kale" && ContentUnavailableView.search.label.text == nil)
+        // A title from a localized string resource draws as the same title.
+        let resource: LocalizedStringResource = "No Mail"
+        let fromResource = runtime(ContentUnavailableView(resource, systemImage: "tray", description: Text("Try again.")))
+        #expect(fromResource.render(scale: 2).commands.map(\.description).contains { $0.hasPrefix("drawText(\"No Mail\" system 15 w700") })
     }
 
     @Test func shareLink() {
