@@ -161,3 +161,21 @@ class SystemLibxml2(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QualifiedCLibraryCalls(unittest.TestCase):
+    def test_a_darwin_qualified_call_goes_through_foundation(self):
+        text = "import SwiftUI\nextension CGFloat {\n    var acos: Angle { Darwin.acos(asDouble).radians }\n}"
+        got = sweep.strip_imports(text, set())
+        self.assertIn("Foundation.acos(asDouble)", got)
+        # Each line keeps its number; the import comes last.
+        self.assertEqual(got.split("\n")[2], "    var acos: Angle { Foundation.acos(asDouble).radians }")
+        self.assertTrue(got.rstrip("\n").endswith("import Foundation // [sweep] the C library's functions"))
+
+    def test_a_file_importing_foundation_gets_no_second_import(self):
+        got = sweep.strip_imports("import Foundation\nlet x = Glibc.sqrt(2.0)", set())
+        self.assertEqual(got, "import Foundation\nlet x = Foundation.sqrt(2.0)")
+
+    def test_constants_and_other_modules_are_left_alone(self):
+        text = "let c = MyDarwin.acos(1)\nlet m = Darwin.M_PI\nlet s = \"Darwin\""
+        self.assertEqual(sweep.strip_imports(text, set()), text)
