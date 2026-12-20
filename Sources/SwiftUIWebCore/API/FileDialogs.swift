@@ -139,9 +139,10 @@ extension _FileExporterModifier: ViewModifier {
                 return
             }
             do {
-                guard let file = try make.make() else { box.cancellation(); return }
-                let url = save(file.data, file.name, file.type, nil) ?? _TransferItem.storeFile(file.data, name: file.name)
-                box.completion(.success([url]))
+                let files = try make.makeAll()
+                guard !files.isEmpty else { box.cancellation(); return }
+                let urls = files.map { file in save(file.data, file.name, file.type, nil) ?? _TransferItem.storeFile(file.data, name: file.name) }
+                box.completion(.success(urls))
             } catch {
                 box.completion(.failure(error))
             }
@@ -151,8 +152,12 @@ extension _FileExporterModifier: ViewModifier {
 
 /// Makes an export's bytes, content type and file name when the panel is asked for.
 package final class _FileExportBox {
-    package let make: () throws -> (data: Data, type: UTType, name: String)?
-    package init(_ make: @escaping () throws -> (data: Data, type: UTType, name: String)?) { self.make = make }
+    package let makeAll: () throws -> [(data: Data, type: UTType, name: String)]
+    package init(_ make: @escaping () throws -> (data: Data, type: UTType, name: String)?) {
+        self.makeAll = { try make().map { [$0] } ?? [] }
+    }
+    /// An export of several files, saved one after another.
+    package init(many: @escaping () throws -> [(data: Data, type: UTType, name: String)]) { self.makeAll = many }
 }
 
 extension _TransferItem {
@@ -222,6 +227,71 @@ extension View {
             return (exported.0, exported.1, _exportName(defaultFilename, exported.1))
         }, box: _FileDialogBox(completion: { onCompletion($0.map { $0[0] }) }, cancellation: onCancellation)))
     }
+}
+
+extension View {
+    /// Writes `document` through the host's save panel as the first of `contentTypes` it can
+    /// write (its first writable type when empty), named `defaultFilename`. A nil document saves
+    /// nothing and runs `onCancellation`.
+    nonisolated public func fileExporter<D: FileDocument>(isPresented: Binding<Bool>, document: D?, contentTypes: [UTType] = [],
+                                                          defaultFilename: String? = nil,
+                                                          onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void,
+                                                          onCancellation: @escaping () -> Void = {}) -> some View {
+        modifier(_FileExporterModifier(isPresented: isPresented, make: _FileExportBox {
+            guard let document else { return nil }
+            return try _exportDocument(document, as: _writableType(D.self, contentTypes), name: defaultFilename)
+        }, box: _FileDialogBox(completion: { onCompletion($0.map { $0[0] }) }, cancellation: onCancellation)))
+    }
+
+    /// Writes each of `documents` through the host's save panel as `contentType` (the first
+    /// writable type when the documents can't write it). An empty collection saves nothing.
+    nonisolated public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentType: UTType,
+                                                        onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void) -> some View
+    where C.Element: FileDocument {
+        fileExporter(isPresented: isPresented, documents: documents, contentTypes: [contentType], onCompletion: onCompletion)
+    }
+
+    /// Writes each of `documents` through the host's save panel as the first of `contentTypes`
+    /// they can write. An empty collection saves nothing and runs `onCancellation`.
+    nonisolated public func fileExporter<C: Collection>(isPresented: Binding<Bool>, documents: C, contentTypes: [UTType] = [],
+                                                        onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void,
+                                                        onCancellation: @escaping () -> Void = {}) -> some View
+    where C.Element: FileDocument {
+        let documents = Array(documents)
+        return modifier(_FileExporterModifier(isPresented: isPresented, make: _FileExportBox(many: {
+            let type = _writableType(C.Element.self, contentTypes)
+            return try documents.compactMap { try _exportDocument($0, as: type, name: nil) }
+        }), box: _FileDialogBox(completion: onCompletion, cancellation: onCancellation)))
+    }
+
+    /// Writes each transferable item through the host's save panel, as the first of
+    /// `contentTypes` it exports (any of its types when empty). Items that export nothing are
+    /// skipped; when none export, `onCancellation` runs.
+    nonisolated public func fileExporter<C: Collection, T: Transferable>(isPresented: Binding<Bool>, items: C, contentTypes: [UTType] = [],
+                                                                         onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void,
+                                                                         onCancellation: @escaping () -> Void = {}) -> some View
+    where C.Element == T {
+        let items = Array(items)
+        return modifier(_FileExporterModifier(isPresented: isPresented, make: _FileExportBox(many: {
+            items.compactMap { item in
+                _TransferItem(item).exportedData(for: contentTypes).map { ($0.0, $0.1, _exportName(nil, $0.1)) }
+            }
+        }), box: _FileDialogBox(completion: onCompletion, cancellation: onCancellation)))
+    }
+}
+
+/// The first of `requested` that `D` can write, else its first writable type.
+private func _writableType<D: FileDocument>(_: D.Type, _ requested: [UTType]) -> UTType {
+    let writable = D.writableContentTypes
+    return requested.first(where: { type in writable.contains(where: { type.conforms(to: $0) }) })
+        ?? writable.first ?? requested.first ?? .data
+}
+
+/// `document`'s bytes as `type`, with the file name to save them under.
+private func _exportDocument<D: FileDocument>(_ document: D, as type: UTType, name: String?) throws -> (data: Data, type: UTType, name: String)? {
+    let wrapper = try document.fileWrapper(configuration: FileDocumentWriteConfiguration(contentType: type, existingFile: nil))
+    guard let data = wrapper.regularFileContents else { return nil }
+    return (data, type, _exportName(name ?? wrapper.preferredFilename, type))
 }
 
 extension View {

@@ -20,6 +20,10 @@ public protocol FileDocument {
 
 extension FileDocument {
     public static var writableContentTypes: [UTType] { readableContentTypes }
+    /// The configuration for reading document contents.
+    public typealias ReadConfiguration = FileDocumentReadConfiguration
+    /// The configuration for serializing document contents.
+    public typealias WriteConfiguration = FileDocumentWriteConfiguration
 }
 
 /// The configuration for reading file contents.
