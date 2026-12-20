@@ -1747,6 +1747,13 @@ import xcodeproj  # noqa: E402  (the iOS app target's files, from its project.pb
 
 # MARK: prepare
 
+# A C library function named through its module (`Darwin.acos(x)`, PureSwiftUI's angle helpers,
+# where a member of the same name would shadow the bare call). No wasm build has Darwin or Glibc,
+# so the name goes through Foundation, which re-exports WASILibc's libm on wasm as Darwin does on
+# Apple's platforms.
+QUALIFIED_C_CALL = re.compile(r"(?<![\w.])(?:Darwin|Glibc|Musl|Bionic)\.(?=[a-z_]\w*\s*\()")
+
+
 def strip_imports(text, strip):
     out = []
     for line in text.split("\n"):
@@ -1757,7 +1764,13 @@ def strip_imports(text, strip):
             # Foundation gaps that are not there.
             line = f"{m.group(1)}import Foundation // [sweep] {line.strip()}"
         out.append(line)
-    return "\n".join(out)
+    text = "\n".join(out)
+    if QUALIFIED_C_CALL.search(text):
+        text = QUALIFIED_C_CALL.sub("Foundation.", text)
+        if not IMPORTS_FOUNDATION.search(text):
+            # Last, so every line keeps its number for the errors the build reports.
+            text = text.rstrip("\n") + "\nimport Foundation // [sweep] the C library's functions\n"
+    return text
 
 
 # The products every sweep target links, as Xcode links Apple's frameworks: SwiftUIWeb's, and the
