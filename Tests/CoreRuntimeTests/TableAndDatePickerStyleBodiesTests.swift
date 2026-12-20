@@ -42,7 +42,7 @@ private struct AppearanceProbe: View {
 }
 
 @Suite @MainActor struct TableAndDatePickerStyleBodiesTests {
-    static let rows = [Row(id: 1, name: "Apple"), Row(id: 2, name: "Banana")]
+    fileprivate static let rows = [Row(id: 1, name: "Apple"), Row(id: 2, name: "Banana")]
 
     private func runtime<V: View>(_ view: V) -> Runtime {
         let runtime = Runtime()
