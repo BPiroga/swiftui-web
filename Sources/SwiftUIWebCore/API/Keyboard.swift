@@ -279,10 +279,12 @@ extension KeyPress: CustomDebugStringConvertible {
 }
 
 /// A finger and wrist movement that activates a button or toggle (watchOS's double tap).
-public struct HandGestureShortcut: Sendable {
+public struct HandGestureShortcut: Equatable, Sendable {
     package let name: String
     /// The shortcut for the screen's primary action.
     public static let primaryAction = HandGestureShortcut(name: "primaryAction")
+
+    public static func == (a: HandGestureShortcut, b: HandGestureShortcut) -> Bool { a.name == b.name }
 }
 
 extension View {
