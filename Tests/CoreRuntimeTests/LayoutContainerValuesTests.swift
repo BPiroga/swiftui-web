@@ -49,10 +49,11 @@ private struct RankedStack: Layout {
         runtime.layout(in: CGSize(width: 200, height: 200))
         #expect(log.ranks == [2, 1, 0, 3])
         #expect(log.titles == ["untitled", "green", "untitled", "untitled"])
-        // Placed in rank order: blue (0), green (1), red (2).
-        #expect(runtime.probeFrames["blue"]?.minY == 0)
-        #expect(runtime.probeFrames["green"]?.minY == 20)
-        #expect(runtime.probeFrames["red"]?.minY == 40)
+        // Placed in rank order, 20 pt apart: blue (0), green (1), red (2). The stack is centred
+        // in the window, so compare against blue's place.
+        let top = runtime.probeFrames["blue"]!.minY
+        #expect(runtime.probeFrames["green"]?.minY == top + 20)
+        #expect(runtime.probeFrames["red"]?.minY == top + 40)
     }
 }
 #endif
