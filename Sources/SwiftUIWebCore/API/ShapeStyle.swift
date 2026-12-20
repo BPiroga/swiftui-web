@@ -5,7 +5,34 @@ import Foundation
 #endif
 
 /// A color or pattern to use when rendering a shape.
-public protocol ShapeStyle: Sendable {}
+public protocol ShapeStyle: Sendable {
+    /// The type of shape style this will resolve to: an app's style returns another style from
+    /// `resolve(in:)`; the system styles are primitive and resolve to `Never`.
+    associatedtype Resolved: ShapeStyle = Never
+    /// Evaluate to a resolved shape style given the current environment.
+    func resolve(in environment: EnvironmentValues) -> Resolved
+}
+
+extension ShapeStyle where Resolved == Never {
+    /// A primitive style paints itself and never resolves to another.
+    public func resolve(in environment: EnvironmentValues) -> Never {
+        fatalError("\(Self.self) is a primitive shape style")
+    }
+}
+
+extension Never: ShapeStyle {
+    public typealias Resolved = Never
+}
+
+extension ShapeStyle {
+    /// The style an app's style resolves to in `environment`, followed through further app
+    /// styles; nil for a primitive style.
+    package func _resolvedCustomStyle(in environment: EnvironmentValues) -> (any ShapeStyle)? {
+        guard Resolved.self != Never.self, !(self is Color) else { return nil }
+        let resolved = resolve(in: environment)
+        return resolved._resolvedCustomStyle(in: environment) ?? resolved
+    }
+}
 
 extension Color: ShapeStyle {}
 
@@ -206,6 +233,8 @@ extension View {
 /// `systemFill`: (120, 120, 128) at 20 % in the light appearance, 36 % in the dark one).
 public struct FillShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
+    /// A primitive style: it paints itself.
+    public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
         if environment.platformProfile.isIOS {
@@ -241,6 +270,8 @@ extension ShapeStyle where Self == SeparatorShapeStyle {
 /// A style appropriate for links: the link colour `Link` draws with.
 public struct LinkShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
+    /// A primitive style: it paints itself.
+    public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
         environment.platformProfile.resolve(.link, scheme: environment.colorScheme)
@@ -256,6 +287,8 @@ extension ShapeStyle where Self == LinkShapeStyle {
 /// light appearance, (235, 235, 245) at 30 % in the dark one; macOS's is the ink at 25 %).
 public struct PlaceholderTextShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
+    /// A primitive style: it paints itself.
+    public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
         if environment.platformProfile.isIOS {
@@ -274,6 +307,8 @@ extension ShapeStyle where Self == PlaceholderTextShapeStyle {
 /// tint); the page has no key-window or focus states to dim it by, so it does the same.
 public struct SelectionShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
+    /// A primitive style: it paints itself.
+    public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA {
         TintShapeStyle().resolveColor(in: environment)
@@ -289,6 +324,8 @@ extension ShapeStyle where Self == SelectionShapeStyle {
 /// `backgroundStyle(_:)` says (white or black on iOS; macOS's window colour on a Mac).
 public struct WindowBackgroundShapeStyle: ShapeStyle, _ModifiedStyle {
     public init() {}
+    /// A primitive style: it paints itself.
+    public typealias Resolved = Never
     package var _alpha: Double { 1 }
     package func _resolveBaseColor(in environment: EnvironmentValues) -> RGBA { environment._windowBackground }
 }

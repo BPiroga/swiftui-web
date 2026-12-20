@@ -262,7 +262,8 @@ extension _ShapeView: ShapeView, _ShapePainting {
     package func _shapeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize { shape.sizeThatFits(proposal) }
 
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
-        if let gradient = style as? any _GradientStyle {
+        let painted: any ShapeStyle = style._resolvedCustomStyle(in: environment) ?? style
+        if let gradient = painted as? any _GradientStyle {
             gradient._fill(_localPath(shape, in: bounds, direction: environment.layoutDirection), in: bounds, eoFill: false, environment: environment, scale: scale, into: &list)
             return
         }
@@ -295,7 +296,8 @@ extension FillShapeView: ShapeView, _ShapePainting {
 
     package func _paintShape(in bounds: CGRect, environment: EnvironmentValues, scale: CGFloat, into list: inout DisplayList) {
         _paintBackground(background, in: bounds, environment: environment, scale: scale, into: &list)
-        if let gradient = style as? any _GradientStyle {
+        let painted: any ShapeStyle = style._resolvedCustomStyle(in: environment) ?? style
+        if let gradient = painted as? any _GradientStyle {
             gradient._fill(_localPath(shape, in: bounds, direction: environment.layoutDirection), in: bounds, eoFill: fillStyle.isEOFilled, environment: environment, scale: scale, into: &list)
             return
         }

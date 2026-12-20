@@ -225,6 +225,9 @@ extension ShapeStyle {
         if let level = self as? HierarchicalShapeStyle, level.level > 0 {
             return level.color(foreground: environment.foregroundColor, isIOS: environment.platformProfile.isIOS).resolve(in: environment)
         }
+        if let custom = _resolvedCustomStyle(in: environment) {
+            return custom.resolveColor(in: environment)
+        }
         return (environment.foregroundColor ?? .primary).resolve(in: environment)
     }
 }
