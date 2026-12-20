@@ -61,6 +61,7 @@ import SwiftUIWebHeadless
                 .fileDialogMessage("Pick a file")
                 .fileDialogConfirmationLabel(Text("Open"))
                 .fileExporterFilenameLabel("Export As:")
+                .fileDialogURLEnabled(WebFoundation.Predicate { (url: URL) in url.pathExtension == "txt" })
                 .fileDialogDefaultDirectory(nil)
         }
         #expect(environment?.textSelectionAffinity == .upstream)
