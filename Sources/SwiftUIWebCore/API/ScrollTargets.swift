@@ -599,6 +599,12 @@ extension ScrollTargetBehavior where Self == ViewAlignedScrollTargetBehavior {
     public static func viewAligned(anchor: UnitPoint?) -> ViewAlignedScrollTargetBehavior {
         ViewAlignedScrollTargetBehavior(anchor: anchor)
     }
+
+    /// The scroll behavior that aligns scroll targets to view-based geometry at the given
+    /// anchor, limiting how many views a gesture scrolls past.
+    public static func viewAligned(limitBehavior: ViewAlignedScrollTargetBehavior.LimitBehavior, anchor: UnitPoint?) -> ViewAlignedScrollTargetBehavior {
+        ViewAlignedScrollTargetBehavior(limitBehavior: limitBehavior, anchor: anchor)
+    }
 }
 
 package struct ScrollTargetBehaviorKey: EnvironmentKey {
