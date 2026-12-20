@@ -584,5 +584,5 @@ extension View {
 }
 
 package struct SearchSelectionKey: EnvironmentKey {
-    package nonisolated(unsafe) static let defaultValue: Binding<TextSelection?>? = nil
+    package static let defaultValue: Binding<TextSelection?>? = nil
 }
