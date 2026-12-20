@@ -261,7 +261,7 @@ public struct Table<Value: Identifiable, Data: RandomAccessCollection>: View whe
         return AnyView(style.makeBody(configuration: TableStyleConfiguration(content: AnyView(table))))
     }
 
-    @ViewBuilder private var _tableBody: some View {
+    private var _tableBody: some View {
         // Read the bindings here so observation tracks the models they come from.
         let _: Void = selection?.read() ?? ()
         let order = sortOrder?.wrappedValue ?? []
@@ -501,8 +501,11 @@ extension TableStyle where Self == BorderedTableStyle {
 
 /// Puts a table style in the environment: a system style's look, or an app's style to draw
 /// tables through.
-public struct _TableStyleModifier<S: TableStyle>: ViewModifier {
+public struct _TableStyleModifier<S: TableStyle> {
     let style: S
+}
+
+extension _TableStyleModifier: ViewModifier {
     public func body(content: Content) -> some View {
         let appearance = style._appearance
         let custom: (any TableStyle)? = appearance == nil ? style : nil
