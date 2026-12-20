@@ -147,6 +147,6 @@ import UIKit
         let merged = UITraitCollection(traitsFrom: [UITraitCollection(legibilityWeight: .bold), UITraitCollection(accessibilityContrast: .high)])
         #expect(merged.legibilityWeight == .bold && merged.accessibilityContrast == .high)
         #expect(UITraitCollection(accessibilityContrast: .high).hasDifferentColorAppearance(comparedTo: UITraitCollection()))
-        #expect(!UITraitCollection(legibilityWeight: .bold).hasDifferentColorAppearance(comparedTo: UITraitCollection()))
+        #expect(!UITraitCollection(legibilityWeight: .bold).hasDifferentColorAppearance(comparedTo: UITraitCollection(legibilityWeight: .regular)))
     }
 }

@@ -106,35 +106,51 @@ public struct UITraitCollection: Hashable, Sendable {
 
     public init() {}
 
+    /// A collection made for one trait, as UIKit's single-trait initialisers make it: the
+    /// accessibility traits left unspecified, so merging it (`traitsFrom`) keeps another
+    /// collection's contrast and legibility weight.
+    private init(onlyOneTrait: Void) {
+        accessibilityContrast = .unspecified
+        legibilityWeight = .unspecified
+    }
+
     public init(preferredContentSizeCategory: UIContentSizeCategory) {
+        self.init(onlyOneTrait: ())
         self.preferredContentSizeCategory = preferredContentSizeCategory
     }
 
     public init(layoutDirection: UITraitEnvironmentLayoutDirection) {
+        self.init(onlyOneTrait: ())
         self.layoutDirection = layoutDirection
     }
 
     public init(userInterfaceStyle: UIUserInterfaceStyle) {
+        self.init(onlyOneTrait: ())
         self.userInterfaceStyle = userInterfaceStyle
     }
 
     public init(horizontalSizeClass: UIUserInterfaceSizeClass) {
+        self.init(onlyOneTrait: ())
         self.horizontalSizeClass = horizontalSizeClass
     }
 
     public init(verticalSizeClass: UIUserInterfaceSizeClass) {
+        self.init(onlyOneTrait: ())
         self.verticalSizeClass = verticalSizeClass
     }
 
     public init(displayScale: CGFloat) {
+        self.init(onlyOneTrait: ())
         self.displayScale = displayScale
     }
 
     public init(accessibilityContrast: UIAccessibilityContrast) {
+        self.init(onlyOneTrait: ())
         self.accessibilityContrast = accessibilityContrast
     }
 
     public init(legibilityWeight: UILegibilityWeight) {
+        self.init(onlyOneTrait: ())
         self.legibilityWeight = legibilityWeight
     }
 
