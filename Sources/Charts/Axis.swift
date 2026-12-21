@@ -286,22 +286,6 @@ package struct _AxisConfiguration {
     package var labelPosition: AnnotationPosition = .automatic
 }
 
-/// The part of the plot's width or height a position scale maps onto.
-public struct PlotDimensionScaleRange: Sendable {
-    package var startPadding: CGFloat
-    package var endPadding: CGFloat
-
-    /// The plot's whole dimension, padded at each end.
-    public static func plotDimension(startPadding: CGFloat = 0, endPadding: CGFloat = 0) -> PlotDimensionScaleRange {
-        PlotDimensionScaleRange(startPadding: startPadding, endPadding: endPadding)
-    }
-
-    /// The plot's whole dimension, padded the same at both ends.
-    public static func plotDimension(padding: CGFloat) -> PlotDimensionScaleRange {
-        PlotDimensionScaleRange(startPadding: padding, endPadding: padding)
-    }
-}
-
 /// A scale's domain as `chartXScale` / `chartYScale` set it.
 package enum _ScaleDomain {
     case numbers(ClosedRange<Double>)
@@ -427,87 +411,6 @@ extension View {
         _chart { $0.legend.position = position == .automatic ? .bottom : position; $0.legend.alignment = alignment; $0.legend.spacing = spacing }
     }
 
-    /// Fixed domains.
-    public func chartXScale(domain: ClosedRange<some BinaryFloatingPoint>, type: ScaleType? = nil) -> some View {
-        let range = Double(domain.lowerBound)...Double(domain.upperBound)
-        return _chart { $0.xDomain = .numbers(range) }
-    }
-
-    public func chartXScale(domain: ClosedRange<some BinaryInteger>, type: ScaleType? = nil) -> some View {
-        let range = Double(domain.lowerBound)...Double(domain.upperBound)
-        return _chart { $0.xDomain = .numbers(range) }
-    }
-
-    public func chartXScale(domain: ClosedRange<Date>, type: ScaleType? = nil) -> some View {
-        _chart { $0.xDomain = .dates(domain) }
-    }
-
-    public func chartXScale(domain: [String], type: ScaleType? = nil) -> some View {
-        _chart { $0.xDomain = .categories(domain) }
-    }
-
-    public func chartXScale(domain: ScaleDomain, type: ScaleType? = nil) -> some View {
-        _chart { $0.xIncludesZero = domain.includesZero }
-    }
-
-    public func chartYScale(domain: ClosedRange<some BinaryFloatingPoint>, type: ScaleType? = nil) -> some View {
-        let range = Double(domain.lowerBound)...Double(domain.upperBound)
-        return _chart { $0.yDomain = .numbers(range) }
-    }
-
-    public func chartYScale(domain: ClosedRange<some BinaryInteger>, type: ScaleType? = nil) -> some View {
-        let range = Double(domain.lowerBound)...Double(domain.upperBound)
-        return _chart { $0.yDomain = .numbers(range) }
-    }
-
-    public func chartYScale(domain: ClosedRange<Date>, type: ScaleType? = nil) -> some View {
-        _chart { $0.yDomain = .dates(domain) }
-    }
-
-    public func chartYScale(domain: [String], type: ScaleType? = nil) -> some View {
-        _chart { $0.yDomain = .categories(domain) }
-    }
-
-    /// A numeric domain given as values (`[0, 1000]`): the scale spans the smallest to the
-    /// largest, as Apple's does for a continuous scale; no values leave the scale automatic.
-    public func chartXScale(domain: [some BinaryInteger], type: ScaleType? = nil) -> some View {
-        let values = domain.map { Double($0) }
-        return _chart { if let low = values.min(), let high = values.max() { $0.xDomain = .numbers(low...high) } }
-    }
-
-    public func chartXScale(domain: [some BinaryFloatingPoint], type: ScaleType? = nil) -> some View {
-        let values = domain.map { Double($0) }
-        return _chart { if let low = values.min(), let high = values.max() { $0.xDomain = .numbers(low...high) } }
-    }
-
-    public func chartXScale(domain: [Date], type: ScaleType? = nil) -> some View {
-        _chart { if let low = domain.min(), let high = domain.max() { $0.xDomain = .dates(low...high) } }
-    }
-
-    /// A numeric domain given as values (`[0, 1000]`): the scale spans the smallest to the
-    /// largest, as Apple's does for a continuous scale; no values leave the scale automatic.
-    public func chartYScale(domain: [some BinaryInteger], type: ScaleType? = nil) -> some View {
-        let values = domain.map { Double($0) }
-        return _chart { if let low = values.min(), let high = values.max() { $0.yDomain = .numbers(low...high) } }
-    }
-
-    public func chartYScale(domain: [some BinaryFloatingPoint], type: ScaleType? = nil) -> some View {
-        let values = domain.map { Double($0) }
-        return _chart { if let low = values.min(), let high = values.max() { $0.yDomain = .numbers(low...high) } }
-    }
-
-    public func chartYScale(domain: [Date], type: ScaleType? = nil) -> some View {
-        _chart { if let low = domain.min(), let high = domain.max() { $0.yDomain = .dates(low...high) } }
-    }
-
-    public func chartYScale(domain: ScaleDomain, type: ScaleType? = nil) -> some View {
-        _chart { $0.yIncludesZero = domain.includesZero }
-    }
-
-    /// The span of the plot a position scale covers (accepted; the padding is not applied).
-    public func chartXScale(range: PlotDimensionScaleRange, type: ScaleType? = nil) -> some View { _chart { _ in } }
-    public func chartYScale(range: PlotDimensionScaleRange, type: ScaleType? = nil) -> some View { _chart { _ in } }
-
     /// Colours per series value (`["Online": .blue, "Store": .green]`) or a palette in order.
     public func chartForegroundStyleScale<D: Plottable, S: ShapeStyle>(_ mapping: KeyValuePairs<D, S>) -> some View {
         let styles = mapping.map { ($0.key.primitivePlottable._plotValue.label, AnyShapeStyle($0.value)) }
@@ -542,11 +445,6 @@ extension View {
         _chart { _ in }
     }
 
-    public func chartSymbolScale<S: ChartSymbolShape>(_ mapping: KeyValuePairs<String, S>) -> some View {
-        let scale = mapping.map { ($0.key, $0.value._symbol ?? .circle) }
-        return _chart { $0.symbolScale = scale }
-    }
-
     /// Styles the plot area (its frame, background, clipping).
     public func chartPlotStyle<V: View>(@ViewBuilder content: @escaping (ChartPlotContent) -> V) -> some View {
         _chart { $0.plotStyle = { AnyView(content($0)) } }
@@ -573,17 +471,4 @@ extension View {
     public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }
     public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
     public func chartGesture(_ gesture: @escaping (ChartProxy) -> some Gesture) -> some View { self }
-}
-
-/// The kinds of scale (accepted; every continuous scale is linear).
-public enum ScaleType: Hashable, Sendable {
-    case linear, log, date, category, symmetricLog, squareRoot
-}
-
-/// Scale domain options (`.automatic(includesZero:reversed:)`: `includesZero: false` fits a
-/// numeric scale to the data; `reversed` is accepted).
-public struct ScaleDomain: Sendable {
-    package var includesZero: Bool?
-    public static func automatic(includesZero: Bool? = nil, reversed: Bool? = nil) -> ScaleDomain { ScaleDomain(includesZero: includesZero) }
-    public static var automatic: ScaleDomain { ScaleDomain() }
 }
