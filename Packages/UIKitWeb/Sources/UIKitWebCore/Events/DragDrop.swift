@@ -206,8 +206,8 @@ public protocol UIDragAnimating: AnyObject {
     func addCompletion(_ completion: @escaping (UIViewAnimatingPosition) -> Void)
 }
 
-/// The scene's animator: the drag's preview moves at once here, so the added animations run
-/// and the completions hear `.end` when the step they belong to finishes.
+/// The scene's animator: the added animations run and the completions hear `.end` when the
+/// step they belong to finishes (a lift at once, a drop or a cancel once its previews land).
 @preconcurrency @MainActor
 final class _DragAnimator: UIDragAnimating {
     private var animations: [() -> Void] = []
@@ -615,32 +615,85 @@ extension UIKitScene {
         if session.target != nil { operation = session.proposal }
         let dropped = operation == .copy || operation == .move
         if let interaction = session.sourceInteraction { interaction.delegate?.dragInteraction(interaction, session: session, willEndWith: operation) }
-        var landing: [_DragAnimator] = []
+        var landing = DragLandingPlan()
         if let target = session.target {
             if dropped {
                 target.performDrop(session)
-                if let drop = target as? UIDropInteraction { landing = drop.animateDrop(session) }
+                // A table or a collection takes its items in place: they fade where let go.
+                landing = (target as? UIDropInteraction)?.animateDrop(session) ?? DragLandingPlan(previews: session.items.map { _ in nil })
             }
             target.sessionDidEnd(session)
         }
         if !dropped { landing = animateCancel(session) }
         (session.sourceView as? any _DragSourceView ?? session.sourceInteraction)?.dragSessionDidEnd(session, with: operation)
-        // The landing has run: the delegates hear its end, and a drop target concludes.
-        landing.forEach { $0.finish() }
-        if dropped, let drop = session.target as? UIDropInteraction { drop.delegate?.dropInteraction(drop, concludeDrop: session) }
+        // The previews land; then the delegates hear the landing's end, and a drop target concludes.
+        let concluding = dropped ? session.target as? UIDropInteraction : nil
+        land(session, landing) {
+            if let drop = concluding { drop.delegate?.dropInteraction(drop, concludeDrop: session) }
+        }
         setNeedsFrame()
         return dropped
     }
 
     /// A cancelled drag's items animate back: the source's delegate picks each one's preview
     /// (the lifted one at the lift's target by default) and hears the animation.
-    private func animateCancel(_ session: DragDropSession) -> [_DragAnimator] {
-        guard let interaction = session.sourceInteraction, let delegate = interaction.delegate else { return [] }
-        return session.items.map { item in
-            if let fallback = session.defaultPreview { _ = delegate.dragInteraction(interaction, previewForCancelling: item, withDefault: fallback) }
+    private func animateCancel(_ session: DragDropSession) -> DragLandingPlan {
+        guard let interaction = session.sourceInteraction, let delegate = interaction.delegate else {
+            return DragLandingPlan(previews: session.items.map { _ in session.defaultPreview })
+        }
+        var plan = DragLandingPlan()
+        for item in session.items {
+            plan.previews.append(session.defaultPreview.flatMap { delegate.dragInteraction(interaction, previewForCancelling: item, withDefault: $0) })
             let animator = _DragAnimator()
             delegate.dragInteraction(interaction, item: item, willAnimateCancelWith: animator)
-            return animator
+            plan.animators.append(animator)
+        }
+        return plan
+    }
+
+    /// Starts the landing of an ended drag's previews; a system drag (the host draws its
+    /// own) or one with nothing to paint lands at once.
+    private func land(_ session: DragDropSession, _ plan: DragLandingPlan, completion: @escaping () -> Void) {
+        let flights = session.isSystemDrag ? [] : plan.previews.compactMap { session.flight(to: $0, fading: plan.fading) }
+        let landing = DragLanding(flights: flights, animators: plan.animators, completion: completion)
+        guard !flights.isEmpty else { return landing.finish() }
+        dragLandings.append(landing)
+    }
+
+    /// Moves the landings on; true while any is still in the air.
+    func advanceDragLandings(elapsed: Double) -> Bool {
+        guard !dragLandings.isEmpty else { return false }
+        for landing in dragLandings { landing.elapsed += elapsed }
+        let landed = dragLandings.filter { $0.elapsed >= DragLanding.duration }
+        dragLandings.removeAll { $0.elapsed >= DragLanding.duration }
+        landed.forEach { $0.finish() }
+        if !landed.isEmpty { setNeedsFrame() }
+        return !dragLandings.isEmpty
+    }
+
+    /// Paints the landing previews over everything: each moves (eased out) from where it was
+    /// let go to its target's centre at its target's scale, brightening to full opacity, or
+    /// fades out in place.
+    func paintDragLandings(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
+        for landing in dragLandings {
+            let progress = min(1, landing.elapsed / DragLanding.duration)
+            let eased = 1 - (1 - progress) * (1 - progress)
+            for flight in landing.flights {
+                let size = flight.layer.bounds.size
+                guard size.width > 0, size.height > 0 else { continue }
+                let rect = CGRect(x: flight.from.minX + (flight.to.minX - flight.from.minX) * eased,
+                                  y: flight.from.minY + (flight.to.minY - flight.from.minY) * eased,
+                                  width: flight.from.width + (flight.to.width - flight.from.width) * eased,
+                                  height: flight.from.height + (flight.to.height - flight.from.height) * eased)
+                let opacity = flight.fades ? 0.8 * (1 - eased) : 0.8 + 0.2 * eased
+                guard opacity > 0 else { continue }
+                list.append(.beginGroup(opacity: opacity))
+                list.append(.save)
+                list.append(.concat(CGAffineTransform(a: rect.width / size.width, b: 0, c: 0, d: rect.height / size.height, tx: context.origin.x + rect.minX, ty: context.origin.y + rect.minY)))
+                flight.layer.paint(into: &list, context: PaintContext(origin: CGPoint(x: -flight.layer.frame.minX, y: -flight.layer.frame.minY), scale: context.scale), style: style)
+                list.append(.restore)
+                list.append(.endGroup)
+            }
         }
     }
 
@@ -651,15 +704,16 @@ extension UIKitScene {
         session.target?.sessionDidExit(session)
         session.target?.sessionDidEnd(session)
         if let interaction = session.sourceInteraction { interaction.delegate?.dragInteraction(interaction, session: session, willEndWith: .cancel) }
-        let landing = session.isExternal ? [] : animateCancel(session)
+        let landing = session.isExternal ? DragLandingPlan() : animateCancel(session)
         (session.sourceView as? any _DragSourceView ?? session.sourceInteraction)?.dragSessionDidEnd(session, with: .cancel)
-        landing.forEach { $0.finish() }
+        land(session, landing) {}
         setNeedsFrame()
     }
 
     /// Paints the lifted view under the pointer at 0.8 opacity, over everything (the system
     /// draws its own image while it carries the drag).
     func paintDragPreview(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
+        paintDragLandings(into: &list, context: context, style: style)
         guard let session = dragSession, !session.isSystemDrag, let layer = session.previewLayer else { return }
         let frame = CGRect(origin: CGPoint(x: session.location.x - session.grab.x, y: session.location.y - session.grab.y), size: layer.bounds.size)
         list.append(.beginGroup(opacity: 0.8))
@@ -775,18 +829,97 @@ extension DragDropSession {
         if let liftedPreview { return UITargetedDragPreview(view: view, parameters: parameters, target: liftedPreview.target) }
         return UITargetedDragPreview(view: view, parameters: parameters)
     }
+
+    /// Where the lifted preview is painted now, under the pointer (window coordinates).
+    var pointerFrame: CGRect? {
+        guard let layer = previewLayer else { return nil }
+        return CGRect(origin: CGPoint(x: location.x - grab.x, y: location.y - grab.y), size: layer.bounds.size)
+    }
+
+    /// The preview a drop lands with unless its delegate picks another: the lifted one where
+    /// it was let go, which fades there.
+    var dropDefaultPreview: UITargetedDragPreview? {
+        guard let fallback = defaultPreview, let frame = pointerFrame, let window = window ?? sourceView?.window else { return defaultPreview }
+        return UITargetedDragPreview(view: fallback.view, parameters: fallback.parameters, target: UIDragPreviewTarget(container: window, center: CGPoint(x: frame.midX, y: frame.midY)))
+    }
+
+    /// One item's way down: from where the pointer let the lifted preview go to `preview`'s
+    /// target, at the target's scale; nil (or the fading default) fades out in place.
+    func flight(to preview: UITargetedDragPreview?, fading: UITargetedDragPreview?) -> DragFlight? {
+        guard let frame = pointerFrame else { return nil }
+        guard let preview, preview !== fading else {
+            guard let layer = preview?.view.layer ?? previewLayer else { return nil }
+            let size = layer.bounds.size
+            let from = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+            return DragFlight(layer: layer, from: from, to: from, fades: true)
+        }
+        let layer = preview.view.layer
+        let size = layer.bounds.size
+        let from = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+        let center = preview.target.container.convert(preview.target.center, to: nil)
+        let t = preview.target.transform
+        let width = size.width * (t.a * t.a + t.b * t.b).squareRoot(), height = size.height * (t.c * t.c + t.d * t.d).squareRoot()
+        let to = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+        return DragFlight(layer: layer, from: from, to: to, fades: false)
+    }
+}
+
+/// What an ended drag's items land with: each item's preview (nil fades it), the preview that
+/// stands for "fade where let go" (a drop's untouched default), and the delegates' animators.
+@preconcurrency @MainActor
+struct DragLandingPlan {
+    var previews: [UITargetedDragPreview?] = []
+    var fading: UITargetedDragPreview?
+    var animators: [_DragAnimator] = []
+}
+
+/// One item's preview on its way down (window coordinates).
+@preconcurrency @MainActor
+struct DragFlight {
+    let layer: CALayer
+    let from: CGRect
+    let to: CGRect
+    let fades: Bool
+}
+
+/// A dropped or cancelled drag landing: its previews fly to their targets (or fade) over a
+/// quarter second, painted over everything; then the delegates' animators finish and a drop
+/// target concludes.
+@preconcurrency @MainActor
+final class DragLanding {
+    static let duration = 0.25
+    let flights: [DragFlight]
+    var elapsed = 0.0
+    private var animators: [_DragAnimator]
+    private var completion: (() -> Void)?
+    init(flights: [DragFlight], animators: [_DragAnimator], completion: @escaping () -> Void) {
+        self.flights = flights
+        self.animators = animators
+        self.completion = completion
+    }
+
+    func finish() {
+        let animators = self.animators, completion = self.completion
+        self.animators = []
+        self.completion = nil
+        animators.forEach { $0.finish() }
+        completion?()
+    }
 }
 
 extension UIDropInteraction {
     /// A performed drop's items land: the delegate picks each one's preview and hears the animation.
-    func animateDrop(_ session: DragDropSession) -> [_DragAnimator] {
-        guard let delegate else { return [] }
-        return session.items.map { item in
-            if let fallback = session.defaultPreview { _ = delegate.dropInteraction(self, previewForDropping: item, withDefault: fallback) }
+    func animateDrop(_ session: DragDropSession) -> DragLandingPlan {
+        let fallback = session.dropDefaultPreview
+        guard let delegate else { return DragLandingPlan(previews: session.items.map { _ in fallback }, fading: fallback) }
+        var plan = DragLandingPlan(fading: fallback)
+        for item in session.items {
+            plan.previews.append(fallback.flatMap { delegate.dropInteraction(self, previewForDropping: item, withDefault: $0) })
             let animator = _DragAnimator()
             delegate.dropInteraction(self, item: item, willAnimateDropWith: animator)
-            return animator
+            plan.animators.append(animator)
         }
+        return plan
     }
 }
 

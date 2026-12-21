@@ -1683,7 +1683,7 @@
         {
           "api": "UIVisualEffectView / UIBlurEffect / UIVibrancyEffect",
           "status": "approximate",
-          "notes": "Every blur style as a blur of what lies beneath under a fitted tint (the system materials and the plain light/dark styles measured over four grounds in both appearances), the content view over it, the layer's corners; a vibrancy view is a transparent container; the glass platters of bars share the blur; open: vibrancy blending, iOS 26's refraction and highlight rim",
+          "notes": "Every blur style as a blur of what lies beneath under a fitted tint (the system materials and the plain light/dark styles measured over four grounds in both appearances), the content view over it, the layer's corners (each corner its own radius under a corner configuration, glass included, 2026-12-21); a vibrancy view is a transparent container; the glass platters of bars share the blur; open: vibrancy blending, iOS 26's refraction and highlight rim",
           "fixtures": [
             "uikit/view/materials",
             "uikit/dark/materials"
@@ -2357,7 +2357,7 @@
         {
           "api": "UIDragInteraction / UIDropInteraction / UIDragItem / UIDragSession / UIDropSession / UIDropProposal, the collection and table drag and drop delegates (dragDelegate / dropDelegate, drop proposals and coordinators)",
           "status": "partial",
-          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; targeted previews (UITargetedDragPreview at a UIDragPreviewTarget, UIDragPreviewParameters' visible and shadow paths) lift from their target, and the lift, cancel and drop animators (UIDragAnimating) run the delegates' animations and completions as each step ends; open: drops between a UIKit tree and SwiftUI destinations, placeholders, the preview's clip, shadow and transform when painted, spring-loading",
+          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; targeted previews (UITargetedDragPreview at a UIDragPreviewTarget, UIDragPreviewParameters' visible and shadow paths) lift from their target, and the lift, cancel and drop animators (UIDragAnimating) run the delegates' animations and completions as each step ends; a cancelled or dropped item's preview lands over a quarter second where the delegate's cancelling or dropping preview targets it, at the target's scale, or fades where it was let go for nil or a drop's default, the completions and concludeDrop following the landing (2026-12-21); open: drops between a UIKit tree and SwiftUI destinations, placeholders, the preview's clip and shadow when painted, spring-loading",
           "fixtures": [
             "uikit/events/dragdrop"
           ]
