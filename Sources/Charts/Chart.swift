@@ -644,7 +644,11 @@ struct _ChartPainter {
         }
         guard rect.width > 0, rect.height > 0 else { return }
         let path = r.customSymbol?.path(rect) ?? _symbolPath(r.symbol, in: rect)
-        withOpacity(r) { ctx in ctx.fill(path, with: shading(r)) }
+        if let width = r.customSymbol?.lineWidth {
+            withOpacity(r) { ctx in ctx.stroke(path, with: shading(r), lineWidth: width) }
+        } else {
+            withOpacity(r) { ctx in ctx.fill(path, with: shading(r)) }
+        }
     }
 
     /// A rule: across the plot at a value, or between two values; 2 pt with round caps.
