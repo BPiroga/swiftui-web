@@ -2,7 +2,6 @@
 // direction and corner sets from one member, timer and colour-name interpolations, and
 // resolved colours that animate in linear light.
 import Testing
-import Foundation
 import SwiftUI
 import SwiftUIWebCore
 
