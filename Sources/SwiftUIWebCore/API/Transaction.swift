@@ -85,6 +85,13 @@ public func withTransaction<Result>(
     return try body()
 }
 
+/// Executes a closure with one value of the current transaction set.
+public func withTransaction<R, V>(_ keyPath: WritableKeyPath<Transaction, V>, _ value: V, _ body: () throws -> R) rethrows -> R {
+    var transaction = Transaction._current ?? Transaction()
+    transaction[keyPath: keyPath] = value
+    return try withTransaction(transaction, body)
+}
+
 /// Returns the result of recomputing the view's body with the provided animation. Not
 /// isolated to the main actor, as SwiftUI's isn't.
 public func withAnimation<Result>(_ animation: Animation? = .default, _ body: () throws -> Result) rethrows -> Result {

@@ -432,6 +432,14 @@ public enum ControlSize: Hashable, CaseIterable, Sendable {
     case mini, small, regular, large, extraLarge
 }
 
+/// Control sizes order from mini to extra large.
+extension ControlSize: Comparable {
+    public static func < (lhs: ControlSize, rhs: ControlSize) -> Bool {
+        let order = allCases
+        return order.firstIndex(of: lhs)! < order.firstIndex(of: rhs)!
+    }
+}
+
 package struct ControlSizeKey: EnvironmentKey {
     package static let defaultValue = ControlSize.regular
 }

@@ -178,6 +178,23 @@ extension Text {
     }
 }
 
+/// A date style encodes as its name.
+extension Text.DateStyle: Codable {
+    private static let names: [(Kind, String)] = [(.time, "time"), (.date, "date"), (.relative, "relative"), (.offset, "offset"), (.timer, "timer")]
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let name = try container.decode(String.self)
+        guard let kind = Self.names.first(where: { $0.1 == name })?.0 else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown date style \(name)")
+        }
+        self.init(kind: kind)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(Self.names.first { $0.0 == kind }?.1 ?? "date")
+    }
+}
+
 /// What a text's parts resolve against: the time zone and calendar for dates, and the current
 /// instant for the live styles.
 package struct _TextContext: Sendable {

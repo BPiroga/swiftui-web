@@ -332,6 +332,11 @@ public struct AngularGradient: ShapeStyle, Sendable {
     public init(colors: [Color], center: UnitPoint, angle: Angle = .zero) {
         self.init(gradient: Gradient(colors: colors), center: center, angle: angle)
     }
+
+    /// A conic gradient of `stops`, a full turn from `angle`.
+    public init(stops: [Gradient.Stop], center: UnitPoint, angle: Angle = .zero) {
+        self.init(gradient: Gradient(stops: stops), center: center, angle: angle)
+    }
 }
 
 extension AngularGradient: _GradientStyle {
@@ -367,6 +372,9 @@ extension ShapeStyle where Self == RadialGradient {
     public static func radialGradient(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) -> RadialGradient {
         RadialGradient(colors: colors, center: center, startRadius: startRadius, endRadius: endRadius)
     }
+    public static func radialGradient(stops: [Gradient.Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) -> RadialGradient {
+        RadialGradient(stops: stops, center: center, startRadius: startRadius, endRadius: endRadius)
+    }
 }
 
 extension ShapeStyle where Self == AngularGradient {
@@ -376,8 +384,17 @@ extension ShapeStyle where Self == AngularGradient {
     public static func angularGradient(colors: [Color], center: UnitPoint, startAngle: Angle, endAngle: Angle) -> AngularGradient {
         AngularGradient(colors: colors, center: center, startAngle: startAngle, endAngle: endAngle)
     }
+    public static func angularGradient(stops: [Gradient.Stop], center: UnitPoint, startAngle: Angle, endAngle: Angle) -> AngularGradient {
+        AngularGradient(stops: stops, center: center, startAngle: startAngle, endAngle: endAngle)
+    }
+    public static func conicGradient(_ gradient: Gradient, center: UnitPoint, angle: Angle = .zero) -> AngularGradient {
+        AngularGradient(gradient: gradient, center: center, angle: angle)
+    }
     public static func conicGradient(colors: [Color], center: UnitPoint, angle: Angle = .zero) -> AngularGradient {
         AngularGradient(colors: colors, center: center, angle: angle)
+    }
+    public static func conicGradient(stops: [Gradient.Stop], center: UnitPoint, angle: Angle = .zero) -> AngularGradient {
+        AngularGradient(stops: stops, center: center, angle: angle)
     }
 }
 
@@ -599,4 +616,18 @@ extension ShapeStyle where Self == LinearGradient {
         case .color(let color): return LinearGradient(colors: [color, color], startPoint: startPoint, endPoint: endPoint)
         }
     }
+}
+
+// MARK: - Interpolation colour space
+
+extension Gradient {
+    /// The gradient with its colours interpolated in `space`. A browser's canvas mixes the
+    /// stops in its own space, so the gradient draws as before.
+    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient { AnyGradient(self) }
+}
+
+extension AnyGradient {
+    /// The gradient with its colours interpolated in `space`. A browser's canvas mixes the
+    /// stops in its own space, so the gradient draws as before.
+    public func colorSpace(_ space: Gradient.ColorSpace) -> AnyGradient { self }
 }

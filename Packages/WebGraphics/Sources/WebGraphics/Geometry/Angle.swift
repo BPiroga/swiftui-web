@@ -28,3 +28,14 @@ extension Angle: Comparable {
 extension Angle: CustomStringConvertible {
     public var description: String { "Angle(radians: \(radians))" }
 }
+
+/// An angle encodes as its radians.
+extension Angle: Codable {
+    public init(from decoder: any Decoder) throws {
+        radians = try decoder.singleValueContainer().decode(Double.self)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(radians)
+    }
+}

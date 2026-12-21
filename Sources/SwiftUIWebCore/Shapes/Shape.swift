@@ -141,6 +141,18 @@ extension Shape {
     nonisolated public func size(width: CGFloat, height: CGFloat) -> _SizedShape<Self> {
         _SizedShape(shape: self, size: CGSize(width: width, height: height))
     }
+
+    /// Returns a version of this shape whose path comes from a rect of the given size, placed at
+    /// `anchor` of the rect the shape is given.
+    nonisolated public func size(_ size: CGSize, anchor: UnitPoint) -> some Shape {
+        _AnchoredSizedShape(shape: self, size: size, anchor: anchor)
+    }
+
+    /// Returns a version of this shape whose path comes from a rect of the given width and
+    /// height, placed at `anchor` of the rect the shape is given.
+    nonisolated public func size(width: CGFloat, height: CGFloat, anchor: UnitPoint) -> some Shape {
+        _AnchoredSizedShape(shape: self, size: CGSize(width: width, height: height), anchor: anchor)
+    }
 }
 
 /// A shape used as a view fills itself with the foreground style.

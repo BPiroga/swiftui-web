@@ -155,3 +155,17 @@ extension CGRect: Animatable {
         set { origin.animatableData = newValue.first; size.animatableData = newValue.second }
     }
 }
+
+/// A unit point encodes as its x and y.
+extension UnitPoint: Codable {
+    private enum CodingKeys: String, CodingKey { case x, y }
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(x: try container.decode(CGFloat.self, forKey: .x), y: try container.decode(CGFloat.self, forKey: .y))
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(x, forKey: .x)
+        try container.encode(y, forKey: .y)
+    }
+}
