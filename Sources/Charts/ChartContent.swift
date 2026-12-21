@@ -414,6 +414,11 @@ extension ChartContent {
         _modified { $0.lineStyle = style }
     }
 
+    /// Line styles by a series value (accepted; the line keeps its own style).
+    public func lineStyle<P: Plottable>(by value: PlottableValue<P>) -> some ChartContent {
+        _modified { _ in }
+    }
+
     public func interpolationMethod(_ method: InterpolationMethod) -> some ChartContent {
         _modified { $0.interpolation = method }
     }
