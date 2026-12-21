@@ -63,6 +63,61 @@ import UIKit
         #expect(view.text == "Hi there" && taker.taken == 2)
     }
 
+    /// The browser's paste (issue 655): a text view with a paste delegate takes it, so the
+    /// delegate sees a copied image as an image item and inserts nothing for it; plain text goes
+    /// through the delegate and lands once. A view without a delegate keeps the editor's paste.
+    @Test func theBrowsersPasteGoesThroughTheDelegate() {
+        let scene = scene()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        let view = UITextView(frame: CGRect(x: 10, y: 10, width: 200, height: 100))
+        let plain = UITextView(frame: CGRect(x: 10, y: 150, width: 200, height: 100))
+        controller.view.addSubview(view)
+        controller.view.addSubview(plain)
+        scene.layout(in: CGSize(width: 320, height: 400))
+        let taker = ImageTaker()
+        view.pasteDelegate = taker
+        #expect(scene.textFieldTakesPaste(view.semanticsIdentifier))
+        #expect(!scene.textFieldTakesPaste(plain.semanticsIdentifier))
+        view.isEditable = false
+        #expect(!scene.textFieldTakesPaste(view.semanticsIdentifier))
+        view.isEditable = true
+
+        scene.textField(view.semanticsIdentifier, focused: true)
+        scene.textField(view.semanticsIdentifier, didChange: "Hi ")
+        // A copied image: the browser gives its markup and the file.
+        scene.textField(view.semanticsIdentifier, paste: [ExternalDragItem(type: "text/html", text: "<img src=x>"),
+                                                          ExternalDragItem(type: "image/png", data: Data([0x89, 0x50]), fileName: "image.png")])
+        #expect(taker.taken == 1)
+        #expect(view.text == "Hi ")
+        #expect(UIPasteboard.general.data(forPasteboardType: "public.png") == Data([0x89, 0x50]))
+        // Plain text over the caret, once.
+        scene.textField(view.semanticsIdentifier, paste: [ExternalDragItem(type: "text/plain", text: "there")])
+        #expect(view.text == "Hi there" && taker.taken == 1)
+        #expect(view.selectedRange == NSRange(location: 8, length: 0))
+        // The plain view's paste is the editor's own: the scene leaves it alone.
+        plain.text = "Keep"
+        scene.textField(plain.semanticsIdentifier, paste: [ExternalDragItem(type: "text/plain", text: "x")])
+        #expect(plain.text == "Keep")
+    }
+
+    @Test func browserClipboardTypesBecomeTypeIdentifiers() {
+        let items = UIPasteboard._items(fromHost: [ExternalDragItem(type: "text/plain", text: "a"),
+                                                   ExternalDragItem(type: "text/uri-list", text: "https://example.com/a\nhttps://example.com/b"),
+                                                   ExternalDragItem(type: "image/jpeg", data: Data([1]), fileName: "a.jpg"),
+                                                   ExternalDragItem(type: "image/gif", data: Data([2]), fileName: "b.gif"),
+                                                   ExternalDragItem(type: "application/x-custom", data: Data([3]))])
+        #expect(items.count == 3)
+        #expect(items[0]["public.utf8-plain-text"] as? String == "a")
+        #expect(items[0]["public.url"] as? URL == URL(string: "https://example.com/a"))
+        #expect(items[0]["public.jpeg"] as? Data == Data([1]))
+        #expect(items[1]["com.compuserve.gif"] as? Data == Data([2]))
+        #expect(items[2]["application/x-custom"] as? Data == Data([3]))
+        #expect(UIPasteboard._items(fromHost: []).isEmpty)
+    }
+
     @Test func aPasteLandsWhenEveryItemHasAnswered() {
         _ = scene()
         let view = UITextView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))

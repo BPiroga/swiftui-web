@@ -190,3 +190,69 @@ extension UIPasteboard {
         #endif
     }
 }
+
+// MARK: The browser's paste
+
+extension UIView {
+    /// Whether the browser's paste into this view goes through UIKit: an editable text view with
+    /// a paste delegate, which sees every item (a copied image too) before anything is inserted.
+    /// Other fields keep the editor's own insertion.
+    var _takesHostPaste: Bool {
+        guard let view = self as? UITextView else { return false }
+        return view.isEditable && view.pasteDelegate != nil
+    }
+
+    /// Puts the browser clipboard's items on the general pasteboard and pastes them through the
+    /// view's delegate.
+    func _hostPaste(_ items: [ExternalDragItem]) {
+        guard _takesHostPaste else { return }
+        let pasted = UIPasteboard._items(fromHost: items)
+        guard !pasted.isEmpty else { return }
+        UIPasteboard.general.setItems(pasted)
+        paste(nil)
+    }
+}
+
+extension UIPasteboard {
+    /// The browser clipboard's items as pasteboard items: its text representations (and the
+    /// first file, as a copied image comes with its markup) are one item, each further file
+    /// another. MIME types become the type identifiers UIKit apps ask for.
+    static func _items(fromHost items: [ExternalDragItem]) -> [[String: Any]] {
+        var first: [String: Any] = [:]
+        var more: [[String: Any]] = []
+        var tookFile = false
+        for item in items {
+            let type = _typeIdentifier(forMIMEType: item.type)
+            if let data = item.data {
+                if tookFile { more.append([type: data]) } else { first[type] = data; tookFile = true }
+            } else if let text = item.text {
+                if type == "public.url" {
+                    if let url = URL(string: text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text) { first[type] = url }
+                } else {
+                    first[type] = text
+                }
+            }
+        }
+        return (first.isEmpty ? [] : [first]) + more
+    }
+
+    /// The uniform type identifier for a MIME type the browser's clipboard carries (the MIME type
+    /// itself when none is known).
+    static func _typeIdentifier(forMIMEType mime: String) -> String {
+        switch mime.lowercased() {
+        case "text/plain": return "public.utf8-plain-text"
+        case "text/html": return "public.html"
+        case "text/uri-list": return "public.url"
+        case "image/png": return "public.png"
+        case "image/jpeg", "image/jpg": return "public.jpeg"
+        case "image/gif": return "com.compuserve.gif"
+        case "image/heic": return "public.heic"
+        case "image/webp": return "org.webmproject.webp"
+        case "image/tiff": return "public.tiff"
+        case "video/mp4": return "public.mpeg-4"
+        case "video/quicktime": return "com.apple.quicktime-movie"
+        case "application/pdf": return "com.adobe.pdf"
+        default: return mime
+        }
+    }
+}
