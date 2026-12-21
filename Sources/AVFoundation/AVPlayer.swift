@@ -277,7 +277,11 @@ public class AVPlayer: NSObject {
     public func playImmediately(atRate rate: Float) { self.rate = rate }
     public var isPlaying: Bool { rate != 0 }
 
-    public func play() { if rate == 0 { rate = 1 } }
+    /// The rate `play()` starts at: 1 unless the app, or a player view controller's speed menu,
+    /// sets another. Pausing and playing again keeps it.
+    public var defaultRate: Float = 1
+
+    public func play() { if rate == 0 { rate = defaultRate } }
     public func pause() { rate = 0 }
     public func replaceCurrentItem(with item: AVPlayerItem?) {
         currentItem?.playerRateDidChange(0)

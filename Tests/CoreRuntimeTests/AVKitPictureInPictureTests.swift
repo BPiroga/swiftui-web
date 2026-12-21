@@ -61,6 +61,31 @@ struct AVKitPictureInPictureTests {
         #expect(controller.preferredDisplayDynamicRange == .automatic)
     }
 
+    @Test func aSpeedChosenWhilePausedIsUsedOnPlayAndResume() throws {
+        let controller = AVPlayerViewController()
+        let player = AVPlayer(url: URL(string: "https://example.com/a.mp4")!)
+        controller.player = player
+        let double = try #require(controller.speeds.first { $0.rate == 2 })
+        controller.selectSpeed(double)
+        #expect(player.rate == 0)          // choosing doesn't start playback
+        #expect(player.defaultRate == 2)
+        player.play()
+        #expect(player.rate == 2)
+        player.pause()
+        player.play()
+        #expect(player.rate == 2)          // resuming keeps the speed
+
+        controller.selectSpeed(AVPlaybackSpeed(rate: 3, localizedName: "3×"))
+        #expect(controller.selectedSpeed === double)   // not offered: ignored
+        #expect(player.rate == 2)
+
+        let next = AVPlayer(url: URL(string: "https://example.com/b.mp4")!)
+        controller.player = next
+        next.play()
+        #expect(next.rate == 2)            // a new player takes the chosen speed
+        #expect(AVPlayer().defaultRate == 1)
+    }
+
     @Test func pickersStayClosed() {
         let picker = AVInputPickerInteraction(audioSession: .sharedInstance())
         let view = UIView(frame: .zero)
