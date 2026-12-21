@@ -1,7 +1,8 @@
 // Small wasm stand-ins the corpus reaches for: `Date.compare(_:)` answering this Foundation's
 // `ComparisonResult` (SwiftDate), NSCalendar's `range(of:start:interval:for:)` (SwiftDate's
 // `dateAtStartOf`), responses equal by identity (Networkable's `Equatable` error), empty responses (OAuth2) and
-// `CGColor.converted(to:intent:options:)` (GistHub's `hexString`).
+// `CGColor.converted(to:intent:options:)` (GistHub's `hexString`), and sRGB colours with copies at another
+// alpha (PureSwiftUITools' `RGBA`).
 #if os(WASI)
 import Testing
 import WebFoundation
@@ -67,6 +68,21 @@ import WebGraphics
         let gray = try #require(color.converted(to: CGColorSpaceCreateDeviceGray(), intent: .defaultIntent, options: nil))
         let luminance = 0.2126 + 0.7152 * 0.5
         #expect(abs((gray.components?[0] ?? 0) - luminance) < 1e-9 && gray.alpha == 0.25)
+    }
+
+    /// PureSwiftUITools' `RGBA.cgColor` makes its colour with `CGColor(srgbRed:green:blue:alpha:)`.
+    @Test func colorsAreMadeInSRGBAndCopiedWithAnotherAlpha() throws {
+        let color = CGColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1)
+        #expect(color.components == [0.2, 0.4, 0.6, 1] && color.colorSpace?.model == .rgb)
+        let faded = try #require(color.copy(alpha: 0.5))
+        #expect(faded.components == [0.2, 0.4, 0.6, 0.5] && color.alpha == 1)
+        #expect(CGColor(genericGrayGamma2_2Gray: 0.3, alpha: 0.7).components == [0.3, 0.3, 0.3, 0.7])
+        let values: [CGFloat] = [1, 0, 0, 0.8]
+        let red = try #require(values.withUnsafeBufferPointer { CGColor(colorSpace: CGColorSpaceCreateDeviceRGB(), components: $0.baseAddress!) })
+        #expect(red.components == values)
+        let grays: [CGFloat] = [0.5, 1]
+        let gray = try #require(grays.withUnsafeBufferPointer { CGColor(colorSpace: CGColorSpaceCreateDeviceGray(), components: $0.baseAddress!) })
+        #expect(gray.components == [0.5, 0.5, 0.5, 1])
     }
 }
 #endif

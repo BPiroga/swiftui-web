@@ -40,6 +40,33 @@ public func CGColorSpaceCreateDeviceRGB() -> CGColorSpace { CGColorSpace(_number
 
 #if os(WASI)
 extension CGColor {
+    /// A colour in the sRGB space (`CGColor(srgbRed:green:blue:alpha:)`, iOS 13): every colour
+    /// here is sRGB (decision 0006), so the same components (PureSwiftUITools' `RGBA.cgColor`).
+    public convenience init(srgbRed red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
+        self.init(red: red, green: green, blue: blue, alpha: alpha)
+    }
+
+    /// A grey in the generic gamma 2.2 grey space, kept as the equal sRGB grey.
+    public convenience init(genericGrayGamma2_2Gray gray: CGFloat, alpha: CGFloat) {
+        self.init(gray: gray, alpha: alpha)
+    }
+
+    /// A colour from a space's components followed by alpha: one grey or three RGB values, as
+    /// the space's `numberOfComponents` says; nil for any other kind of space.
+    public convenience init?(colorSpace space: CGColorSpace, components: UnsafePointer<CGFloat>) {
+        switch space.numberOfComponents {
+        case 1: self.init(gray: components[0], alpha: components[1])
+        case 3: self.init(red: components[0], green: components[1], blue: components[2], alpha: components[3])
+        default: return nil
+        }
+    }
+
+    /// The same colour with another alpha.
+    public func copy(alpha: CGFloat) -> CGColor? {
+        guard let c = components, c.count == 4 else { return nil }
+        return CGColor(red: c[0], green: c[1], blue: c[2], alpha: alpha)
+    }
+
     /// The colour's space: sRGB, as every colour here is (decision 0006).
     public var colorSpace: CGColorSpace? { CGColorSpace(_numberOfComponents: 3) }
 
