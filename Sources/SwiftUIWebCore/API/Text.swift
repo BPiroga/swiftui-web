@@ -101,6 +101,8 @@ public struct Text: Equatable, Sendable {
         case date(Date, DateStyle)
         /// A timer over an interval (`Text(timerInterval:pauseTime:countsDown:showsHours:)`).
         case timer(ClosedRange<Date>, pause: Date?, countsDown: Bool, showsHours: Bool)
+        /// A value a system format style writes from the clock's date (`Text(.now, format: .timer(...))`).
+        case live(_LiveFormattedText)
     }
 
     /// A style for drawing a line under or through text.
@@ -240,6 +242,7 @@ public struct Text: Equatable, Sendable {
         case .date(let date, let style): return _DateText.string(for: date, style: style, context: .current)
         case .timer(let interval, let pause, let down, let hours):
             return _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: Date())
+        case .live(let live): return live.render(Date())
         }
     }
 
@@ -247,7 +250,7 @@ public struct Text: Equatable, Sendable {
     package var isLive: Bool {
         switch storage {
         case .date(_, let style): return style.isLive
-        case .timer: return true
+        case .timer, .live: return true
         case .concatenated(let parts): return parts.contains(where: \.isLive)
         default: return false
         }
@@ -274,6 +277,8 @@ public struct Text: Equatable, Sendable {
         case .timer(let interval, let pause, let down, let hours):
             let now = (context ?? .current).now
             return [Part(string: _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: now), modifiers: effective)]
+        case .live(let live):
+            return [Part(string: live.render((context ?? .current).now), modifiers: effective)]
         }
     }
 
