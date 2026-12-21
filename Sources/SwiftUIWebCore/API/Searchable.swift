@@ -133,6 +133,12 @@ extension EnvironmentValues {
         set { self[SearchPresentationToolbarBehaviorKey.self] = newValue }
     }
 
+    /// The selection binding `searchSelection(_:)` gives the search field, if any.
+    package var _searchSelection: Binding<TextSelection?>? {
+        get { self[SearchSelectionKey.self] }
+        set { self[SearchSelectionKey.self] = newValue }
+    }
+
     /// Set on the segmented picker that is a search's scope bar (iOS 26's larger look).
     package var _inSearchScopeBar: Bool {
         get { self[InSearchScopeBarKey.self] }
@@ -531,6 +537,12 @@ extension View {
                                        content: AnyView(scopes()), activation: activation))
     }
 
+    /// Binds the selection of the search field that `searchable` adds: the binding follows the
+    /// field's selection and the field takes the selection the binding sets.
+    nonisolated public func searchSelection(_ selection: Binding<TextSelection?>) -> some View {
+        environment(\._searchSelection, selection)
+    }
+
     /// Whether presenting the search hides the navigation bar (iOS).
     nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View {
         environment(\._searchPresentationToolbarBehavior, behavior)
@@ -569,4 +581,8 @@ public struct TextInputDictationBehavior: Equatable, Sendable {
 extension View {
     /// Sets how search fields offer dictation (accepted: the browser's field has no microphone).
     nonisolated public func searchDictationBehavior(_ dictationBehavior: TextInputDictationBehavior) -> some View { self }
+}
+
+package struct SearchSelectionKey: EnvironmentKey {
+    package static let defaultValue: Binding<TextSelection?>? = nil
 }
