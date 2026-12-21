@@ -314,6 +314,80 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         m.cancel()
     }
 
+    /// `Publishers.Merge5` through `Merge8` and the matching `merge(with:_:...)` overloads
+    /// deliver every upstream's values as they arrive and finish once all have finished.
+    @Test func mergingFiveToEightPublishers() {
+        let subjects = (0..<8).map { _ in PassthroughSubject<Int, Never>() }
+        var out: [Int] = []
+        var finished = false
+        let c = Publishers.Merge8(subjects[0], subjects[1], subjects[2], subjects[3],
+                                  subjects[4], subjects[5], subjects[6], subjects[7])
+            .sink(receiveCompletion: { _ in finished = true }, receiveValue: { out.append($0) })
+        for i in [7, 0, 4, 2] { subjects[i].send(i) }
+        #expect(out == [7, 0, 4, 2])
+        for i in 0..<7 { subjects[i].send(completion: .finished) }
+        #expect(!finished)
+        subjects[7].send(completion: .finished)
+        #expect(finished)
+        c.cancel()
+
+        var five: [Int] = []
+        let p = (0..<5).map { _ in PassthroughSubject<Int, Never>() }
+        let c5 = Publishers.Merge5(p[0], p[1], p[2], p[3], p[4]).sink { five.append($0) }
+        p[4].send(40); p[0].send(0)
+        #expect(five == [40, 0])
+        c5.cancel()
+
+        var six: [Int] = []
+        let c6 = Publishers.Merge6(Just(1), Just(2), Just(3), Just(4), Just(5), Just(6)).sink { six.append($0) }
+        #expect(six == [1, 2, 3, 4, 5, 6])
+        c6.cancel()
+
+        var seven: [Int] = []
+        let c7 = Just(0).merge(with: Just(1), Just(2), Just(3), Just(4), Just(5), Just(6)).sink { seven.append($0) }
+        #expect(seven == [0, 1, 2, 3, 4, 5, 6])
+        c7.cancel()
+
+        var viaOperator: [Int] = []
+        let c8 = Just(0).merge(with: Just(1), Just(2), Just(3)).sink { viaOperator.append($0) }
+        #expect(viaOperator == [0, 1, 2, 3])
+        c8.cancel()
+    }
+
+    /// `Record` replays its recording to every subscriber: the outputs, then the completion.
+    @Test func recordReplaysItsRecording() {
+        let record = Record<Int, Failure> { recording in
+            recording.receive(1)
+            recording.receive(2)
+            recording.receive(completion: .failure(.bad))
+        }
+        #expect(record.recording.output == [1, 2])
+        for _ in 0..<2 {
+            var out: [Int] = []
+            var failed = false
+            let c = record.sink(receiveCompletion: { if case .failure(.bad) = $0 { failed = true } },
+                                receiveValue: { out.append($0) })
+            #expect(out == [1, 2])
+            #expect(failed)
+            c.cancel()
+        }
+
+        var finished = false
+        var values: [String] = []
+        let c = Record<String, Never>(output: ["a", "b"], completion: .finished)
+            .sink(receiveCompletion: { _ in finished = true }, receiveValue: { values.append($0) })
+        #expect(values == ["a", "b"])
+        #expect(finished)
+        c.cancel()
+
+        let empty = Record<Int, Never>.Recording()
+        #expect(empty.output.isEmpty)
+        var fromRecording: [Int] = []
+        let c2 = Record(recording: Record<Int, Never>.Recording(output: [5])).sink { fromRecording.append($0) }
+        #expect(fromRecording == [5])
+        c2.cancel()
+    }
+
     @Test func errorsFuturesAndSharing() {
         var out: [Int] = []
         var ends: [String] = []
