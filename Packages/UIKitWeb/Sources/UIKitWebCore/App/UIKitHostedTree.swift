@@ -316,6 +316,15 @@ public final class UIKitHostedTree {
         UIKitScene.shared.setNeedsFrame()
     }
 
+    public func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool {
+        view(semanticsIdentifier)?._takesHostPaste ?? false
+    }
+
+    public func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {
+        view(semanticsIdentifier)?._hostPaste(items)
+        UIKitScene.shared.setNeedsFrame()
+    }
+
     public func textField(_ semanticsIdentifier: Int, focused: Bool) {
         guard let field = view(semanticsIdentifier) as? any HostTextInput else { return }
         if focused { _ = field.becomeFirstResponder() } else if field.isFirstResponder { _ = field.resignFirstResponder() }

@@ -1120,6 +1120,53 @@ public final class CanvasSceneHost {
     }
 
     /// The types a `DataTransfer` carries (`Files` for files).
+    /// The closures reading a paste's files (kept until the next paste starts).
+    private var pasteClosures: [JSClosure] = []
+
+    /// Hands a paste the field takes to the scene: the clipboard's text types at once, its files
+    /// (a copied image) once their bytes are read. The clipboard is readable only during the
+    /// event, so everything is taken out of it here.
+    private func deliverPaste(_ clipboard: JSObject, to id: Int) {
+        pasteClosures.removeAll()
+        var items: [ExternalDragItem] = []
+        for type in Self.types(of: clipboard) where type != "Files" {
+            items.append(ExternalDragItem(type: type, text: clipboard.getData!(type).string ?? ""))
+        }
+        let files = clipboard.files.object
+        let count = Int(files?.length.number ?? 0)
+        guard count > 0 else {
+            scene.textField(id, paste: items)
+            scheduleFrame()
+            return
+        }
+        var pending = count
+        var fileItems: [ExternalDragItem?] = Array(repeating: nil, count: count)
+        let finish = { [weak self] in
+            guard let self else { return }
+            self.scene.textField(id, paste: items + fileItems.compactMap { $0 })
+            self.scheduleFrame()
+        }
+        for index in 0..<count {
+            guard let file = files?[index].object else { pending -= 1; continue }
+            let name = file.name.string ?? "file"
+            let type = file.type.string.flatMap { $0.isEmpty ? nil : $0 } ?? "application/octet-stream"
+            let onBuffer = JSClosure { arguments in
+                MainActor.assumeIsolated {
+                    if let buffer = arguments.first?.object {
+                        let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
+                        fileItems[index] = ExternalDragItem(type: type, data: Data(bytes.withUnsafeBytes { Array($0) }), fileName: name)
+                    }
+                    pending -= 1
+                    if pending == 0 { finish() }
+                }
+                return .undefined
+            }
+            pasteClosures.append(onBuffer)
+            _ = file.arrayBuffer?().object?.then?(onBuffer)
+        }
+        if pending == 0 { finish() }
+    }
+
     private static func types(of transfer: JSObject) -> [String] {
         guard let list = transfer.types.object else { return [] }
         return (0..<Int(list.length.number ?? 0)).compactMap { list[$0].string }
@@ -1683,6 +1730,11 @@ public final class CanvasSceneHost {
             on(element, "blur") { [weak self] _ in
                 self?.scene.textField(id, focused: false)
                 self?.scheduleFrame()
+            }
+            on(element, "paste") { [weak self] e in
+                guard let self, self.scene.textFieldTakesPaste(id), let clipboard = e.clipboardData.object else { return }
+                _ = e.preventDefault!()
+                self.deliverPaste(clipboard, to: id)
             }
             _ = overlay.appendChild!(element)
             overlayButtons[node.identifier] = element

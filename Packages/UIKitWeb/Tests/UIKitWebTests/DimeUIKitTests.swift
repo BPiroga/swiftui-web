@@ -42,6 +42,47 @@ import UIKit
         abs(a.red - b.red) < 0.001 && abs(a.green - b.green) < 0.001 && abs(a.blue - b.blue) < 0.001 && abs(a.alpha - b.alpha) < 0.001
     }
 
+    /// A colour well opens the picker (issue 720, SwiftUIExperiments' ink colour): the chooser
+    /// opens on its colour, a pick becomes the well's colour with `.valueChanged`, and once the
+    /// chooser closes the well opens it again.
+    @Test func aColorWellOpensThePicker() {
+        let (scene, root) = host()
+        var requests: [ColorPanelRequest] = []
+        scene.colorPanelHandler = { requests.append($0); return true }
+        defer { scene.colorPanelHandler = nil }
+        let well = UIColorWell(frame: CGRect(x: 20, y: 20, width: 28, height: 28))
+        well.selectedColor = UIColor(red: 0, green: 0, blue: 1, alpha: 1)
+        well.supportsAlpha = false
+        var changes = 0
+        well.addAction(UIAction { _ in changes += 1 }, for: .valueChanged)
+        root.view.addSubview(well)
+        scene.layout(in: CGSize(width: 320, height: 480))
+        #expect(well.accessibilityActivate())
+        settle(scene)
+        #expect(requests.count == 1 && !requests[0].supportsOpacity)
+        #expect(near(requests[0].color, RGBA(red: 0, green: 0, blue: 1, alpha: 1)))
+        #expect(root.presentedViewController === well.presentedPicker && well.presentedPicker != nil)
+        // A second tap while it is open opens nothing more.
+        well.sendActions(for: .primaryActionTriggered)
+        #expect(requests.count == 1)
+        scene.colorPanel(requests[0].identifier, didPick: RGBA(red: 1, green: 0.5, blue: 0))
+        #expect(changes == 1)
+        #expect(near(well.selectedColor!.rgba(for: .light), RGBA(red: 1, green: 0.5, blue: 0, alpha: 1)))
+        scene.colorPanelDidClose(requests[0].identifier)
+        settle(scene)
+        #expect(well.presentedPicker == nil && root.presentedViewController == nil)
+        well.sendActions(for: .primaryActionTriggered)
+        settle(scene)
+        #expect(requests.count == 2 && near(requests[1].color, RGBA(red: 1, green: 0.5, blue: 0, alpha: 1)))
+        scene.colorPanelDidClose(requests[1].identifier)
+        settle(scene)
+        // A disabled well opens nothing.
+        well.isEnabled = false
+        well.sendActions(for: .primaryActionTriggered)
+        settle(scene)
+        #expect(requests.count == 2)
+    }
+
     @Test func colorPickerOpensTheHostsChooser() {
         let (scene, root) = host()
         var requests: [ColorPanelRequest] = []

@@ -722,6 +722,17 @@ public final class UIKitScene: HostedScene {
         relayHostSelection(start: start, end: end, to: view)
     }
 
+    public func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool {
+        if let host = hostingView(handling: semanticsIdentifier) { return host._hostedTextFieldTakesPaste(semanticsIdentifier) }
+        return view(withSemanticsIdentifier: semanticsIdentifier)?._takesHostPaste ?? false
+    }
+
+    public func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {
+        if let host = hostingView(handling: semanticsIdentifier) { host._hostedTextField(semanticsIdentifier, paste: items); setNeedsFrame(); return }
+        view(withSemanticsIdentifier: semanticsIdentifier)?._hostPaste(items)
+        setNeedsFrame()
+    }
+
     public func textField(_ semanticsIdentifier: Int, focused: Bool) {
         if let host = hostingView(handling: semanticsIdentifier) { host._hostedTextField(semanticsIdentifier, focused: focused); setNeedsFrame(); return }
         guard let field = view(withSemanticsIdentifier: semanticsIdentifier), field is any HostTextInput || field is any UIKeyInput else { return }

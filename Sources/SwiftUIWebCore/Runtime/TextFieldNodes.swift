@@ -417,6 +417,19 @@ extension Runtime {
         node.setText(text)
     }
 
+    /// Whether the field takes the browser's paste itself: a SwiftUI field keeps the browser's
+    /// own insertion; a UIKit text view inside a representable may take it (its paste delegate).
+    public func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool {
+        guard textInputNode(semanticsIdentifier) == nil else { return false }
+        return platformTree(handling: semanticsIdentifier)?.textFieldTakesPaste(semanticsIdentifier) ?? false
+    }
+
+    /// The clipboard's items for a paste the field takes.
+    public func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {
+        guard textInputNode(semanticsIdentifier) == nil else { return }
+        platformTree(handling: semanticsIdentifier)?.textField(semanticsIdentifier, paste: items)
+    }
+
     /// Return pressed in the field with this identifier (an editor inserts a newline).
     public func textFieldDidSubmit(_ semanticsIdentifier: Int) {
         guard let node = textInputNode(semanticsIdentifier) else {

@@ -857,6 +857,9 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     open func _hostedTextField(_ semanticsIdentifier: Int, didChange text: String) {}
     open func _hostedTextFieldDidSubmit(_ semanticsIdentifier: Int) {}
     open func _hostedTextField(_ semanticsIdentifier: Int, focused: Bool) {}
+    /// Whether the hosted scene's field takes the browser's paste itself, and its items.
+    open func _hostedTextFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { false }
+    open func _hostedTextField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {}
     /// The hosted scene's text field with keyboard focus.
     open var _hostedFocusedTextFieldIdentifier: Int? { nil }
     /// Advances the hosted scene's clocks; true while it needs another frame.

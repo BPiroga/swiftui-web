@@ -139,6 +139,12 @@ public protocol HostedScene: AnyObject {
     func textField(_ semanticsIdentifier: Int, markedRange range: Range<Int>?)
     /// The element's content scrolled (a multi-line editor's textarea), in points.
     func textField(_ semanticsIdentifier: Int, scrolledTo offset: CGFloat)
+    /// Whether the field takes the browser's paste itself (a UIKit text view with a paste
+    /// delegate): the host then cancels the element's own insertion and hands the clipboard's
+    /// items over with `textField(_:paste:)`, once any files among them are read.
+    func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool
+    /// The clipboard's items for a paste the field takes (text by MIME type, files as bytes).
+    func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem])
     /// A bundled font the host loaded is now available: text measured before it lays out again.
     func fontsDidLoad()
     /// The scene laid out a symbol outside the built-in layout table: hosts that can load the
@@ -313,6 +319,8 @@ extension HostedScene {
     public func textField(_ semanticsIdentifier: Int, selectionStart start: Int, end: Int) {}
     public func textField(_ semanticsIdentifier: Int, markedRange range: Range<Int>?) {}
     public func textField(_ semanticsIdentifier: Int, scrolledTo offset: CGFloat) {}
+    public func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { false }
+    public func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {}
     public func fontsDidLoad() {}
     public func symbolMetricsDidLoad(_ table: [String: [Double]]) {}
     public func pinch(_ phase: ContinuousGesturePhase, scale: CGFloat, rotation: Double, at point: CGPoint, time: Double) {}

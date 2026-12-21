@@ -145,6 +145,11 @@ const frames = () => page.evaluate(() => Array.from(document.querySelectorAll('i
 const idle = async () => { for (let i = 0; i < 40; i++) { const a = await page.evaluate(() => window.__swiftuiwebDebug.frameCount()); await page.waitForTimeout(300); if (a === await page.evaluate(() => window.__swiftuiwebDebug.frameCount())) return; } };
 const control = async (label) => { const box = await page.locator(`[aria-label="${label}"]`).first().boundingBox().catch(() => null); return box; };
 const rows = (t) => { const ranks = []; for (let i = 0; i < t.length; i++) if (/^\d+$/.test(t[i]) && +t[i] >= 1 && +t[i] <= 30 && (ranks.length === 0 || +t[i] === ranks[ranks.length - 1].rank + 1)) ranks.push({ rank: +t[i], index: i }); return ranks; };
+// A row's title: its first text with a letter after the rank (the thumbnail is a lone symbol
+// glyph and the points, comments and age come after the title). Short headlines ("What?") count.
+const titleIn = (tokens) => tokens.find(s => /\p{L}/u.test(s));
+// The first row's title in a painted text list, or undefined while fewer than two rows show.
+const firstRowTitle = (t) => { const r = rows(t); return r.length > 1 ? titleIn(t.slice(r[0].index + 1, r[1].index)) : undefined; };
 const finish = async () => {
   report.finished = new Date().toISOString();
   try { await context.tracing.stop({ path: join(out, 'trace.zip') }); report.trace = 'trace.zip'; } catch (e) { problems.push('trace: ' + e.message); }
@@ -236,7 +241,7 @@ begin('feed');
 shown = await settle(t => rows(t).length >= 5, 100);
 let feedRows = rows(shown);
 expect(feedRows.length >= 5, 'fewer than five story rows after the Top feed loaded: ' + JSON.stringify(shown.slice(0, 30)));
-const firstTitle = feedRows.length > 1 ? shown.slice(feedRows[0].index + 1, feedRows[1].index).find(s => s.length > 8) : null;
+const firstTitle = firstRowTitle(shown);
 expect(!!firstTitle, 'the first row has no title text');
 // The title is the first row's first text after its rank and thumbnail (a symbol is a lone
 // glyph with no letter or digit), read from the same painted list as its font.
@@ -252,20 +257,20 @@ await shot('2-feed');
 
 begin('feed-chips');
 await tapText('New', 0, 0);
-shown = await settle(t => { const r = rows(t); return r.length >= 3 && t.slice(r[0].index + 1, r[1]?.index ?? t.length).find(s => s.length > 8) !== firstTitle; }, 100);
+shown = await settle(t => { const title = firstRowTitle(t); return rows(t).length >= 3 && title !== undefined && title !== firstTitle; }, 100);
 feedRows = rows(shown);
-const newTitle = feedRows.length > 1 ? shown.slice(feedRows[0].index + 1, feedRows[1].index).find(s => s.length > 8) : null;
+const newTitle = firstRowTitle(shown);
 expect(feedRows.length >= 3 && newTitle && newTitle !== firstTitle, 'the New chip did not replace the rows: ' + JSON.stringify(shown.slice(0, 24)));
 await shot('3-new-feed');
 await tapText('Top', 0, 0);
-shown = await settle(t => { const r = rows(t); return r.length >= 3 && t.slice(r[0].index + 1, r[1]?.index ?? t.length).find(s => s.length > 8) === firstTitle; }, 100);
+shown = await settle(t => rows(t).length >= 3 && firstRowTitle(t) === firstTitle, 100);
 feedRows = rows(shown);
 
 begin('story-detail');
 // Open a story that links an article (its row shows the site's host after the title): an Ask HN
 // or other text post at the top has no "Read article" and no Open Link, which the next flows need.
 const rowTokens = (i) => shown.slice(feedRows[i].index + 1, feedRows[i + 1]?.index ?? shown.length);
-const titleOf = (i) => rowTokens(i).find(s => s.length > 8);
+const titleOf = (i) => titleIn(rowTokens(i));
 const linked = [0, 1, 2, 3].filter(i => i < feedRows.length).find(i => {
   const t = rowTokens(i); const at = t.indexOf(titleOf(i));
   return t.slice(at + 1).some(s => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(s));
