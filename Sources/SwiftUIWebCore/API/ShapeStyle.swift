@@ -219,6 +219,13 @@ extension EnvironmentValues {
         get { self[BackgroundStyleKey.self] }
         set { self[BackgroundStyleKey.self] = newValue }
     }
+
+    /// The style `.background` resolves to in this environment, as `backgroundStyle(_:)` set it;
+    /// nil for the window's ground.
+    public var backgroundStyle: AnyShapeStyle? {
+        get { _backgroundStyle }
+        set { _backgroundStyle = newValue }
+    }
 }
 
 extension View {
