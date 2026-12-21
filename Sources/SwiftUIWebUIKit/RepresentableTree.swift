@@ -178,6 +178,8 @@ final class RepresentableTree: _PlatformViewTree {
     func textField(_ semanticsIdentifier: Int, didChange text: String) { hosted.textField(semanticsIdentifier, didChange: text) }
     func textFieldDidSubmit(_ semanticsIdentifier: Int) { hosted.textFieldDidSubmit(semanticsIdentifier) }
     func textField(_ semanticsIdentifier: Int, focused: Bool) { hosted.textField(semanticsIdentifier, focused: focused) }
+    func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { hosted.textFieldTakesPaste(semanticsIdentifier) }
+    func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) { hosted.textField(semanticsIdentifier, paste: items) }
 
     func dismantle() {
         dismantleContent?()

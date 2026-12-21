@@ -73,6 +73,10 @@ package protocol _PlatformViewTree: AnyObject {
     func textField(_ semanticsIdentifier: Int, didChange text: String)
     func textFieldDidSubmit(_ semanticsIdentifier: Int)
     func textField(_ semanticsIdentifier: Int, focused: Bool)
+    /// Whether a text view inside takes the browser's paste itself (its paste delegate), and
+    /// the clipboard's items for one it takes.
+    func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool
+    func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem])
 
     /// The node was unmounted: the tree comes down.
     func dismantle()
@@ -106,6 +110,8 @@ extension _PlatformViewTree {
     package func externalDrop(items: [ExternalDragItem], at point: CGPoint) -> Bool { false }
     package func externalDragEnded(dropped: Bool) {}
     package func externalDragPreview() -> ExternalDragPreview? { nil }
+    package func textFieldTakesPaste(_ semanticsIdentifier: Int) -> Bool { false }
+    package func textField(_ semanticsIdentifier: Int, paste items: [ExternalDragItem]) {}
     package func paintDragPreview(into list: inout DisplayList, context: PaintContext) {}
 }
 
