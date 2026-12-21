@@ -156,6 +156,8 @@ public struct Text: Equatable, Sendable {
         package var link: URL?
         /// `customAttribute(_:)`: values a text renderer reads from the runs.
         package var customAttributes: [_AnyTextAttribute] = []
+        /// The text's own scale (`Text.textScale(_:isEnabled:)`), over the environment's.
+        package var textScale: Text.Scale?
 
         /// `self` applied on top of the enclosing text's modifiers.
         package func inheriting(_ parent: Modifiers) -> Modifiers {
@@ -172,6 +174,7 @@ public struct Text: Equatable, Sendable {
             result.design = design ?? parent.design
             result.link = link ?? parent.link
             result.customAttributes = parent.customAttributes + customAttributes
+            result.textScale = textScale ?? parent.textScale
             return result
         }
     }
@@ -285,6 +288,11 @@ public struct Text: Equatable, Sendable {
     // MARK: Text-level modifiers (return Text, as in SwiftUI)
 
     public func font(_ font: Font?) -> Text { var t = self; t.modifiers.font = font; return t }
+    /// Draws this text at a scale: `.secondary` sets smaller glyphs on the font's line height,
+    /// as `View.textScale` does for the text in a view.
+    public func textScale(_ scale: Text.Scale, isEnabled: Bool = true) -> Text {
+        var t = self; t.modifiers.textScale = isEnabled ? scale : .default; return t
+    }
     public func fontWeight(_ weight: Font.Weight?) -> Text { var t = self; t.modifiers.weight = weight; return t }
     /// See `Font.bold()`: the bold trait resolves per text style.
     public func bold() -> Text { var t = self; t.modifiers.bold = true; return t }
@@ -1086,6 +1094,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         var options = environment.textLayoutOptions
         if let kerning = view.modifiers.kerning { options.kerning = kerning }
         if let tracking = view.modifiers.tracking { options.tracking = tracking }
+        if let scale = view.modifiers.textScale { options.textScale = scale }
         return options
     }
 
