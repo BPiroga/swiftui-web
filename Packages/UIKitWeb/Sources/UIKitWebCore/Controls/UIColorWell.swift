@@ -53,7 +53,7 @@ open class UIColorWell: UIControl {
     /// Presents the colour picker on the selected colour from the well's view controller (the
     /// topmost one it presents), once at a time.
     private func presentPicker() {
-        guard isEnabled, presentedPicker == nil, var presenter = owningViewController ?? window?.rootViewController else { return }
+        guard isEnabled, presentedPicker == nil, var presenter = nearestViewController ?? window?.rootViewController else { return }
         while let presented = presenter.presentedViewController, !presented.isBeingDismissed { presenter = presented }
         let picker = UIColorPickerViewController()
         picker.selectedColor = selectedColor ?? .white
@@ -65,7 +65,7 @@ open class UIColorWell: UIControl {
     }
 
     /// The nearest view controller up the responder chain.
-    private var owningViewController: UIViewController? {
+    private var nearestViewController: UIViewController? {
         var responder: UIResponder? = next
         while let current = responder {
             if let controller = current as? UIViewController { return controller }
