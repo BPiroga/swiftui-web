@@ -305,12 +305,40 @@ extension Date {
     }
     public init(_ value: String, strategy: _ISO8601DateFormatStyle) throws { self = try strategy.parse(value) }
 
+    // MARK: Components
+
+    /// The units a span of time is written in. Only its fields are kept on wasm, for
+    /// `SystemFormatStyle.DateOffset`.
+    public struct ComponentsFormatStyle: Hashable, Sendable {
+        public struct Field: Hashable, Sendable, Codable {
+            package let name: String
+            public static var year: Field { Field(name: "year") }
+            public static var month: Field { Field(name: "month") }
+            public static var week: Field { Field(name: "week") }
+            public static var day: Field { Field(name: "day") }
+            public static var hour: Field { Field(name: "hour") }
+            public static var minute: Field { Field(name: "minute") }
+            public static var second: Field { Field(name: "second") }
+        }
+    }
+
     // MARK: Relative
 
     /// "2 hours ago", "in 3 days", "yesterday".
     public struct RelativeFormatStyle: WebFoundation.FormatStyle, Hashable, Sendable, Codable {
         public enum Presentation: Hashable, Sendable, Codable { case numeric, named }
         public enum UnitsStyle: Hashable, Sendable, Codable { case wide, spellOut, abbreviated, narrow }
+        /// A unit a relative date may be written in (`SystemFormatStyle.DateReference`).
+        public struct Field: Hashable, Sendable, Codable {
+            package let name: String
+            public static var year: Field { Field(name: "year") }
+            public static var month: Field { Field(name: "month") }
+            public static var week: Field { Field(name: "week") }
+            public static var day: Field { Field(name: "day") }
+            public static var hour: Field { Field(name: "hour") }
+            public static var minute: Field { Field(name: "minute") }
+            public static var second: Field { Field(name: "second") }
+        }
 
         public var presentation: Presentation
         public var unitsStyle: UnitsStyle

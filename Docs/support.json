@@ -165,6 +165,12 @@
           "noFixture": "TextRendererTests and TextLayoutKeyTests check the runs, their attributes and characters, the gathered layouts and what the renderer paints."
         },
         {
+          "api": "SystemFormatStyle (Timer, Stopwatch, DateOffset, DateReference) / FormatStyle.timer, stopwatch, offset, reference / Text(_:format:) with AttributedString output",
+          "status": "partial",
+          "notes": "Text(.now, format: .timer(countingDownIn:)) and the stopwatch, offset and reference styles format the clock's date and re-resolve every second, as live date styles do. Timers and stopwatches write clock patterns with hundredths or tenths for a finer maxPrecision; offsets use a time pattern for minute/second or hour/minute/second fields and calendar units otherwise; references are relative within the threshold field's span and an English weekday-and-date or month-and-year beyond it. maxFieldCount trims unit lists only; output is English (2026-12-21).",
+          "noFixture": "SystemFormatStyleTests check each style's output, the dates it changes at, Codable and the live text."
+        },
+        {
           "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",
           "status": "partial",
           "notes": "All lineLimit overloads (lower bounds reserve lines); truncation at character granularity with spaces dropped next to the ellipsis; alignment shifts lines by drawn width; a text under height pressure keeps floor(height / pitch) lines and truncates the last; Tier B (Chromium) exact frames on all 17 text fixtures, pixels ≤ 1.9 % (system-font fallbacks 4.7 %); WebKit exact frames, text pixels ≤ 1.1 %; Firefox exact frames, pixels ≤ 3.5 % (hinting) Right-to-left (2026-10-09): leading and trailing alignment follow the layout direction (layout/rtl-text; the ellipsis of a truncated right-aligned line sits as in a left-to-right one, approximate). EnvironmentValues._lineHeightMultiple is stored, not applied (2026-11-25, Mlem). Text.AlignmentStrategy and Text.WritingDirectionStrategy (2026-12-15): with writingDirectionBased alignment and contentBased writing direction, a paragraph whose first strong letter is Hebrew or Arabic aligns from the right and one with no strong letter keeps the layout side; the strong letter comes from Unicode blocks, not full bidi classes, and lines are not reordered (RTLTests)",
