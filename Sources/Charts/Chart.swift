@@ -697,7 +697,17 @@ struct _ChartPainter {
         var points: [CGPoint] = []
         var pointRecords: [_MarkRecord] = []
         var lows: [CGPoint] = []
-        for r in records {
+        // A band across x (`AreaMark(xStart:xEnd:y:)`): the edge runs down the y values, filled
+        // back to each start (or to zero).
+        let acrossX = kind == .area && first.x == nil && first.y != nil && (first.xStart != nil || first.xEnd != nil)
+        for r in records where acrossX {
+            guard let yv = r.y, let y = geometry.y(model, yv), let x = (r.xEnd ?? r.x).flatMap({ geometry.x(model, $0) }) else { continue }
+            points.append(CGPoint(x: x + r.offset.width, y: y + r.offset.height))
+            pointRecords.append(r)
+            let low = r.xStart.flatMap { geometry.x(model, $0) } ?? (model.x.isNominal ? plot.minX : (geometry.x(model, .number(0)) ?? plot.minX))
+            lows.append(CGPoint(x: min(max(low, plot.minX), plot.maxX) + r.offset.width, y: y + r.offset.height))
+        }
+        for r in records where !acrossX {
             guard let xv = r.x, let x = geometry.x(model, xv) else { continue }
             let top = (r.yEnd ?? r.y).flatMap { geometry.y(model, $0) }
             guard let y = top else { continue }
