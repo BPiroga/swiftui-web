@@ -40,8 +40,8 @@ jobs:
           swiftly init --assume-yes --skip-install --no-modify-profile
           . ~/.swiftly/env.sh
           swiftly install $SWIFT_VERSION --use --assume-yes
-          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.8/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 3153d13547fdf675871a548447fa15512b10df3fe0bed568c9cd1d89991d8aa2
+          swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.9/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325
           scripts/objc-sdk/add-api-notes.sh
       - name: Build (every error is printed, then the step fails if there were any)
         run: |

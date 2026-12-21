@@ -52,13 +52,15 @@ public struct BarMark: _RecordMark {
         var r = _MarkRecord(kind: .bar); r.setXRange(xStart, xEnd); r.setYRange(yStart, yEnd); _record = r
     }
 
-    /// A bar over the whole y axis (a single stacked column).
-    public init<X: Plottable>(x: PlottableValue<X>, width: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .bar); r.setX(x); r.width = width; _record = r
+    /// A bar over the whole y axis (a single stacked column), or between two heights given
+    /// in points from the plot's top.
+    public init<X: Plottable>(x: PlottableValue<X>, yStart: CGFloat? = nil, yEnd: CGFloat? = nil, width: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
+        var r = _MarkRecord(kind: .bar); r.setX(x); r.width = width; r.pointStart = yStart; r.pointEnd = yEnd; _record = r
     }
 
-    public init<Y: Plottable>(y: PlottableValue<Y>, height: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .bar); r.setY(y); r.height = height; _record = r
+    /// A bar across the whole x axis, or between two points from the plot's leading edge.
+    public init<Y: Plottable>(xStart: CGFloat? = nil, xEnd: CGFloat? = nil, y: PlottableValue<Y>, height: MarkDimension = .automatic, stacking: MarkStackingMethod = .standard) {
+        var r = _MarkRecord(kind: .bar); r.setY(y); r.height = height; r.pointStart = xStart; r.pointEnd = xEnd; _record = r
     }
 }
 
@@ -112,6 +114,11 @@ public struct AreaMark: _RecordMark {
 
     public init<X: Plottable, Y: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>) {
         var r = _MarkRecord(kind: .area); r.setXRange(xStart, xEnd); r.setY(y); _record = r
+    }
+
+    /// A band between two values per y, one band per series.
+    public init<X: Plottable, Y: Plottable, S: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>) {
+        var r = _MarkRecord(kind: .area); r.setXRange(xStart, xEnd); r.setY(y); r.dodge = series.plotValue.label; _record = r
     }
 }
 

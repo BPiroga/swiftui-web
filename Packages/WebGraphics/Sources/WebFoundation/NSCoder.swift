@@ -38,7 +38,9 @@ open class NSCoder {
 
     /// The object of class `cls` stored under `key` (secure coding), or nil.
     public func decodeObject<DecodedObjectType>(of cls: DecodedObjectType.Type, forKey key: String) -> DecodedObjectType? {
-        _decodeObject(forKey: key, classes: [cls]) as? DecodedObjectType
+        let object = _decodeObject(forKey: key, classes: [cls])
+        // A number reads as the Swift scalar a property list holds, and as an NSNumber when asked for one.
+        return object as? DecodedObjectType ?? object.flatMap(NSNumber._archived) as? DecodedObjectType
     }
 
     /// The object of one of `classes` stored under `key`, or nil.
