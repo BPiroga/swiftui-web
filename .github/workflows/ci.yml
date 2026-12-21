@@ -266,9 +266,9 @@ jobs:
       - name: Interaction suite in Chromium (the gallery, Tier B's build) — focus, typing, keys, menus, sheets, toolbar, gestures, hover, scrolling, selection, drag and drop, the colour well, accessibility, UIKit pickers, AsyncImage, animation, timelines
         run: |
           # 8767, the port the probes and the AsyncImage fixture's served URL name; the server
-          # stops here, as the UIKit counter takes 8767 later.
-          python3 -m http.server 8767 --bind 127.0.0.1 --directory Examples/Gallery >/dev/null 2>&1 &
-          server=$!
+          # stops here, as the UIKit counter takes 8767 later. The Mac's other runner may hold it:
+          # wait for its server to go (scripts/ci-serve-port.sh).
+          server=$(scripts/ci-serve-port.sh Examples/Gallery 8767)
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8767/index.html >/dev/null && break; sleep 1; done
           status=0
           (cd Playwright && node interactions.mjs http://127.0.0.1:8767/index.html --out ../.build/interactions) || status=$?
@@ -307,9 +307,12 @@ jobs:
         run: |
           . ~/.swiftly/env.sh
           scripts/build-wasm.sh Examples/UIKitCounter
-          python3 -m http.server 8767 --bind 127.0.0.1 --directory Examples/UIKitCounter >/dev/null 2>&1 &
+          server=$(scripts/ci-serve-port.sh Examples/UIKitCounter 8767)
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8767/index.html >/dev/null && break; sleep 1; done
-          (cd Playwright && node uikit-counter.mjs http://127.0.0.1:8767/index.html --shot ../.build/uikit-counter.png)
+          status=0
+          (cd Playwright && node uikit-counter.mjs http://127.0.0.1:8767/index.html --shot ../.build/uikit-counter.png) || status=$?
+          kill $server
+          [ $status -eq 0 ]
           scripts/size-gate.sh Examples/UIKitCounter
       - name: UIKit settings smoke test (navigation, table, controls)
         run: |
