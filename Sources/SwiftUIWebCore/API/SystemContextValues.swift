@@ -342,6 +342,16 @@ extension View {
     /// Sets what the file dialogs here show of the files they browse.
     nonisolated public func fileDialogBrowserOptions(_ options: FileDialogBrowserOptions) -> some View { self }
 
+    /// Sets which files the file dialogs here let the person pick. A browser's file picker
+    /// takes no test over each file, so the dialogs offer the files of their content types as
+    /// before.
+    #if os(WASI) || os(Linux)
+    nonisolated public func fileDialogURLEnabled(_ predicate: WebFoundation.Predicate<URL>) -> some View { self }
+    #else
+    @available(macOS 14, iOS 17, *)
+    nonisolated public func fileDialogURLEnabled(_ predicate: Predicate<URL>) -> some View { self }
+    #endif
+
     /// Sets the label of the file dialogs' confirmation button.
     nonisolated public func fileDialogConfirmationLabel(_ label: Text?) -> some View { self }
     nonisolated public func fileDialogConfirmationLabel(_ labelKey: LocalizedStringKey) -> some View { self }
