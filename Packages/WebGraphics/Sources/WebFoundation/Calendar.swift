@@ -174,6 +174,9 @@ public struct Locale: Hashable, Sendable, Codable, CustomStringConvertible {
     /// Set by the canvas host from `navigator.languages`.
     nonisolated(unsafe) public static var _hostPreferredLanguages: [String]?
     public static var preferredLanguages: [String] { _hostPreferredLanguages ?? [_hostIdentifier ?? "en-US"] }
+    /// The person's preferred languages as locales, most preferred first (iOS 26; Mlem's
+    /// `TranslateAction` reads the first one's language).
+    public static var preferredLocales: [Locale] { preferredLanguages.map { Locale(identifier: normalized($0)) } }
     /// Set by the canvas host from `Intl.DisplayNames`: the name, in the language of a locale
     /// (BCP 47), of a language, region or script code (`type` is "language", "region" or
     /// "script"); nil for a code it doesn't know.
