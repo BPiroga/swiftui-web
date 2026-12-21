@@ -428,7 +428,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         case .none:
             break
         case .id(let id, let anchor):
-            pendingTarget = (id, anchor ?? positioning.positionAnchor)
+            pendingTarget = (id, anchor ?? runtime.layoutScrollTargetAnchor ?? positioning.positionAnchor)
         case .edge(let edge):
             let maximum = maximumOffset
             switch edge {

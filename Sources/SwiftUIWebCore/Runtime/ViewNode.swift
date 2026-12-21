@@ -82,6 +82,7 @@ open class ViewNode {
                 runtime.pendingAnimation = animation
                 if animation.repeatCount == 0 { runtime.pendingRepeatingScopes.append(WeakNode(node: self)) }
             }
+            if let anchor = transaction.scrollTargetAnchor { runtime.pendingScrollTargetAnchor = anchor }
             for entry in transaction._completions where !entry.claimed {
                 entry.claimed = true
                 runtime.pendingAnimationCompletions.append(entry)
