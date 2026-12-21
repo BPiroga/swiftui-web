@@ -2867,7 +2867,7 @@
         {
           "api": "chartXScale / chartYScale / chartForegroundStyleScale / chartSymbolScale / chartLegend / chartXAxisLabel / chartYAxisLabel / chartPlotStyle / chartOverlay / chartBackground / ChartProxy",
           "status": "partial",
-          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads; selection, scrolling and gesture modifiers accepted without effect",
+          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads; domains given as ScaleDomain values (ranges, arrays, .automatic), symbol and colour scales from a domain and a mapping; scale types, position ranges, line style and symbol size scales, selection, scrolling and gesture modifiers accepted without effect",
           "fixtures": [
             "charts/scales"
           ]
