@@ -74,22 +74,22 @@ extension EmptyModifier: ViewModifier {
 extension ViewModifier {
     /// The modifier, with `animation` applied to the changes it makes.
     @MainActor @preconcurrency public func animation(_ animation: Animation?) -> some ViewModifier {
-        _TransactionModifier(base: self) { $0.animation = animation }
+        _ModifierTransaction(base: self) { $0.animation = animation }
     }
 
     /// The modifier, with `transform` applied to the transaction of the changes it makes.
     nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some ViewModifier {
-        _TransactionModifier(base: self, transform: transform)
+        _ModifierTransaction(base: self, transform: transform)
     }
 }
 
 /// A modifier whose changes run in a transaction it adjusts.
-public struct _TransactionModifier<Base: ViewModifier> {
+public struct _ModifierTransaction<Base: ViewModifier> {
     let base: Base
     let transform: (inout Transaction) -> Void
 }
 
-extension _TransactionModifier: ViewModifier {
+extension _ModifierTransaction: ViewModifier {
     public func body(content: Content) -> some View {
         content.modifier(base).transaction(transform)
     }
