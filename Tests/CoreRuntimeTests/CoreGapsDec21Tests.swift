@@ -42,11 +42,13 @@ private struct Bold: ViewModifier {
 
     @Test func projectionTransformInverts() {
         var transform = ProjectionTransform(CGAffineTransform(a: 2, b: 0, c: 0, d: 4, tx: 10, ty: 20))
-        #expect(transform.invert())
+        let inverted = transform.invert()
+        #expect(inverted)
         let point = CGPoint(x: 30, y: 60).applying(transform)
         #expect(point == CGPoint(x: 10, y: 10))
         var singular = ProjectionTransform(CGAffineTransform(a: 0, b: 0, c: 0, d: 0, tx: 0, ty: 0))
-        #expect(!singular.invert())
+        let singularInverted = singular.invert()
+        #expect(!singularInverted)
     }
 
     @Test func codableValues() throws {
