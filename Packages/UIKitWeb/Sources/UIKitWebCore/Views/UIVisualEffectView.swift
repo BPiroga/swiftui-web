@@ -113,18 +113,36 @@ open class UIVisualEffectView: UIView {
     override func drawContent(into list: inout DisplayList, context: PaintContext, style: UIUserInterfaceStyle) {
         if let glass = effect as? UIGlassEffect {
             let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-            // The layer's radius, which a corner configuration sets (a capsule follows the size).
-            let radius = min(layer.cornerRadius, min(rect.width, rect.height) / 2)
-            GlassPainter.paintPlatter(rect, cornerRadius: radius, style: style, clear: glass.style == .clear, tint: glass.tintColor?.rgba(for: style), into: &list)
+            GlassPainter.paintPlatter(rect, path: effectPath(rect, glass: true), style: style, clear: glass.style == .clear, tint: glass.tintColor?.rgba(for: style), into: &list)
             return
         }
         guard let blur = effect as? UIBlurEffect else { return }
         let rect = context.absoluteRect(CGRect(origin: .zero, size: bounds.size))
-        let radius = min(layer.cornerRadius, min(rect.width, rect.height) / 2)
-        let path = radius > 0 ? Path(roundedRect: rect, cornerRadius: radius, style: layer.cornerCurve == .continuous ? .continuous : .circular) : Path(rect)
+        let path = effectPath(rect, glass: false)
         let look = blur.look
         list.append(.backdropBlur(path, bounds: rect, radius: look.sigma, saturation: style == .dark ? (look.darkSaturation ?? look.saturation) : look.saturation))
         list.append(.fillPath(path, style == .dark ? look.dark : look.light))
+    }
+
+    /// The effect's outline at `rect` (absolute): each corner at the radius the corner
+    /// configuration gives it when one is set (a capsule follows the size), else the layer's
+    /// radius on its masked corners. Glass is always continuous; a blur follows the layer's curve.
+    func effectPath(_ rect: CGRect, glass: Bool) -> Path {
+        let radii: UICornerRadii
+        if let configuration = storedCornerConfiguration {
+            radii = configuration.radii(for: rect.size)
+        } else {
+            let radius = max(0, min(layer.cornerRadius, min(rect.width, rect.height) / 2))
+            let masked = layer.maskedCorners
+            radii = UICornerRadii(topLeft: masked.contains(.layerMinXMinYCorner) ? radius : 0, topRight: masked.contains(.layerMaxXMinYCorner) ? radius : 0,
+                                  bottomLeft: masked.contains(.layerMinXMaxYCorner) ? radius : 0, bottomRight: masked.contains(.layerMaxXMaxYCorner) ? radius : 0)
+        }
+        let curve: RoundedCornerStyle = glass || layer.cornerCurve == .continuous ? .continuous : .circular
+        if radii.topLeft == radii.topRight, radii.topLeft == radii.bottomLeft, radii.topLeft == radii.bottomRight {
+            if glass { return Path(roundedRect: rect, cornerRadius: radii.topLeft) }
+            return radii.topLeft > 0 ? Path(roundedRect: rect, cornerRadius: radii.topLeft, style: curve) : Path(rect)
+        }
+        return Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(topLeading: radii.topLeft, bottomLeading: radii.bottomLeft, bottomTrailing: radii.bottomRight, topTrailing: radii.topRight), style: curve)
     }
 }
 
@@ -144,7 +162,12 @@ enum GlassPainter {
     /// colour washes the platter at a third of its alpha.
     static func paintPlatter(_ rect: CGRect, cornerRadius: CGFloat? = nil, style: UIUserInterfaceStyle, shadow: Double = 0.08, clear: Bool = false, tint: RGBA? = nil, into list: inout DisplayList) {
         let radius = min(cornerRadius ?? rect.height / 2, min(rect.width, rect.height) / 2)
-        let path = Path(roundedRect: rect, cornerRadius: radius)
+        paintPlatter(rect, path: Path(roundedRect: rect, cornerRadius: radius), style: style, shadow: shadow, clear: clear, tint: tint, into: &list)
+    }
+
+    /// Paints a platter of any outline (`path`, absolute, within `rect`): a view whose corners
+    /// differ (`UIView.cornerConfiguration`).
+    static func paintPlatter(_ rect: CGRect, path: Path, style: UIUserInterfaceStyle, shadow: Double = 0.08, clear: Bool = false, tint: RGBA? = nil, into list: inout DisplayList) {
         list.append(.backdropBlur(path, bounds: rect, radius: clear ? sigma / 4 : sigma))
         if shadow > 0 { list.append(.beginShadow(RGBA(red: 0, green: 0, blue: 0, alpha: shadow), radius: 10, offset: CGSize(width: 0, height: 4))) }
         var base = style == .dark ? darkTint : lightTint

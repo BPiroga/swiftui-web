@@ -100,6 +100,40 @@ import UIKit
         #expect(glass.layer.cornerRadius == 30)
     }
 
+    /// Glass whose corners differ: the platter's outline keeps each corner's own radius (top
+    /// corners rounded, bottom square; then four radii of their own).
+    @Test func glassKeepsEachCornersRadius() {
+        let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+        let rect = CGRect(x: 20, y: 40, width: 100, height: 40)
+        func outline(_ commands: [DisplayCommand]) -> Path? {
+            for command in commands { if case .backdropBlur(let path, _, _, _) = command { return path } }
+            return nil
+        }
+        var commands = render { root in
+            glass.frame = rect
+            glass.cornerConfiguration = .uniformTopRadius(.fixed(8))
+            root.addSubview(glass)
+        }
+        #expect(outline(commands) == Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(topLeading: 8, topTrailing: 8)))
+        commands = render { root in
+            glass.cornerConfiguration = .corners(topLeftRadius: .fixed(4), topRightRadius: .fixed(12), bottomLeftRadius: .fixed(6), bottomRightRadius: .fixed(0))
+            root.addSubview(glass)
+        }
+        let uneven = Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(topLeading: 4, bottomLeading: 6, bottomTrailing: 0, topTrailing: 12))
+        #expect(outline(commands) == uneven)
+        // The glass's tint fills the same outline.
+        #expect(commands.contains { if case .fillPath(let path, _, _) = $0 { return path == uneven } else { return false } })
+        // A blur with masked layer corners and no configuration rounds only those corners.
+        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+        commands = render { root in
+            blur.frame = rect
+            blur.layer.cornerRadius = 10
+            blur.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+            root.addSubview(blur)
+        }
+        #expect(outline(commands) == Path(roundedRect: rect, cornerRadii: RectangleCornerRadii(bottomLeading: 10, bottomTrailing: 10), style: .circular))
+    }
+
     @Test func cornerConfigurationsResolveAtTheViewsSize() {
         let size = CGSize(width: 100, height: 40)
         let capped = UICornerConfiguration.capsule(maximumRadius: 12).radii(for: size)
