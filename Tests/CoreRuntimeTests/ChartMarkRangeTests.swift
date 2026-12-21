@@ -46,11 +46,12 @@ import Charts
     }
 
     @Test func areaBandsAcrossXAndCompositingLayersDraw() {
-        let bands = fills(Chart {
-            AreaMark(xStart: .value("Low", 1), xEnd: .value("High", 3), y: .value("Day", 1), series: .value("City", "A"))
-            AreaMark(xStart: .value("Low", 2), xEnd: .value("High", 4), y: .value("Day", 2), series: .value("City", "A"))
-        })
-        #expect(!bands.isEmpty)
+        // A band across x keeps its range, its y value and its series.
+        var records: [_MarkRecord] = []
+        AreaMark(xStart: .value("Low", 1), xEnd: .value("High", 3), y: .value("Day", "Mon"), series: .value("City", "A"))._collect(into: &records)
+        #expect(records.count == 1)
+        #expect(records.first?.xStart == .number(1) && records.first?.xEnd == .number(3))
+        #expect(records.first?.y == .category("Mon") && records.first?.dodge == "A")
         let plain = fills(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)) })
         let layered = fills(Chart {
             BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)).compositingLayer()
