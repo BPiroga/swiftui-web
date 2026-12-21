@@ -18,4 +18,8 @@ import SwiftUIWebCore
         transaction.scrollTargetAnchor = .bottom
         #expect(transaction.scrollTargetAnchor == .bottom)
     }
+
+    @Test func theKerningKeyHasApplesName() {
+        #expect(AttributeScopes.SwiftUIAttributes.KerningAttribute.name == AttributeScopes.SwiftUIAttributes.KernAttribute.name)
+    }
 }
