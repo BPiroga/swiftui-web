@@ -226,6 +226,10 @@ public final class Runtime {
     package var animationClock: Double = 0
     /// The transaction animation recorded when state changed; consumed by the next layout.
     package var pendingAnimation: Animation?
+    /// The scroll target anchor of the transaction that changed state (`Transaction.scrollTargetAnchor`);
+    /// the next layout's scroll position changes align to it.
+    package var pendingScrollTargetAnchor: UnitPoint?
+    package var layoutScrollTargetAnchor: UnitPoint?
     /// The nodes a repeating transaction animation (`repeatForever`) invalidated: it animates
     /// their subtrees alone. The flush and layout apply every change of a pass together, so a
     /// transaction's animation otherwise reaches changes made outside it — harmless for one
@@ -659,6 +663,8 @@ public final class Runtime {
         layoutAnimation = pendingAnimation
         repeatingAnimationScopes = pendingAnimation?.repeatCount == 0 ? pendingRepeatingScopes : []
         pendingAnimation = nil
+        layoutScrollTargetAnchor = pendingScrollTargetAnchor
+        pendingScrollTargetAnchor = nil
         pendingRepeatingScopes.removeAll()
         isLayingOut = true
         layoutSize = size
