@@ -50,6 +50,8 @@ extension AttributeScopes {
         public typealias StrikethroughStyleAttribute = _SwiftUIStrikethroughStyleAttribute
         public typealias BaselineOffsetAttribute = _SwiftUIBaselineOffsetAttribute
         public typealias KernAttribute = _SwiftUIKernAttribute
+        /// The kerning key under the name Apple's scope gives it.
+        public typealias KerningAttribute = _SwiftUIKernAttribute
         public typealias TrackingAttribute = _SwiftUITrackingAttribute
 
         // Key paths name the keys; the scope is never instantiated.
