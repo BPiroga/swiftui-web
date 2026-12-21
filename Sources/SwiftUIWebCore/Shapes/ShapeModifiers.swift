@@ -231,3 +231,31 @@ extension _StrokedShape: Shape, _StrokeOutline {
 }
 
 extension _StrokedShape: Sendable where Content: Sendable {}
+
+/// A shape drawn in a rect of a fixed size, placed at an anchor of the rect it is given.
+public struct _AnchoredSizedShape<Content: Shape> {
+    public var shape: Content
+    public var size: CGSize
+    public var anchor: UnitPoint
+
+    public init(shape: Content, size: CGSize, anchor: UnitPoint) {
+        self.shape = shape
+        self.size = size
+        self.anchor = anchor
+    }
+}
+
+extension _AnchoredSizedShape: Shape {
+    nonisolated public func path(in rect: CGRect) -> Path {
+        let origin = CGPoint(x: rect.minX + (rect.width - size.width) * anchor.x, y: rect.minY + (rect.height - size.height) * anchor.y)
+        return shape.path(in: CGRect(origin: origin, size: size))
+    }
+
+    public typealias AnimatableData = AnimatablePair<Content.AnimatableData, CGSize.AnimatableData>
+    public var animatableData: AnimatableData {
+        get { .init(shape.animatableData, size.animatableData) }
+        set { shape.animatableData = newValue.first; size.animatableData = newValue.second }
+    }
+}
+
+extension _AnchoredSizedShape: Sendable where Content: Sendable {}

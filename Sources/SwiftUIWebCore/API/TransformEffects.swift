@@ -150,6 +150,25 @@ public struct ProjectionTransform: Equatable, Sendable {
         guard isAffine else { return self }
         return ProjectionTransform(affine.inverted())
     }
+
+    /// Inverts the transform in place; returns false, leaving it unchanged, when it can't be
+    /// inverted.
+    public mutating func invert() -> Bool {
+        let det = m11 * (m22 * m33 - m23 * m32) - m12 * (m21 * m33 - m23 * m31) + m13 * (m21 * m32 - m22 * m31)
+        guard det != 0, det.isFinite else { return false }
+        var r = self
+        r.m11 = (m22 * m33 - m23 * m32) / det
+        r.m12 = (m13 * m32 - m12 * m33) / det
+        r.m13 = (m12 * m23 - m13 * m22) / det
+        r.m21 = (m23 * m31 - m21 * m33) / det
+        r.m22 = (m11 * m33 - m13 * m31) / det
+        r.m23 = (m13 * m21 - m11 * m23) / det
+        r.m31 = (m21 * m32 - m22 * m31) / det
+        r.m32 = (m12 * m31 - m11 * m32) / det
+        r.m33 = (m11 * m22 - m12 * m21) / det
+        self = r
+        return true
+    }
 }
 
 extension CGPoint {

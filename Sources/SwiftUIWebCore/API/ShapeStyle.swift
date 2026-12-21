@@ -431,3 +431,17 @@ extension ShapeStyle {
         _BlendModeShapeStyle(base: self, blendMode: mode ?? .normal)
     }
 }
+
+// MARK: - Active appearance
+
+extension Material {
+    /// The material with the given look in an active or inactive window. A page's windows are
+    /// all drawn active, so the material is the same.
+    public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> Material { self }
+}
+
+extension ShapeStyle {
+    /// The style with the given look in an active or inactive window. A page's windows are all
+    /// drawn active, so the style is the same.
+    public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some ShapeStyle { self }
+}
