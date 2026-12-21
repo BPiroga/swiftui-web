@@ -56,6 +56,15 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
         public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) {
             appendInterpolation(Text(date, style: style))
         }
+        /// A timer over an interval, as `Text(timerInterval:pauseTime:countsDown:showsHours:)`.
+        public mutating func appendInterpolation(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true,
+                                                 showsHours: Bool = true) {
+            appendInterpolation(Text(timerInterval: timerInterval, pauseTime: pauseTime, countsDown: countsDown, showsHours: showsHours))
+        }
+        /// A colour's spoken name ("dark blue"), as VoiceOver describes it.
+        public mutating func appendInterpolation(accessibilityName color: Color) {
+            appendPlain(color.resolve(in: EnvironmentValues())._accessibilityName)
+        }
         /// A number written with a printf specifier: `"\(value, specifier: "%.1f")"`.
         public mutating func appendInterpolation<T: CVarArg>(_ value: T, specifier: String) {
             appendPlain(String(format: specifier, value))

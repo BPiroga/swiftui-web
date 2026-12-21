@@ -53,6 +53,8 @@ public enum HorizontalDirection: Int8, CaseIterable, Sendable {
         public static let leading = Set(rawValue: 1 << 0)
         public static let trailing = Set(rawValue: 1 << 1)
         public static let all: Set = [.leading, .trailing]
+        /// The set holding one direction.
+        public init(_ direction: HorizontalDirection) { self = direction == .leading ? .leading : .trailing }
     }
 }
 
@@ -65,6 +67,8 @@ public enum VerticalDirection: Int8, CaseIterable, Sendable {
         public static let up = Set(rawValue: 1 << 0)
         public static let down = Set(rawValue: 1 << 1)
         public static let all: Set = [.up, .down]
+        /// The set holding one direction.
+        public init(_ direction: VerticalDirection) { self = direction == .up ? .up : .down }
     }
 }
 
