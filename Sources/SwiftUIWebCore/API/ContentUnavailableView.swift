@@ -2,6 +2,7 @@
 // its title (title3 bold, secondary), a description (title3, secondary) and actions, top-aligned
 // in the space the view fills (macOS 27 and iOS; a NavigationStack centres it at its own
 // height); the icon goes when the column does not fit the height on offer.
+import WebFoundation   // LocalizedStringResource
 
 /// An interface, consisting of a label and additional content, that you display when the
 /// content of your app is unavailable to users.
@@ -105,6 +106,24 @@ extension ContentUnavailableView where Label == SwiftUIWebCore.Label<Text, Image
 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, systemImage: String, description: Text? = nil) {
+        label = SwiftUIWebCore.Label(title, systemImage: systemImage)
+        self.description = description
+        actions = EmptyView()
+    }
+
+    /// Creates an interface with a title from a localized string resource, an image and a
+    /// description.
+    @_disfavoredOverload
+    public init(_ title: LocalizedStringResource, image: String, description: Text? = nil) {
+        label = SwiftUIWebCore.Label(title, image: image)
+        self.description = description
+        actions = EmptyView()
+    }
+
+    /// Creates an interface with a title from a localized string resource, a system image and a
+    /// description (Mlem's `ContentUnavailableView(_:icon:)` passes its title on as one).
+    @_disfavoredOverload
+    public init(_ title: LocalizedStringResource, systemImage: String, description: Text? = nil) {
         label = SwiftUIWebCore.Label(title, systemImage: systemImage)
         self.description = description
         actions = EmptyView()
