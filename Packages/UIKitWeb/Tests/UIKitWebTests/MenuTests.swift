@@ -219,6 +219,37 @@ import UIKit
         #expect(delegate.asked.count == 1)
     }
 
+    /// The delegate hears the menu end once however it closes: the app's dismissMenu() or a tap
+    /// outside it, with no preview commit (#505).
+    @Test func dismissingAContextMenuEndsIt() {
+        let (scene, _, root) = window()
+        let view = UIView(frame: CGRect(x: 40, y: 300, width: 200, height: 100))
+        let delegate = ContextDelegate()
+        let interaction = UIContextMenuInteraction(delegate: delegate)
+        view.addInteraction(interaction)
+        root.view.addSubview(view)
+        layout(scene)
+        func longPress(at time: Double) {
+            scene.pointerDown(at: CGPoint(x: 100, y: 350), type: .touch, time: time)
+            _ = scene.advanceFrame(elapsed: 0.6)
+            scene.pointerUp(at: CGPoint(x: 100, y: 350), time: time + 0.7)
+            layout(scene)
+        }
+        longPress(at: 0)
+        #expect(openMenu(root) != nil && delegate.ended == 0)
+        interaction.dismissMenu()
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(openMenu(root) == nil && delegate.ended == 1 && delegate.preview.view.superview == nil)
+        interaction.dismissMenu()
+        #expect(delegate.ended == 1)
+        // A tap outside the card and its preview closes the menu and ends it too.
+        longPress(at: 2)
+        #expect(openMenu(root) != nil && delegate.ended == 1)
+        tap(scene, CGPoint(x: 20, y: 40), time: 4)
+        _ = scene.advanceFrame(elapsed: 0.1)
+        #expect(openMenu(root) == nil && delegate.ended == 2)
+    }
+
     final class EditDelegate: UIEditMenuInteractionDelegate {
         var log: [String] = []
         func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? {

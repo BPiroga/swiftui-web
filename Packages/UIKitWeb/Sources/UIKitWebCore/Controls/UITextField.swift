@@ -10,6 +10,32 @@ import WebFoundation   // NSCoder, for init?(coder:)
 import Foundation
 #endif
 
+#if canImport(ObjectiveC)
+/// The methods a text field's delegate implements: an `@objc` protocol of optional methods with
+/// the Objective-C runtime, as UIKit's is, so code can tell a missing method from one that
+/// answers false (`delegate?.textFieldShouldReturn?(field)`, OldOS's return-key handler).
+@preconcurrency @MainActor
+@objc public protocol UITextFieldDelegate: NSObjectProtocol {
+    @objc optional func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool
+    @objc optional func textFieldDidBeginEditing(_ textField: UITextField)
+    @objc optional func textFieldShouldEndEditing(_ textField: UITextField) -> Bool
+    @objc optional func textFieldDidEndEditing(_ textField: UITextField)
+    @objc optional func textFieldDidChangeSelection(_ textField: UITextField)
+    @objc optional func textFieldShouldClear(_ textField: UITextField) -> Bool
+    @objc optional func textFieldShouldReturn(_ textField: UITextField) -> Bool
+}
+
+/// What the field asks of its delegate, with UIKit's answer for a method it doesn't implement.
+extension UITextFieldDelegate {
+    func _webShouldBeginEditing(_ field: UITextField) -> Bool { textFieldShouldBeginEditing?(field) ?? true }
+    func _webDidBeginEditing(_ field: UITextField) { textFieldDidBeginEditing?(field) }
+    func _webShouldEndEditing(_ field: UITextField) -> Bool { textFieldShouldEndEditing?(field) ?? true }
+    func _webDidEndEditing(_ field: UITextField) { textFieldDidEndEditing?(field) }
+    func _webDidChangeSelection(_ field: UITextField) { textFieldDidChangeSelection?(field) }
+    func _webShouldClear(_ field: UITextField) -> Bool { textFieldShouldClear?(field) ?? true }
+    func _webShouldReturn(_ field: UITextField) -> Bool { textFieldShouldReturn?(field) ?? true }
+}
+#else
 /// The methods a text field's delegate implements.
 @preconcurrency @MainActor
 public protocol UITextFieldDelegate: AnyObject {
@@ -31,6 +57,17 @@ extension UITextFieldDelegate {
     public func textFieldShouldClear(_ textField: UITextField) -> Bool { true }
     public func textFieldShouldReturn(_ textField: UITextField) -> Bool { true }
 }
+
+extension UITextFieldDelegate {
+    func _webShouldBeginEditing(_ field: UITextField) -> Bool { textFieldShouldBeginEditing(field) }
+    func _webDidBeginEditing(_ field: UITextField) { textFieldDidBeginEditing(field) }
+    func _webShouldEndEditing(_ field: UITextField) -> Bool { textFieldShouldEndEditing(field) }
+    func _webDidEndEditing(_ field: UITextField) { textFieldDidEndEditing(field) }
+    func _webDidChangeSelection(_ field: UITextField) { textFieldDidChangeSelection(field) }
+    func _webShouldClear(_ field: UITextField) -> Bool { textFieldShouldClear(field) }
+    func _webShouldReturn(_ field: UITextField) -> Bool { textFieldShouldReturn(field) }
+}
+#endif
 
 /// An object that displays an editable text area in your interface.
 @preconcurrency @MainActor
@@ -145,11 +182,11 @@ open class UITextField: UIControl {
     @discardableResult
     override open func becomeFirstResponder() -> Bool {
         guard !isFirstResponder else { return true }
-        guard delegate?.textFieldShouldBeginEditing(self) ?? true, super.becomeFirstResponder() else { return false }
+        guard delegate?._webShouldBeginEditing(self) ?? true, super.becomeFirstResponder() else { return false }
         if clearsOnBeginEditing { text = nil }
         setNeedsLayout()
         setNeedsDisplay()
-        delegate?.textFieldDidBeginEditing(self)
+        delegate?._webDidBeginEditing(self)
         sendActions(for: .editingDidBegin)
         NotificationCenter.default.post(name: UITextField.textDidBeginEditingNotification, object: self)
         return true
@@ -158,10 +195,10 @@ open class UITextField: UIControl {
     @discardableResult
     override open func resignFirstResponder() -> Bool {
         guard isFirstResponder else { return true }
-        guard delegate?.textFieldShouldEndEditing(self) ?? true, super.resignFirstResponder() else { return false }
+        guard delegate?._webShouldEndEditing(self) ?? true, super.resignFirstResponder() else { return false }
         setNeedsLayout()
         setNeedsDisplay()
-        delegate?.textFieldDidEndEditing(self)
+        delegate?._webDidEndEditing(self)
         sendActions(for: .editingDidEnd)
         NotificationCenter.default.post(name: UITextField.textDidEndEditingNotification, object: self)
         return true
@@ -181,10 +218,10 @@ open class UITextField: UIControl {
 
     /// The clear button was tapped: the delegate can keep the text.
     func clear() {
-        guard delegate?.textFieldShouldClear(self) ?? true else { return }
+        guard delegate?._webShouldClear(self) ?? true else { return }
         text = ""
         editingChanged()
-        delegate?.textFieldDidChangeSelection(self)
+        delegate?._webDidChangeSelection(self)
     }
 
     /// The host's input element changed the text.
@@ -193,7 +230,7 @@ open class UITextField: UIControl {
         text = newText
         keepsSelection = false
         editingChanged()
-        delegate?.textFieldDidChangeSelection(self)
+        delegate?._webDidChangeSelection(self)
     }
 
     // MARK: Edit actions (UIPasteboard.general; uk-pasteboard)
@@ -228,7 +265,7 @@ open class UITextField: UIControl {
         inputDelegate?.selectionWillChange(self)
         selection = range
         inputDelegate?.selectionDidChange(self)
-        delegate?.textFieldDidChangeSelection(self)
+        delegate?._webDidChangeSelection(self)
     }
 
     // MARK: Text input (UITextInput: positions are UTF-16 offsets of the text)
@@ -302,7 +339,7 @@ open class UITextField: UIControl {
         pendingSelection = selection
         inputDelegate?.textDidChange(self)
         editingChanged()
-        delegate?.textFieldDidChangeSelection(self)
+        delegate?._webDidChangeSelection(self)
     }
 
     /// The caret before a position: 2 points wide at the character's left edge, the text
@@ -351,7 +388,7 @@ open class UITextField: UIControl {
 
     /// Return was pressed in the host's input element.
     func hostDidSubmit() {
-        if delegate?.textFieldShouldReturn(self) ?? true {
+        if delegate?._webShouldReturn(self) ?? true {
             sendActions(for: .editingDidEndOnExit)
         }
     }
