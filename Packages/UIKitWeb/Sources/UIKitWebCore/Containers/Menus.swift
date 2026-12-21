@@ -231,8 +231,8 @@ final class MenuPanelController: UIViewController {
     let onAction: ((UIAction) -> Void)?
     /// What a tap on the preview runs once the menu has closed (a context menu's commit).
     var onPreviewTap: (() -> Void)?
-    /// What runs when the menu closes with no action chosen and no preview tapped: a tap
-    /// outside it, or the app's `dismissMenu()` (a context menu's end).
+    /// What runs when the menu starts closing with no action chosen and no preview tapped: a
+    /// tap outside it, or the app's `dismissMenu()` (a context menu's end).
     var onClose: (() -> Void)?
     /// Takes the taps on the preview, over it (the preview's own views get none, as on iOS).
     private var previewTarget: MenuPreviewTapTarget?
@@ -319,13 +319,19 @@ final class MenuPanelController: UIViewController {
         dismiss(animated: false) { action.perform(sender: self.source) }
     }
 
+    /// The menu starts closing: one closed with no choice ends now, as UIKit's ends as its
+    /// dismissal begins (a tap outside animates the card away).
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        let close = onClose
+        onClose = nil
+        close?()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         preview?.removeFromSuperview()
         previewTarget?.removeFromSuperview()
-        let close = onClose
-        onClose = nil
-        close?()
     }
 }
 
