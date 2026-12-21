@@ -33,12 +33,19 @@ CGFloat may also live in a module named `WebCGFloat`, which converts to and from
 implicitly (SE-0307), bridges trivially, and is what a C `typedef double CGFloat` imports as
 when no CoreGraphics module is loaded (decision 0027: WebGraphics' CGFloat struct, for GRDB and
 PureSwiftUI, which overload on both).
-Since 2026-12-13 every workflow pins
+From 2026-12-13 every workflow pinned
 [v0.1.8](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.8) (sha256
 `3153d13547fdf675871a548447fa15512b10df3fe0bed568c9cd1d89991d8aa2`), the first release that
 swiftui-web's objc-sdk-build workflow published itself. It adds libxml2 with its HTML parser and
 Apple's `libxml2` module, linked only into an app that imports it (EhPanda's Kanna); the sweep
 builds Kanna's system `libxml2` target against that module.
+Since 2026-12-21 every workflow pins
+[v0.1.9](https://github.com/iamcgn/swift-objc-wasm/releases/tag/v0.1.9) (sha256
+`83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325`). Its runtime retains the
+objects a copied manual-retain-release block captures (it installs the blocks runtime's
+retain and release callbacks), calls a class's own `+load` when a category of it has one too,
+and clears a weak reference that `objc_destroyWeak` ends; runtime and end-to-end tests cover
+the lifecycle and Swift/Objective-C interoperation (swift-objc-wasm PRs 17 to 19).
 
 ## The requirement
 
