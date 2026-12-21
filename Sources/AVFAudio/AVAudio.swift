@@ -135,6 +135,10 @@ extension AVAudioPlayerDelegate {
 
 // MARK: - AVAudioSession
 
+/// Observable by key path, as Foundation's NSObject is: OldOS watches `\.outputVolume` for its
+/// volume overlay. The page reports no volume change, so the handler runs only for `.initial`.
+extension AVAudioSession: _KeyValueCodingAndObserving {}
+
 /// An object that communicates to the system how you intend to use audio in your app. The web
 /// has one session: categories, modes and activation are recorded; the record permission is
 /// the browser's microphone permission.

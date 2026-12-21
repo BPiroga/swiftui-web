@@ -1,6 +1,6 @@
 // Members OldOS calls: times in order, text a formatter writes, a map delegate's renderer of no
 // overlay, the microphone data sources its voice memos look through, and a camera frame as a
-// Core Image image.
+// Core Image image, and the session's output volume, observed by key path.
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -54,6 +54,18 @@ import WebCoreImage
         #expect(AVAudioSession.Orientation.back.rawValue == "Back" && AVAudioSession.PolarPattern.cardioid != .omnidirectional)
         try session.setCategory(.playback)
     }
+
+    #if os(WASI)
+    /// OldOS's volume overlay observes the session's output volume by key path.
+    @Test func theSessionsOutputVolumeIsObservable() {
+        var volumes: [Float] = []
+        let observation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.initial, .new]) { _, change in
+            volumes.append(change.newValue ?? -1)
+        }
+        #expect(volumes == [1])
+        observation.invalidate()
+    }
+    #endif
 
     #if !canImport(CoreGraphics) || os(WASI)
     @Test func aCameraFrameBecomesAnImageInItsColors() throws {

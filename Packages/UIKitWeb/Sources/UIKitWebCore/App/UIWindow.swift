@@ -130,7 +130,11 @@ public final class UIScreen {
     public var nativeScale: CGFloat { scale }
     public internal(set) var traitCollection = UITraitCollection()
     public internal(set) var safeAreaInsets = UIEdgeInsets.zero
-    public var brightness: CGFloat = 1
+    /// The screen's brightness, 0 to 1. Setting a new value posts `brightnessDidChangeNotification`
+    /// (the page cannot dim the display, so the value is only kept).
+    public var brightness: CGFloat = 1 {
+        didSet { if brightness != oldValue { NotificationCenter.default.post(name: UIScreen.brightnessDidChangeNotification, object: self) } }
+    }
     public var maximumFramesPerSecond: Int { 60 }
     lazy var screenCoordinateSpace = UIScreenCoordinateSpace(screen: self)
 
@@ -146,6 +150,14 @@ public final class UIScreen {
         safeAreaInsets = main.safeAreaInsets
         brightness = main.brightness
     }
+}
+
+extension UIScreen {
+    /// Posted when the screen's brightness changes (OldOS's Control Center slider listens).
+    nonisolated public static let brightnessDidChangeNotification = Notification.Name("UIScreenBrightnessDidChangeNotification")
+    nonisolated public static let didConnectNotification = Notification.Name("UIScreenDidConnectNotification")
+    nonisolated public static let didDisconnectNotification = Notification.Name("UIScreenDidDisconnectNotification")
+    nonisolated public static let modeDidChangeNotification = Notification.Name("UIScreenModeDidChangeNotification")
 }
 
 /// The centralized point of control and coordination for apps.

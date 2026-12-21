@@ -31,7 +31,7 @@ open class INUIAddVoiceShortcutButton: UIButton {
 
     public init(style: INUIAddVoiceShortcutButtonStyle) {
         self.style = style
-        super.init(type: .custom)
+        super.init(frame: .zero)   // a custom button
         layer.cornerRadius = cornerRadius
         contentEdgeInsets = UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
         addAction(UIAction { [weak self] _ in self?._pressed() }, for: .primaryActionTriggered)
