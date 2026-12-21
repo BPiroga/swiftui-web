@@ -1,6 +1,6 @@
 // Chart marks (charts/marks): bars between heights or widths given in points, edges moved on
-// their own with `offset(xStart:xEnd:yStart:yEnd:)`, area bands per series across x, and the
-// accepted compositing layers.
+// their own with `offset(xStart:xEnd:yStart:yEnd:)`, area bands per series across x painted down
+// the y values, and the accepted compositing layers.
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -52,6 +52,19 @@ import Charts
         #expect(records.count == 1)
         #expect(records.first?.xStart == .number(1) && records.first?.xEnd == .number(3))
         #expect(records.first?.y == .category("Mon") && records.first?.dodge == "A")
+        // It paints as one filled band down the y values, from each start to each end.
+        func band(_ low: Double) -> [CGRect] {
+            fills(Chart {
+                AreaMark(xStart: .value("Low", low), xEnd: .value("High", 3), y: .value("Day", "Mon"))
+                AreaMark(xStart: .value("Low", low + 1), xEnd: .value("High", 5), y: .value("Day", "Tue"))
+            })
+        }
+        let raised = band(1), fromZero = band(0)
+        #expect(raised.count == 1 && fromZero.count == 1)
+        if let r = raised.first, let z = fromZero.first {
+            #expect(r.width > 0 && r.height > 0)
+            #expect(z.minX < r.minX && close(z.maxX, r.maxX) && close(z.minY, r.minY) && close(z.height, r.height))
+        }
         let plain = fills(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)) })
         let layered = fills(Chart {
             BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)).compositingLayer()
