@@ -76,6 +76,58 @@ import Testing
         #expect(Array(written[chunk..<(chunk + samples.count)]) == samples)
     }
 
+    /// A track box whose media handler is `handler` (`vide`, `soun`).
+    private func track(_ handler: String, chunkAt offset: UInt32) -> [UInt8] {
+        let hdlr = box("hdlr", be32(0) + be32(0) + Array(handler.utf8) + [UInt8](repeating: 0, count: 13))
+        let stco = box("stco", be32(0) + be32(1) + be32(offset))
+        return box("trak", box("mdia", hdlr + box("minf", box("stbl", stco))))
+    }
+    private func trackHandlers(_ bytes: [UInt8]) -> [String] {
+        let hdlr = Array("hdlr".utf8)
+        return (0...(bytes.count - 4)).filter { Array(bytes[$0..<($0 + 4)]) == hdlr }.map {
+            String(decoding: bytes[($0 + 12)..<($0 + 16)], as: UTF8.self)
+        }
+    }
+
+    @Test func anAudioExportKeepsOnlyTheSound() async throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let head = ftyp(["qt  ", "qt  "])
+        let tracks = track("vide", chunkAt: 0) + track("soun", chunkAt: 0)
+        let samplesAt = UInt32(head.count + 8 + tracks.count + 8)
+        let movieBox = box("moov", track("vide", chunkAt: samplesAt) + track("soun", chunkAt: samplesAt + 4))
+        let source = head + movieBox + box("mdat", [9, 9, 9, 9, 7, 7, 7, 7])
+        let movie = dir.appendingPathComponent("talk.mov")
+        try Data(source).write(to: movie)
+
+        let session = try #require(AVAssetExportSession(asset: AVURLAsset(url: movie), presetName: AVAssetExportPresetAppleM4A))
+        #expect(session.supportedFileTypes == [.m4a])
+        let output = dir.appendingPathComponent("talk.m4a")
+        try await session.export(to: output, as: .m4a)
+        let written = [UInt8](try Data(contentsOf: output))
+        #expect(written.count == source.count)
+        #expect(String(decoding: written[4..<12], as: UTF8.self) == "ftypM4A ")
+        #expect(trackHandlers(written) == ["vide", "soun"])        // the video track's box is still there…
+        let traks = (0...(written.count - 4)).filter { Array(written[$0..<($0 + 4)]) == Array("trak".utf8) }
+        #expect(traks.count == 1)                                   // …but only the sound is a track now
+        #expect(String(decoding: written[(traks[0] + 4 + 8 + 8 + 8)..<(traks[0] + 4 + 8 + 8 + 12)], as: UTF8.self) == "soun")
+
+        // The M4A preset writes only .m4a files.
+        let wrongKind = try #require(AVAssetExportSession(asset: AVURLAsset(url: movie), presetName: AVAssetExportPresetAppleM4A))
+        await #expect(throws: AVError.self) { try await wrongKind.export(to: dir.appendingPathComponent("talk.mp4"), as: .mp4) }
+        #expect((wrongKind.error as? AVError)?.code == .operationNotSupportedForAsset)
+
+        // A silent movie can't be an audio file.
+        let silent = dir.appendingPathComponent("silent.mov")
+        try Data(head + box("moov", track("vide", chunkAt: 0)) + box("mdat", [1])).write(to: silent)
+        let mute = try #require(AVAssetExportSession(asset: AVURLAsset(url: silent), presetName: AVAssetExportPresetPassthrough))
+        #expect(!mute.supportedFileTypes.contains(.m4a))
+        #expect(mute.supportedFileTypes.contains(.mp4))
+        await #expect(throws: AVError.self) { try await mute.export(to: dir.appendingPathComponent("silent.m4a"), as: .m4a) }
+        #expect((mute.error as? AVError)?.code == .operationNotSupportedForAsset)
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("silent.m4a").path))
+    }
+
     @Test func bytesThatArentAMovieDontExport() async throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
