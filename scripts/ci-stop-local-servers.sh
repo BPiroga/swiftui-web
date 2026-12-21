@@ -6,7 +6,8 @@
 # Playwright fixture server whose working directory is under the runner's work directory is
 # stopped; anything else on a port is named and left alone.
 set -uo pipefail
-PORTS="${PORTS:-$(seq 8765 8790)}"
+# The usual ports, and the Mac second runner's, 100 above them (scripts/ci-pick-ports.sh).
+PORTS="${PORTS:-$(seq 8765 8790) $(seq 8865 8890)}"
 WORK="${RUNNER_WORKSPACE:+$(dirname "$RUNNER_WORKSPACE")}"
 if ! command -v lsof >/dev/null 2>&1 || [ -z "$WORK" ]; then echo "no lsof or no runner work directory; nothing to do"; exit 0; fi
 for port in $PORTS; do

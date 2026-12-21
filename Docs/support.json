@@ -159,10 +159,10 @@
           ]
         },
         {
-          "api": "TextRenderer / textRenderer / Text.Layout (lines, runs, typographic bounds) / TextAttribute / customAttribute",
+          "api": "TextRenderer / textRenderer / Text.Layout (lines, runs, slices, character indices, typographic bounds) / Text.LayoutKey / TextAttribute / customAttribute",
           "status": "partial",
-          "notes": "A renderer draws its text views from their laid-out lines and runs in a context at the text's origin; each run carries its text's custom attributes and draws its glyphs, inline images and decorations as the text would, through the context's transform, opacity and clips. Run slices are the whole run; sizeThatFits and displayPadding are not consulted (2026-11-18)",
-          "noFixture": "TextRendererTests check the runs, their attributes and what the renderer paints."
+          "notes": "A renderer draws its text views from their laid-out lines and runs in a context at the text's origin; each run carries its text's custom attributes and draws its glyphs, inline images and decorations as the text would, through the context's transform, opacity and clips. sizeThatFits and displayPadding are not consulted (2026-11-18). Runs and slices report the characters they show (Text.Layout.CharacterIndex); a run is one glyph group, so a slice of part of it takes that share of its width and characters. Text.LayoutKey gathers every text view's lines, runs and characters with an anchor at its origin; those runs carry geometry, not drawing (2026-12-21)",
+          "noFixture": "TextRendererTests and TextLayoutKeyTests check the runs, their attributes and characters, the gathered layouts and what the renderer paints."
         },
         {
           "api": "lineLimit / multilineTextAlignment / truncationMode / lineSpacing (View + EnvironmentValues) / multilineTextAlignment(strategy:) / writingDirection(strategy:) / Text.AlignmentStrategy / Text.WritingDirectionStrategy",
@@ -2351,7 +2351,7 @@
         {
           "api": "UIDragInteraction / UIDropInteraction / UIDragItem / UIDragSession / UIDropSession / UIDropProposal, the collection and table drag and drop delegates (dragDelegate / dropDelegate, drop proposals and coordinators)",
           "status": "partial",
-          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; open: drops between a UIKit tree and SwiftUI destinations, placeholders, targeted previews, spring-loading",
+          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; targeted previews (UITargetedDragPreview at a UIDragPreviewTarget, UIDragPreviewParameters' visible and shadow paths) lift from their target, and the lift, cancel and drop animators (UIDragAnimating) run the delegates' animations and completions as each step ends; open: drops between a UIKit tree and SwiftUI destinations, placeholders, the preview's clip, shadow and transform when painted, spring-loading",
           "fixtures": [
             "uikit/events/dragdrop"
           ]

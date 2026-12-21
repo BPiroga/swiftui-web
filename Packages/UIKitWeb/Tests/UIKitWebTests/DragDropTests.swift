@@ -106,6 +106,117 @@ import UIKit
         withExtendedLifetime((source, target)) {}
     }
 
+    /// A source that lifts a preview it draws itself at a target, and hears the lift and the
+    /// cancel animate (Dime's reordering coordinator does this).
+    final class TargetedSource: NSObject, UIDragInteractionDelegate {
+        weak var container: UIView?
+        var events: [String] = []
+        var cancelPreview: UITargetedDragPreview?
+        func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
+            [DragDropTests.textItem("card")]
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UITargetedDragPreview? {
+            let view = UIView(frame: CGRect(x: 0, y: 0, width: 80, height: 40))
+            let parameters = UIDragPreviewParameters()
+            parameters.visiblePath = UIBezierPath(roundedRect: view.bounds, cornerRadius: 8)
+            parameters.backgroundColor = .clear
+            parameters.shadowPath = UIBezierPath()
+            let target = UIDragPreviewTarget(container: container!, center: CGPoint(x: 100, y: 60), transform: CGAffineTransform(scaleX: 1.03, y: 1.03))
+            return UITargetedDragPreview(view: view, parameters: parameters, target: target)
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, willAnimateLiftWith animator: any UIDragAnimating, session: any UIDragSession) {
+            events.append("lift")
+            animator.addCompletion { [self] position in events.append("lifted \(position == .end)") }
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) { events.append("begin") }
+        func dragInteraction(_ interaction: UIDragInteraction, sessionDidMove session: any UIDragSession) {
+            if events.last != "move" { events.append("move") }
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, willEndWith operation: UIDropOperation) { events.append("will end \(operation.rawValue)") }
+        func dragInteraction(_ interaction: UIDragInteraction, previewForCancelling item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? {
+            let landed = defaultPreview.retargetedPreview(with: UIDragPreviewTarget(container: container!, center: CGPoint(x: 10, y: 10)))
+            cancelPreview = landed
+            return landed
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, item: UIDragItem, willAnimateCancelWith animator: any UIDragAnimating) {
+            events.append("cancel")
+            animator.addCompletion { [self] _ in events.append("cancelled") }
+        }
+        func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation) { events.append("end \(operation.rawValue)") }
+    }
+
+    final class LandingTarget: NSObject, UIDropInteractionDelegate {
+        var events: [String] = []
+        func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal { UIDropProposal(operation: .move) }
+        func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) { events.append("perform") }
+        func dropInteraction(_ interaction: UIDropInteraction, previewForDropping item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? {
+            events.append("preview \(defaultPreview.size == CGSize(width: 80, height: 40))")
+            return defaultPreview
+        }
+        func dropInteraction(_ interaction: UIDropInteraction, item: UIDragItem, willAnimateDropWith animator: any UIDragAnimating) {
+            animator.addAnimations { [self] in events.append("animate") }
+            animator.addCompletion { [self] _ in events.append("landed") }
+        }
+        func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) { events.append("session end") }
+        func dropInteraction(_ interaction: UIDropInteraction, concludeDrop session: any UIDropSession) { events.append("conclude") }
+    }
+
+    @Test func targetedPreviewsAndTheirAnimators() throws {
+        let (scene, root) = scene()
+        let card = UIView(frame: CGRect(x: 20, y: 20, width: 160, height: 80))
+        let well = UIView(frame: CGRect(x: 20, y: 200, width: 280, height: 150))
+        root.addSubview(card)
+        root.addSubview(well)
+        let source = TargetedSource(), target = LandingTarget()
+        source.container = root
+        card.addInteraction(UIDragInteraction(delegate: source))
+        well.addInteraction(UIDropInteraction(delegate: target))
+        scene.layout(in: CGSize(width: 320, height: 400))
+
+        // The lift paints the delegate's own view, centred at its target: grabbed at (90, 50),
+        // 30 left and 10 up of the preview's origin at (60, 40).
+        scene.pointerDown(at: CGPoint(x: 90, y: 50), type: .mouse, time: 0)
+        scene.pointerMoved(to: CGPoint(x: 96, y: 50), time: 0.05)
+        let session = try #require(scene.dragSession)
+        #expect(session.previewLayer?.bounds.size == CGSize(width: 80, height: 40))
+        #expect(session.grab == CGPoint(x: 30, y: 10))
+        #expect(source.events == ["lift", "begin", "lifted true", "move"])
+
+        // Let go away from the well: the source picks where the card lands and hears it.
+        scene.pointerMoved(to: CGPoint(x: 250, y: 50), time: 0.1)
+        scene.pointerUp(at: CGPoint(x: 250, y: 50), time: 0.2)
+        #expect(source.events.suffix(4) == ["will end 0", "cancel", "end 0", "cancelled"])
+        #expect(source.cancelPreview?.target.center == CGPoint(x: 10, y: 10))
+        #expect(source.cancelPreview?.parameters.visiblePath != nil && source.cancelPreview?.parameters.shadowPath != nil)
+
+        // Dropped on the well: the target performs, picks the landing and concludes after it.
+        source.events = []
+        scene.pointerDown(at: CGPoint(x: 90, y: 50), type: .mouse, time: 1)
+        scene.pointerMoved(to: CGPoint(x: 96, y: 50), time: 1.05)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 300), time: 1.1)
+        scene.pointerUp(at: CGPoint(x: 160, y: 300), time: 1.2)
+        #expect(target.events == ["perform", "preview true", "session end", "animate", "landed", "conclude"])
+        #expect(source.events.suffix(2) == ["will end 3", "end 3"])
+        withExtendedLifetime((source, target)) {}
+    }
+
+    @Test func previewTargetsAndParameters() {
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let view = UIView(frame: CGRect(x: 40, y: 50, width: 60, height: 30))
+        container.addSubview(view)
+        // In place: at the view's centre in its superview, with no transform.
+        let preview = UITargetedDragPreview(view: view)
+        #expect(preview.target.container === container && preview.target.center == CGPoint(x: 70, y: 65))
+        #expect(preview.target.transform == .identity && preview.size == CGSize(width: 60, height: 30))
+        let moved: UITargetedDragPreview = preview.retargetedPreview(with: UIDragPreviewTarget(container: view, center: .zero))
+        #expect(moved.view === view && moved.target.container === view)
+        // The visible path sets the size; the text-line rects their rounded union.
+        let lines = UIPreviewParameters(textLineRects: [NSValue(cgRect: CGRect(x: 0, y: 0, width: 50, height: 10)), NSValue(cgRect: CGRect(x: 0, y: 12, width: 30, height: 10))])
+        #expect(lines.visiblePath?.bounds == CGRect(x: 0, y: 0, width: 50, height: 22))
+        let clipped = UITargetedPreview(view: view, parameters: lines)
+        #expect(clipped.size == CGSize(width: 50, height: 22))
+    }
+
     final class Reorderer: NSObject, UICollectionViewDataSource, UICollectionViewDragDelegate, UICollectionViewDropDelegate, UITableViewDataSource, UITableViewDragDelegate, UITableViewDropDelegate {
         var items = ["a", "b", "c", "d"]
         var entered = 0

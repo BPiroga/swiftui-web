@@ -1260,6 +1260,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         for line in layout.lines {
             let lineX = bounds.minX + (frame.width - line.inkWidth) * alignment(line.range)
             var lineRuns: [Text.Layout.Run] = []
+            var nextCharacter = renderer == nil ? 0 : joinedString.distance(from: joinedString.startIndex, to: line.range.lowerBound)
             for fragment in line.fragments where !fragment.text.isEmpty {
                 var runList = DisplayList()
                 defer {
@@ -1267,7 +1268,8 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
                         list.commands.append(contentsOf: runList.commands)
                     } else {
                         lineRuns.append(rendererRun(fragment, commands: runList.commands, line: line, lineX: lineX - bounds.minX,
-                                                    runs: runs, parts: parts, base: base))
+                                                    runs: runs, parts: parts, base: base, firstCharacter: nextCharacter))
+                        nextCharacter += fragment.text.count
                     }
                 }
                 let run = min(max(fragment.run, 0), max(runs.count - 1, 0))
@@ -1325,7 +1327,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     /// A fragment as a text renderer's run: what it paints, its bounds in the text's space (the
     /// run's font's ascent and descent about the baseline) and its text's custom attributes.
     private func rendererRun(_ fragment: TextLayout.Fragment, commands: [DisplayCommand], line: TextLayout.Line, lineX: CGFloat,
-                             runs: [StyledRun], parts: [Text.Part], base: CGAffineTransform) -> Text.Layout.Run {
+                             runs: [StyledRun], parts: [Text.Part], base: CGAffineTransform, firstCharacter: Int) -> Text.Layout.Run {
         let index = min(max(fragment.run, 0), max(runs.count - 1, 0))
         let font = runs.indices.contains(index) ? runs[index].font : resolvedFont
         let metrics = runtime.layoutText(fragment.text, font: font, width: nil)
@@ -1333,7 +1335,35 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let bounds = Text.Layout.TypographicBounds(origin: CGPoint(x: lineX + fragment.x, y: line.baseline), width: fragment.width,
                                                    ascent: ascent, descent: max(0, metrics.size.height - ascent))
         return Text.Layout.Run(commands: commands, base: base, attributes: parts.indices.contains(index) ? parts[index].modifiers.customAttributes : [],
-                               typographicBounds: bounds)
+                               typographicBounds: bounds, characterRange: firstCharacter..<firstCharacter + fragment.text.count)
+    }
+
+    /// The text's lines and runs in its own space, for `Text.LayoutKey`: their bounds, characters
+    /// and attributes (the runs carry no drawing).
+    private func publishedLayout() -> Text.Layout {
+        let layout = textLayout(width: frame.width, height: frame.height)
+        let runs = styledRuns.0
+        let parts = self.parts
+        let alignment = environment._lineAlignment(in: joinedString)
+        let lines = layout.lines.map { line -> Text.Layout.Line in
+            let lineX = (frame.width - line.inkWidth) * alignment(line.range)
+            var nextCharacter = joinedString.distance(from: joinedString.startIndex, to: line.range.lowerBound)
+            let lineRuns = line.fragments.filter { !$0.text.isEmpty }.map { fragment -> Text.Layout.Run in
+                defer { nextCharacter += fragment.text.count }
+                return rendererRun(fragment, commands: [], line: line, lineX: lineX, runs: runs, parts: parts, base: .identity,
+                                   firstCharacter: nextCharacter)
+            }
+            return rendererLine(lineRuns, line: line, lineX: lineX)
+        }
+        let truncated = layout.lines.last.map { $0.range.upperBound < joinedString.endIndex } ?? false
+        return Text.Layout(lines: lines, isTruncated: truncated)
+    }
+
+    override package func transformPreference<K: PreferenceKey>(_ key: K.Type, _ value: K.Value?) -> K.Value? {
+        guard K.self == Text.LayoutKey.self else { return value }
+        var layouts = (value as? [Text.LayoutKey.AnchoredLayout]) ?? []
+        layouts.append(Text.LayoutKey.AnchoredLayout(layout: publishedLayout(), origin: Anchor(rootPoint: frameInRoot.origin)))
+        return layouts as? K.Value
     }
 
     private func rendererLine(_ runs: [Text.Layout.Run], line: TextLayout.Line, lineX: CGFloat) -> Text.Layout.Line {

@@ -4,6 +4,7 @@
 // end when it leaves; a `UIPointerInteraction`'s delegate picks the pointer's look, which the
 // host shows as its cursor (a browser's CSS cursor). A hosted tree hovers the same way from its
 // host's pointer (SwiftUIWeb's representables).
+import WebFoundation   // NSValue for the text-line rects (Foundation's on Apple's platforms)
 
 /// A continuous gesture recognizer that follows the pointer while it is over the view, with no
 /// press: `began` on entry, `changed` on every move inside, `ended` on exit.
@@ -56,11 +57,63 @@ public struct UIPointerRegion: Sendable {
     }
 }
 
-/// A view the pointer's effect targets (the interaction's view here; no snapshot is taken).
+/// How a preview is drawn: the part of its view that shows, the shadow's path and the
+/// colour behind it.
 @preconcurrency @MainActor
-public final class UITargetedPreview {
-    public let view: UIView
-    public init(view: UIView) { self.view = view }
+open class UIPreviewParameters {
+    open var visiblePath: UIBezierPath?
+    open var shadowPath: UIBezierPath?
+    open var backgroundColor: UIColor!
+    public init() {}
+    /// Parameters that show only the given lines of text (rects in the view's coordinates):
+    /// their union, rounded.
+    public convenience init(textLineRects: [NSValue]) {
+        self.init()
+        let rects = textLineRects.map(\.cgRectValue)
+        guard let first = rects.first else { return }
+        visiblePath = UIBezierPath(roundedRect: rects.dropFirst().reduce(first) { $0.union($1) }, cornerRadius: 4)
+    }
+}
+
+/// Where a preview sits: a point in a container view's coordinates, and a transform.
+@preconcurrency @MainActor
+open class UIPreviewTarget {
+    open private(set) var container: UIView
+    open private(set) var center: CGPoint
+    open private(set) var transform: CGAffineTransform
+    public init(container: UIView, center: CGPoint, transform: CGAffineTransform) {
+        self.container = container
+        self.center = center
+        self.transform = transform
+    }
+    public convenience init(container: UIView, center: CGPoint) {
+        self.init(container: container, center: center, transform: .identity)
+    }
+}
+
+/// A view a pointer effect, a menu or a drag shows as its preview, with how and where it is drawn
+/// (the view itself is drawn; no snapshot is taken).
+@preconcurrency @MainActor
+open class UITargetedPreview {
+    open private(set) var view: UIView
+    open private(set) var parameters: UIPreviewParameters
+    open private(set) var target: UIPreviewTarget
+    public init(view: UIView, parameters: UIPreviewParameters, target: UIPreviewTarget) {
+        self.view = view
+        self.parameters = parameters
+        self.target = target
+    }
+    /// A preview of a view in place: at its own centre in its superview.
+    public convenience init(view: UIView, parameters: UIPreviewParameters) {
+        self.init(view: view, parameters: parameters, target: UIPreviewTarget(container: view.superview ?? view, center: view.superview == nil ? CGPoint(x: view.bounds.midX, y: view.bounds.midY) : view.center))
+    }
+    public convenience init(view: UIView) { self.init(view: view, parameters: UIPreviewParameters()) }
+    /// The preview's size: its visible path's, else its view's.
+    open var size: CGSize { parameters.visiblePath?.bounds.size ?? view.bounds.size }
+    /// The same preview at another target.
+    open func retargetedPreview(with newTarget: UIPreviewTarget) -> UITargetedPreview {
+        UITargetedPreview(view: view, parameters: parameters, target: newTarget)
+    }
 }
 
 /// How the pointer changes over a view.

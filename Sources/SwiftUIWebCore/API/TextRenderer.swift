@@ -58,7 +58,7 @@ extension View {
 
 extension Text {
     /// A text's lines as laid out for its renderer.
-    public struct Layout: RandomAccessCollection {
+    public struct Layout: RandomAccessCollection, Equatable {
         public typealias Index = Int
         public typealias Element = Line
         package var lines: [Line]
@@ -85,6 +85,22 @@ extension Text {
                 self.descent = descent
                 self.leading = leading
             }
+
+            /// Empty bounds at the origin.
+            public init() {
+                self.init(origin: .zero, width: 0, ascent: 0, descent: 0)
+            }
+        }
+
+        /// The index of a character in the text's source, for comparing where things sit in
+        /// the layout.
+        public struct CharacterIndex: Hashable, Comparable, Strideable, Sendable {
+            public typealias Stride = Int
+            package var offset: Int
+            package init(_ offset: Int) { self.offset = offset }
+            public static func < (lhs: CharacterIndex, rhs: CharacterIndex) -> Bool { lhs.offset < rhs.offset }
+            public func distance(to other: CharacterIndex) -> Int { other.offset - offset }
+            public func advanced(by n: Int) -> CharacterIndex { CharacterIndex(offset + n) }
         }
 
         /// Options for drawing a line or run (accepted; glyphs draw at their positions).
@@ -95,7 +111,7 @@ extension Text {
         }
 
         /// One line: its runs in order.
-        public struct Line: RandomAccessCollection {
+        public struct Line: RandomAccessCollection, Equatable {
             public typealias Index = Int
             public typealias Element = Run
             package var runs: [Run]
@@ -108,7 +124,7 @@ extension Text {
         }
 
         /// A run of glyphs in one style: as a collection, the one slice of the whole run.
-        public struct Run: RandomAccessCollection {
+        public struct Run: RandomAccessCollection, Equatable {
             public typealias Index = Int
             public typealias Element = RunSlice
             /// What the run paints, in the coordinates of the text's display list, and the
@@ -117,21 +133,80 @@ extension Text {
             package var base: CGAffineTransform
             package var attributes: [_AnyTextAttribute]
             public var typographicBounds: TypographicBounds
+            /// The source characters the run shows, as offsets into the text.
+            package var characterRange: Range<Int> = 0..<0
             public var layoutDirection: LayoutDirection { .leftToRight }
+            /// The indices of the characters the run shows, in order.
+            public var characterIndices: [CharacterIndex] { characterRange.map(CharacterIndex.init) }
             public var startIndex: Int { 0 }
             public var endIndex: Int { 1 }
-            public subscript(index: Int) -> RunSlice { RunSlice(run: self) }
+            public subscript(index: Int) -> RunSlice { RunSlice(run: self, indices: index..<index + 1) }
             /// The run's custom attribute of the type, if its text has one.
             public subscript<T: TextAttribute>(_ type: T.Type) -> T? {
                 attributes.last { $0.type == ObjectIdentifier(T.self) }?.value.base as? T
             }
         }
 
-        /// A part of a run.
-        public struct RunSlice {
+        /// A part of a run: its glyphs at `indices`.
+        public struct RunSlice: RandomAccessCollection, Equatable {
+            public typealias Index = Int
+            public typealias Element = RunSlice
+            public typealias Indices = Range<Int>
+            public typealias SubSequence = RunSlice
             public let run: Run
-            public var typographicBounds: TypographicBounds { run.typographicBounds }
+            public let indices: Range<Int>
+            public init(run: Run, indices: Range<Int>) {
+                self.run = run
+                self.indices = indices
+            }
+            public var startIndex: Int { indices.lowerBound }
+            public var endIndex: Int { indices.upperBound }
+            public subscript(index: Int) -> RunSlice { RunSlice(run: run, indices: index..<index + 1) }
+            public subscript(bounds: Range<Int>) -> RunSlice { RunSlice(run: run, indices: bounds) }
+
+            /// The slice's share of the run, as fractions of its glyphs.
+            private var fractions: (lower: Double, upper: Double) {
+                let count = Swift.max(run.count, 1)
+                let lower = Double(Swift.min(Swift.max(indices.lowerBound - run.startIndex, 0), count)) / Double(count)
+                let upper = Double(Swift.min(Swift.max(indices.upperBound - run.startIndex, 0), count)) / Double(count)
+                return (lower, Swift.max(lower, upper))
+            }
+
+            /// The indices of the characters the slice's glyphs show.
+            public var characterIndices: [CharacterIndex] {
+                let all = run.characterIndices
+                let (lower, upper) = fractions
+                let from = Int((Double(all.count) * lower).rounded()), to = Int((Double(all.count) * upper).rounded())
+                return Array(all[Swift.min(from, all.count)..<Swift.min(Swift.max(from, to), all.count)])
+            }
+
+            /// The bounds of the slice's glyphs: its share of the run's width.
+            public var typographicBounds: TypographicBounds {
+                var bounds = run.typographicBounds
+                let (lower, upper) = fractions
+                bounds.origin.x += bounds.width * CGFloat(lower)
+                bounds.width *= CGFloat(upper - lower)
+                return bounds
+            }
             public subscript<T: TextAttribute>(_ type: T.Type) -> T? { run[type] }
+        }
+    }
+
+    /// A preference key that gathers the layouts of the text views in a subtree.
+    public struct LayoutKey: PreferenceKey {
+        /// One text view's layout and the anchor of its origin.
+        public struct AnchoredLayout: Equatable {
+            public var layout: Text.Layout
+            public var origin: Anchor<CGPoint>
+            public init(layout: Text.Layout, origin: Anchor<CGPoint>) {
+                self.layout = layout
+                self.origin = origin
+            }
+        }
+        public typealias Value = [AnchoredLayout]
+        public static var defaultValue: [AnchoredLayout] { [] }
+        public static func reduce(value: inout [AnchoredLayout], nextValue: () -> [AnchoredLayout]) {
+            value.append(contentsOf: nextValue())
         }
     }
 }
