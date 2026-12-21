@@ -147,6 +147,7 @@ extension AxisMark {
 
     /// Accepted; the part stays at its position.
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> _ModifiedAxisMark { _ModifiedAxisMark(_part: _part) }
+    public func offset(_ offset: CGSize) -> _ModifiedAxisMark { _ModifiedAxisMark(_part: _part) }
 }
 
 public enum AxisValueLabelOrientation: Hashable, Sendable { case horizontal, vertical, verticalReversed }
@@ -170,6 +171,12 @@ func _plottable<P: Plottable>(_ type: P.Type, from value: _PlotValue) -> P? {
 /// The content of an axis: one or more `AxisMarks`.
 public protocol AxisContent {
     var _axisMarks: [AxisMarks] { get }
+}
+
+extension AxisContent {
+    /// Accepted; axis marks draw straight into the chart without a separate layer.
+    public func compositingLayer() -> some AxisContent { self }
+    public func compositingLayer<V: View>(@ViewBuilder style: (PlaceholderContentView<Self>) -> V) -> some AxisContent { self }
 }
 
 @resultBuilder
