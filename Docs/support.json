@@ -2351,7 +2351,7 @@
         {
           "api": "UIDragInteraction / UIDropInteraction / UIDragItem / UIDragSession / UIDropSession / UIDropProposal, the collection and table drag and drop delegates (dragDelegate / dropDelegate, drop proposals and coordinators)",
           "status": "partial",
-          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; open: drops between a UIKit tree and SwiftUI destinations, placeholders, targeted previews, spring-loading",
+          "notes": "A long press (a pointer: 4 pt of travel) lifts a drag interaction's items or a cell's, the lifted view painted under the pointer; drop interactions and the table / collection drop delegates are targeted, proposed and performed; the session crosses the app boundary through the host's drag entry points (text, URLs and bytes) and reaches the SwiftUI runtime from inside a representable; targeted previews (UITargetedDragPreview at a UIDragPreviewTarget, UIDragPreviewParameters' visible and shadow paths) lift from their target, and the lift, cancel and drop animators (UIDragAnimating) run the delegates' animations and completions as each step ends; open: drops between a UIKit tree and SwiftUI destinations, placeholders, the preview's clip, shadow and transform when painted, spring-loading",
           "fixtures": [
             "uikit/events/dragdrop"
           ]

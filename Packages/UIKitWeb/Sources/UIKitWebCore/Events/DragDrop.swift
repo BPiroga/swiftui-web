@@ -178,10 +178,49 @@ public final class UIDragPreview {
     }
 }
 
-public struct UIDragPreviewParameters: Sendable {
-    public var backgroundColor: UIColor?
-    public var visiblePath: UIBezierPath?
-    public init() {}
+/// How a drag's preview is drawn (UIPreviewParameters' drag flavour).
+@preconcurrency @MainActor
+open class UIDragPreviewParameters: UIPreviewParameters {}
+
+/// Where a drag's preview lifts from or lands (UIPreviewTarget's drag flavour).
+@preconcurrency @MainActor
+open class UIDragPreviewTarget: UIPreviewTarget {}
+
+/// A drag's preview at a target: what a drag interaction's delegate lifts, and the preview
+/// a cancelled drag or a drop animates back with.
+@preconcurrency @MainActor
+open class UITargetedDragPreview: UITargetedPreview {
+    open func retargetedPreview(with newTarget: UIDragPreviewTarget) -> UITargetedDragPreview {
+        UITargetedDragPreview(view: view, parameters: parameters, target: newTarget)
+    }
+    open override func retargetedPreview(with newTarget: UIPreviewTarget) -> UITargetedPreview {
+        UITargetedDragPreview(view: view, parameters: parameters, target: newTarget)
+    }
+}
+
+/// The animator a delegate hears with a lift, a cancel or a drop: it adds its own animations
+/// to the system's and hears where the animation ended.
+@preconcurrency @MainActor
+public protocol UIDragAnimating: AnyObject {
+    func addAnimations(_ animations: @escaping () -> Void)
+    func addCompletion(_ completion: @escaping (UIViewAnimatingPosition) -> Void)
+}
+
+/// The scene's animator: the drag's preview moves at once here, so the added animations run
+/// and the completions hear `.end` when the step they belong to finishes.
+@preconcurrency @MainActor
+final class _DragAnimator: UIDragAnimating {
+    private var animations: [() -> Void] = []
+    private var completions: [(UIViewAnimatingPosition) -> Void] = []
+    func addAnimations(_ animations: @escaping () -> Void) { self.animations.append(animations) }
+    func addCompletion(_ completion: @escaping (UIViewAnimatingPosition) -> Void) { completions.append(completion) }
+    func finish(at position: UIViewAnimatingPosition = .end) {
+        let animations = self.animations, completions = self.completions
+        self.animations = []
+        self.completions = []
+        animations.forEach { $0() }
+        completions.forEach { $0(position) }
+    }
 }
 
 /// What a drag and a drop session have in common: the items and where the pointer is.
@@ -243,6 +282,10 @@ final class DragDropSession: UIDragSession, UIDropSession {
     /// The lifted view painted under the pointer, and where it was grabbed.
     weak var preview: UIView?
     var previewLayer: CALayer?
+    /// The delegate's lifted preview, kept while the drag lasts (its view may be one it made).
+    var liftedPreview: UITargetedDragPreview?
+    /// The animators of the steps in flight, finished as each step ends.
+    var animators: [_DragAnimator] = []
     var grab = CGPoint.zero
     /// The receiver currently targeted, and its last proposal.
     var target: (any _DropReceiver)?
@@ -280,17 +323,29 @@ final class DragDropSession: UIDragSession, UIDropSession {
 @preconcurrency @MainActor
 public protocol UIDragInteractionDelegate: AnyObject {
     func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem]
-    func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UIDragPreview?
+    func dragInteraction(_ interaction: UIDragInteraction, itemsForAddingTo session: any UIDragSession, withTouchAt point: CGPoint) -> [UIDragItem]
+    func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UITargetedDragPreview?
+    func dragInteraction(_ interaction: UIDragInteraction, willAnimateLiftWith animator: any UIDragAnimating, session: any UIDragSession)
     func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession)
+    func dragInteraction(_ interaction: UIDragInteraction, sessionDidMove session: any UIDragSession)
+    func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, willEndWith operation: UIDropOperation)
     func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation)
+    func dragInteraction(_ interaction: UIDragInteraction, previewForCancelling item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview?
+    func dragInteraction(_ interaction: UIDragInteraction, item: UIDragItem, willAnimateCancelWith animator: any UIDragAnimating)
     func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: any UIDragSession) -> Bool
     func dragInteraction(_ interaction: UIDragInteraction, sessionIsRestrictedToDraggingApplication session: any UIDragSession) -> Bool
 }
 
 extension UIDragInteractionDelegate {
-    public func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UIDragPreview? { nil }
+    public func dragInteraction(_ interaction: UIDragInteraction, itemsForAddingTo session: any UIDragSession, withTouchAt point: CGPoint) -> [UIDragItem] { [] }
+    public func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession) -> UITargetedDragPreview? { nil }
+    public func dragInteraction(_ interaction: UIDragInteraction, willAnimateLiftWith animator: any UIDragAnimating, session: any UIDragSession) {}
     public func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) {}
+    public func dragInteraction(_ interaction: UIDragInteraction, sessionDidMove session: any UIDragSession) {}
+    public func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, willEndWith operation: UIDropOperation) {}
     public func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation) {}
+    public func dragInteraction(_ interaction: UIDragInteraction, previewForCancelling item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? { defaultPreview }
+    public func dragInteraction(_ interaction: UIDragInteraction, item: UIDragItem, willAnimateCancelWith animator: any UIDragAnimating) {}
     public func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: any UIDragSession) -> Bool { true }
     public func dragInteraction(_ interaction: UIDragInteraction, sessionIsRestrictedToDraggingApplication session: any UIDragSession) -> Bool { false }
 }
@@ -352,6 +407,9 @@ public protocol UIDropInteractionDelegate: AnyObject {
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: any UIDropSession)
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession)
     func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession)
+    func dropInteraction(_ interaction: UIDropInteraction, concludeDrop session: any UIDropSession)
+    func dropInteraction(_ interaction: UIDropInteraction, previewForDropping item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview?
+    func dropInteraction(_ interaction: UIDropInteraction, item: UIDragItem, willAnimateDropWith animator: any UIDragAnimating)
 }
 
 extension UIDropInteractionDelegate {
@@ -361,6 +419,9 @@ extension UIDropInteractionDelegate {
     public func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: any UIDropSession) {}
     public func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {}
     public func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) {}
+    public func dropInteraction(_ interaction: UIDropInteraction, concludeDrop session: any UIDropSession) {}
+    public func dropInteraction(_ interaction: UIDropInteraction, previewForDropping item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? { defaultPreview }
+    public func dropInteraction(_ interaction: UIDropInteraction, item: UIDragItem, willAnimateDropWith animator: any UIDragAnimating) {}
 }
 
 /// Lets a view receive drops.
@@ -508,9 +569,22 @@ extension UIKitScene {
         let preview = source.dragPreviewView(at: start) ?? view
         session.preview = preview
         session.previewLayer = preview.layer
-        let origin = preview.convert(CGPoint.zero, to: nil)
+        // A targeted preview sits at its target (its view may be one the delegate just made,
+        // in no window); any other preview where its view is.
+        let origin: CGPoint
+        if let lifted = session.liftedPreview {
+            let center = lifted.target.container.convert(lifted.target.center, to: nil)
+            origin = CGPoint(x: center.x - preview.bounds.width / 2, y: center.y - preview.bounds.height / 2)
+        } else {
+            origin = preview.convert(CGPoint.zero, to: nil)
+        }
         session.grab = CGPoint(x: start.x - origin.x, y: start.y - origin.y)
+        let lift = _DragAnimator()
+        if let interaction = source as? UIDragInteraction, let delegate = interaction.delegate {
+            delegate.dragInteraction(interaction, willAnimateLiftWith: lift, session: session)
+        }
         source.dragSessionWillBegin(session)
+        lift.finish()
         updateDrag(to: point)
     }
 
@@ -524,6 +598,7 @@ extension UIKitScene {
             receiver?.sessionDidEnter(session)
         }
         session.proposal = receiver?.sessionDidUpdate(session) ?? .cancel
+        if let interaction = session.sourceInteraction { interaction.delegate?.dragInteraction(interaction, sessionDidMove: session) }
         setNeedsFrame()
     }
 
@@ -537,14 +612,36 @@ extension UIKitScene {
         // The source hears the target's proposal (a forbidden one as forbidden), cancel
         // without a target.
         var operation = UIDropOperation.cancel
+        if session.target != nil { operation = session.proposal }
+        let dropped = operation == .copy || operation == .move
+        if let interaction = session.sourceInteraction { interaction.delegate?.dragInteraction(interaction, session: session, willEndWith: operation) }
+        var landing: [_DragAnimator] = []
         if let target = session.target {
-            operation = session.proposal
-            if session.proposal == .copy || session.proposal == .move { target.performDrop(session) }
+            if dropped {
+                target.performDrop(session)
+                if let drop = target as? UIDropInteraction { landing = drop.animateDrop(session) }
+            }
             target.sessionDidEnd(session)
         }
-        (session.sourceView as? any _DragSourceView ?? session.sourceView?.interactions.compactMap { $0 as? UIDragInteraction }.first)?.dragSessionDidEnd(session, with: operation)
+        if !dropped { landing = animateCancel(session) }
+        (session.sourceView as? any _DragSourceView ?? session.sourceInteraction)?.dragSessionDidEnd(session, with: operation)
+        // The landing has run: the delegates hear its end, and a drop target concludes.
+        landing.forEach { $0.finish() }
+        if dropped, let drop = session.target as? UIDropInteraction { drop.delegate?.dropInteraction(drop, concludeDrop: session) }
         setNeedsFrame()
-        return operation != .cancel && operation != .forbidden
+        return dropped
+    }
+
+    /// A cancelled drag's items animate back: the source's delegate picks each one's preview
+    /// (the lifted one at the lift's target by default) and hears the animation.
+    private func animateCancel(_ session: DragDropSession) -> [_DragAnimator] {
+        guard let interaction = session.sourceInteraction, let delegate = interaction.delegate else { return [] }
+        return session.items.map { item in
+            if let fallback = session.defaultPreview { _ = delegate.dragInteraction(interaction, previewForCancelling: item, withDefault: fallback) }
+            let animator = _DragAnimator()
+            delegate.dragInteraction(interaction, item: item, willAnimateCancelWith: animator)
+            return animator
+        }
     }
 
     /// Cancels the drag in flight: the target is released, nothing is delivered.
@@ -553,7 +650,10 @@ extension UIKitScene {
         dragSession = nil
         session.target?.sessionDidExit(session)
         session.target?.sessionDidEnd(session)
-        (session.sourceView as? any _DragSourceView ?? session.sourceView?.interactions.compactMap { $0 as? UIDragInteraction }.first)?.dragSessionDidEnd(session, with: .cancel)
+        if let interaction = session.sourceInteraction { interaction.delegate?.dragInteraction(interaction, session: session, willEndWith: .cancel) }
+        let landing = session.isExternal ? [] : animateCancel(session)
+        (session.sourceView as? any _DragSourceView ?? session.sourceInteraction)?.dragSessionDidEnd(session, with: .cancel)
+        landing.forEach { $0.finish() }
         setNeedsFrame()
     }
 
@@ -652,7 +752,41 @@ extension UIDragInteraction: _DragSourceView {
     func dragSessionDidEnd(_ session: DragDropSession, with operation: UIDropOperation) { delegate?.dragInteraction(self, session: session, didEndWith: operation) }
     func dragPreviewView(at point: CGPoint) -> UIView? {
         guard let delegate, let session = UIKitScene.shared.dragSession, let item = session.items.first else { return view }
-        return delegate.dragInteraction(self, previewForLifting: item, session: session)?.view ?? item.previewProvider?()?.view ?? view
+        if let lifted = delegate.dragInteraction(self, previewForLifting: item, session: session) {
+            session.liftedPreview = lifted
+            return lifted.view
+        }
+        return item.previewProvider?()?.view ?? view
+    }
+}
+
+extension DragDropSession {
+    /// The drag interaction the session lifted from, if it came from one.
+    var sourceInteraction: UIDragInteraction? {
+        sourceView?.interactions.compactMap { $0 as? UIDragInteraction }.first
+    }
+
+    /// The preview a cancel or a drop lands with unless a delegate picks another: the lifted
+    /// one (or the lifted view, at its centre in its superview) where the pointer is now.
+    var defaultPreview: UITargetedDragPreview? {
+        let view = liftedPreview?.view ?? preview
+        guard let view else { return nil }
+        let parameters = liftedPreview?.parameters ?? UIDragPreviewParameters()
+        if let liftedPreview { return UITargetedDragPreview(view: view, parameters: parameters, target: liftedPreview.target) }
+        return UITargetedDragPreview(view: view, parameters: parameters)
+    }
+}
+
+extension UIDropInteraction {
+    /// A performed drop's items land: the delegate picks each one's preview and hears the animation.
+    func animateDrop(_ session: DragDropSession) -> [_DragAnimator] {
+        guard let delegate else { return [] }
+        return session.items.map { item in
+            if let fallback = session.defaultPreview { _ = delegate.dropInteraction(self, previewForDropping: item, withDefault: fallback) }
+            let animator = _DragAnimator()
+            delegate.dropInteraction(self, item: item, willAnimateDropWith: animator)
+            return animator
+        }
     }
 }
 
