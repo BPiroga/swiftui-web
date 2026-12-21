@@ -376,6 +376,27 @@ public struct ScrollTarget {
     }
 }
 
+extension ScrollTarget: Hashable {
+    public static func == (lhs: ScrollTarget, rhs: ScrollTarget) -> Bool { lhs.rect == rhs.rect && lhs.anchor == rhs.anchor }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rect.origin.x)
+        hasher.combine(rect.origin.y)
+        hasher.combine(rect.size.width)
+        hasher.combine(rect.size.height)
+        hasher.combine(anchor)
+    }
+}
+
+/// How a scroll view adjusts its content offset when its content changes size: automatically, to
+/// keep what is on screen in place, or not at all.
+public struct ScrollContentOffsetAdjustmentBehavior: Hashable, Sendable {
+    package let adjusts: Bool
+    /// The scroll view adjusts its offset as it sees fit.
+    public static var automatic: ScrollContentOffsetAdjustmentBehavior { ScrollContentOffsetAdjustmentBehavior(adjusts: true) }
+    /// The scroll view keeps its offset.
+    public static var disabled: ScrollContentOffsetAdjustmentBehavior { ScrollContentOffsetAdjustmentBehavior(adjusts: false) }
+}
+
 /// The context in which a scroll target behavior updates its scroll target.
 @dynamicMemberLookup
 public struct ScrollTargetBehaviorContext {

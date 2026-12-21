@@ -99,11 +99,20 @@ public struct PeriodicTimelineSchedule: TimelineSchedule, Sendable {
 
 /// A schedule for updating a timeline view at the start of every minute.
 public struct EveryMinuteTimelineSchedule: TimelineSchedule, Sendable {
+    /// The dates of the schedule: the start of the minute holding the start date, then the
+    /// start of every minute after it.
+    public struct Entries: Sequence, IteratorProtocol, Sendable {
+        package var next_: Date
+        public mutating func next() -> Date? {
+            defer { next_ = next_.addingTimeInterval(60) }
+            return next_
+        }
+    }
+
     public init() {}
-    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> PeriodicTimelineSchedule.Entries {
+    public func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
         let seconds = startDate.timeIntervalSinceReferenceDate
-        let minuteStart = Date(timeIntervalSinceReferenceDate: (seconds / 60).rounded(.down) * 60)
-        return PeriodicTimelineSchedule.Entries(next_: minuteStart, interval: 60)
+        return Entries(next_: Date(timeIntervalSinceReferenceDate: (seconds / 60).rounded(.down) * 60))
     }
 }
 

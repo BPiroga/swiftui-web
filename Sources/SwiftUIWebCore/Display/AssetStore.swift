@@ -62,6 +62,16 @@ extension EnvironmentValues {
 /// `preferredColorScheme`: records the preference on the runtime, which applies it to the root
 /// environment (the whole window, as on macOS), or on the presentation it sits in (a sheet or
 /// popover with its own appearance).
+/// The preference a view's preferred colour scheme sets for its presentation; the scheme nearest
+/// the root wins.
+public struct PreferredColorSchemeKey: PreferenceKey {
+    public typealias Value = ColorScheme?
+    public static var defaultValue: ColorScheme? { nil }
+    public static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) {
+        if value == nil { value = nextValue() }
+    }
+}
+
 public struct _PreferredColorSchemeModifier: Equatable {
     package let scheme: ColorScheme?
     package init(scheme: ColorScheme?) { self.scheme = scheme }

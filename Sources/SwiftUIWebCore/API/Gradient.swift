@@ -456,6 +456,15 @@ public struct MeshGradient: ShapeStyle, Sendable {
             self.bottomLeadingControlPoint = bottomLeadingControlPoint
             self.bottomTrailingControlPoint = bottomTrailingControlPoint
         }
+
+        /// A point with its four edge control points; the corner control points sit at the point.
+        public init(position: SIMD2<Float>, leadingControlPoint: SIMD2<Float>, topControlPoint: SIMD2<Float>, trailingControlPoint: SIMD2<Float>,
+                    bottomControlPoint: SIMD2<Float>) {
+            self.init(position: position, leadingControlPoint: leadingControlPoint, topControlPoint: topControlPoint,
+                      trailingControlPoint: trailingControlPoint, bottomControlPoint: bottomControlPoint,
+                      topLeadingControlPoint: position, topTrailingControlPoint: position, bottomLeadingControlPoint: position,
+                      bottomTrailingControlPoint: position)
+        }
     }
 
     /// The grid's locations: plain points (control points derived from the neighbours) or Bézier points.
@@ -470,6 +479,8 @@ public struct MeshGradient: ShapeStyle, Sendable {
     public struct Colors: Equatable, Sendable {
         package let colors: [Color]
         public static func colors(_ colors: [Color]) -> Colors { Colors(colors: colors) }
+        /// Colours already resolved.
+        public static func resolvedColors(_ colors: [Color.Resolved]) -> Colors { Colors(colors: colors.map(Color.init)) }
     }
 
     public var width: Int
@@ -497,7 +508,21 @@ public struct MeshGradient: ShapeStyle, Sendable {
     public init(width: Int, height: Int, bezierPoints: [BezierPoint], colors: [Color], background: Color = .clear, smoothsColors: Bool = true, colorSpace: Gradient.ColorSpace = .device) {
         self.init(width: width, height: height, locations: .bezierPoints(bezierPoints), colors: .colors(colors), background: background, smoothsColors: smoothsColors, colorSpace: colorSpace)
     }
+
+    public init(width: Int, height: Int, points: [SIMD2<Float>], resolvedColors: [Color.Resolved], background: Color = .clear, smoothsColors: Bool = true,
+                colorSpace: Gradient.ColorSpace = .device) {
+        self.init(width: width, height: height, locations: .points(points), colors: .resolvedColors(resolvedColors), background: background,
+                  smoothsColors: smoothsColors, colorSpace: colorSpace)
+    }
+
+    public init(width: Int, height: Int, bezierPoints: [BezierPoint], resolvedColors: [Color.Resolved], background: Color = .clear, smoothsColors: Bool = true,
+                colorSpace: Gradient.ColorSpace = .device) {
+        self.init(width: width, height: height, locations: .bezierPoints(bezierPoints), colors: .resolvedColors(resolvedColors), background: background,
+                  smoothsColors: smoothsColors, colorSpace: colorSpace)
+    }
 }
+
+extension MeshGradient: Equatable {}
 
 extension MeshGradient: _GradientStyle {
     @MainActor package func description(in environment: EnvironmentValues, alpha: Double) -> MeshDescription {
