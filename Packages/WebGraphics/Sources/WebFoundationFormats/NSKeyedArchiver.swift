@@ -280,7 +280,7 @@ public final class NSKeyedUnarchiver: NSCoder {
     /// The root object of `data`, of class `cls`, or nil when the archive's root is nil.
     public class func unarchivedObject<DecodedObjectType>(ofClass cls: DecodedObjectType.Type, from data: Data) throws -> DecodedObjectType? {
         try unarchivedObject(ofClasses: [cls], from: data).map { object in
-            guard let typed = object as? DecodedObjectType else {
+            guard let typed = object as? DecodedObjectType ?? NSNumber._archived(object) as? DecodedObjectType else {
                 throw _coderError(_coderReadCorruptError, "value for key 'root' was of unexpected class '\(_typeName(type(of: object), qualified: false))'")
             }
             return typed

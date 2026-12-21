@@ -58,6 +58,17 @@ final class ArchivedNote: NSObject, NSCoding {
     }
 }
 
+/// A number kept as an object, as an `NSCoding` class keeps one, read back as an `NSNumber`.
+final class NumberBox: NSObject, NSCoding {
+    let number: NSNumber?
+    init(_ number: NSNumber?) { self.number = number; super.init() }
+    func encode(with coder: NSCoder) { coder.encode(number, forKey: "number") }
+    init?(coder: NSCoder) {
+        number = coder.decodeObject(of: NSNumber.self, forKey: "number")
+        super.init()
+    }
+}
+
 @Suite struct KeyedArchiverTests {
     let note = ArchivedNote(title: "Groceries", count: 3, pinned: true, ratio: 0.75, tags: ["home", "é"],
                             created: Date(timeIntervalSinceReferenceDate: 1000), sizes: ["milk": 2],
@@ -157,6 +168,20 @@ final class ArchivedNote: NSObject, NSCoding {
         #expect(dictionary?["tags"] as? [String] == ["a", "b"])
         #expect(dictionary?["year"] as? Int == 1815)
         #expect(dictionary?["when"] as? Date == Date(timeIntervalSinceReferenceDate: 0))
+    }
+
+    /// What a keychain wrapper keeps (SwiftKeychainWrapper's integers and doubles): a number,
+    /// handed over as an `NSCoding` value and read back as a number.
+    @Test func numbersAreCodingValuesAndReadBackAsNumbers() throws {
+        let stored: any NSCoding = NSNumber(value: 42)
+        let data = try NSKeyedArchiver.archivedData(withRootObject: stored, requiringSecureCoding: true)
+        #expect(try NSKeyedUnarchiver.unarchivedObject(ofClass: NSNumber.self, from: data)?.intValue == 42)
+        let half = try NSKeyedArchiver.archivedData(withRootObject: NSNumber(value: 0.5), requiringSecureCoding: true)
+        #expect(try NSKeyedUnarchiver.unarchivedObject(ofClass: NSNumber.self, from: half)?.doubleValue == 0.5)
+        let flag = try NSKeyedArchiver.archivedData(withRootObject: NSNumber(value: true), requiringSecureCoding: true)
+        #expect(try NSKeyedUnarchiver.unarchivedObject(ofClass: NSNumber.self, from: flag)?.boolValue == true)
+        let box = try NSKeyedArchiver.archivedData(withRootObject: NumberBox(NSNumber(value: -7)), requiringSecureCoding: false)
+        #expect((try unarchived(box) as? NumberBox)?.number?.intValue == -7)
     }
 
     @Test func dataThatIsNoArchiveThrows() {
