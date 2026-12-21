@@ -35,7 +35,10 @@ public struct AxisMarkValues: Sendable {
     public static func values<V: Plottable>(_ values: [V]) -> AxisMarkValues {
         AxisMarkValues(kind: .values(values.map { $0.primitivePlottable._plotValue }))
     }
-    public static func stride(by step: Double) -> AxisMarkValues { AxisMarkValues(kind: .strideBy(step)) }
+    /// Values every `step` apart (rounding the bounds is accepted; the domain's ends are kept).
+    public static func stride(by step: Double, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> AxisMarkValues {
+        AxisMarkValues(kind: .strideBy(step))
+    }
     public static func stride(by component: Calendar.Component, count: Int = 1, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil, calendar: Calendar? = nil) -> AxisMarkValues {
         AxisMarkValues(kind: .strideCalendar(component, count))
     }
@@ -77,11 +80,21 @@ public struct AxisGridLine: AxisMark {
 }
 
 public struct AxisTick: AxisMark {
-    public enum Length: Sendable { case automatic, label, longestLabel, fixed(CGFloat) }
+    /// How long a tick is: automatic, to its label or the longest label (and further), or fixed.
+    public struct Length: Hashable, Sendable {
+        package enum Kind: Hashable, Sendable { case automatic, label(CGFloat), longestLabel(CGFloat), fixed(CGFloat) }
+        package let kind: Kind
+        public static var automatic: Length { Length(kind: .automatic) }
+        public static var label: Length { Length(kind: .label(0)) }
+        public static var longestLabel: Length { Length(kind: .longestLabel(0)) }
+        public static func label(extendPastBy length: CGFloat) -> Length { Length(kind: .label(length)) }
+        public static func longestLabel(extendPastBy length: CGFloat) -> Length { Length(kind: .longestLabel(length)) }
+        package static func fixed(_ length: CGFloat) -> Length { Length(kind: .fixed(length)) }
+    }
     public let _part: _AxisPart
     public init(centered: Bool? = nil, length: Length = .automatic, stroke: StrokeStyle? = nil) {
         var part = _AxisPart(kind: .tick); part.stroke = stroke; part.centered = centered ?? false
-        if case .fixed(let l) = length { part.length = l }
+        if case .fixed(let l) = length.kind { part.length = l }
         _part = part
     }
     public init(centered: Bool? = nil, length: CGFloat, stroke: StrokeStyle? = nil) {
@@ -91,27 +104,48 @@ public struct AxisTick: AxisMark {
 
 /// What a label does when it would collide with its neighbour (accepted; labels that would
 /// overlap the plot's end are dropped, as Swift Charts does).
-public enum AxisValueLabelCollisionResolution: Hashable, Sendable {
-    case automatic, greedy, disabled, truncate
+public struct AxisValueLabelCollisionResolution: Hashable, Sendable {
+    package enum Kind: Hashable, Sendable { case automatic, greedy(priority: Double, minimumSpacing: CGFloat?), disabled, truncate }
+    package let kind: Kind
+    public static var automatic: Self { Self(kind: .automatic) }
+    public static var greedy: Self { Self(kind: .greedy(priority: 0, minimumSpacing: nil)) }
+    /// Greedy, with labels of higher priority placed first and at least `minimumSpacing` apart.
+    public static func greedy(priority: Double = 0, minimumSpacing: CGFloat? = nil) -> Self {
+        Self(kind: .greedy(priority: priority, minimumSpacing: minimumSpacing))
+    }
+    public static var disabled: Self { Self(kind: .disabled) }
+    public static var truncate: Self { Self(kind: .truncate) }
 }
 
 public struct AxisValueLabel: AxisMark {
     public let _part: _AxisPart
 
+    /// Labels showing each value as the axis formats it. The multi-line alignment, offset,
+    /// orientation and spacing are accepted; labels draw horizontally beside their marks.
     public init(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
-                offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .horizontal, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-        var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false; part.collisionResolution = collisionResolution; _part = part
+                offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
+        _part = Self.part(centered, anchor, collisionResolution)
     }
 
     /// A label with a fixed text for every value.
-    public init(_ text: String, centered: Bool? = nil, anchor: UnitPoint? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic) {
-        var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false; part.format = { _ in text }; _part = part
+    public init(_ key: LocalizedStringKey, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
+                offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
+        let text = Text(key).resolvedString
+        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ label: S, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
+                                   offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
+        let text = String(label)
+        var part = Self.part(centered, anchor, collisionResolution); part.format = { _ in text }; _part = part
     }
 
     /// A label formatted with a format style (dates and numbers).
-    public init<F: FormatStyle>(format: F, centered: Bool? = nil, anchor: UnitPoint? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic)
+    public init<F: FormatStyle>(format: F, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
+                                offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil)
         where F.FormatInput: Plottable, F.FormatOutput == String {
-        var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false
+        var part = Self.part(centered, anchor, collisionResolution)
         part.format = { value in
             if let typed = _plottable(F.FormatInput.self, from: value) { return format.format(typed) }
             return value.label
@@ -120,11 +154,18 @@ public struct AxisValueLabel: AxisMark {
     }
 
     /// A label with custom content.
-    public init<V: View>(centered: Bool? = nil, anchor: UnitPoint? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, @ViewBuilder content: () -> V) {
-        var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false
+    public init<V: View>(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic,
+                         offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil,
+                         @ViewBuilder content: () -> V) {
+        var part = Self.part(centered, anchor, collisionResolution)
         let view = AnyView(content())
         part.content = { _ in view }
         _part = part
+    }
+
+    private static func part(_ centered: Bool?, _ anchor: UnitPoint?, _ collisionResolution: AxisValueLabelCollisionResolution) -> _AxisPart {
+        var part = _AxisPart(kind: .label); part.anchor = anchor; part.centered = centered ?? false; part.collisionResolution = collisionResolution
+        return part
     }
 }
 
@@ -149,7 +190,17 @@ extension AxisMark {
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> _ModifiedAxisMark { _ModifiedAxisMark(_part: _part) }
 }
 
-public enum AxisValueLabelOrientation: Hashable, Sendable { case horizontal, vertical, verticalReversed }
+/// Which way a label's text runs.
+public struct AxisValueLabelOrientation: Hashable, Sendable {
+    package enum Kind: Hashable, Sendable { case automatic, horizontal, vertical, verticalReversed }
+    package let kind: Kind
+    public static var automatic: Self { Self(kind: .automatic) }
+    public static var horizontal: Self { Self(kind: .horizontal) }
+    /// Reading top down.
+    public static var vertical: Self { Self(kind: .vertical) }
+    /// Reading bottom up.
+    public static var verticalReversed: Self { Self(kind: .verticalReversed) }
+}
 
 /// Converts a scale's value back to a plottable type (for formatted labels).
 func _plottable<P: Plottable>(_ type: P.Type, from value: _PlotValue) -> P? {
@@ -174,17 +225,23 @@ public protocol AxisContent {
 
 @resultBuilder
 public struct AxisContentBuilder {
-    public static func buildBlock(_ marks: AxisMarks...) -> [AxisMarks] { marks }
-    public static func buildBlock<C: AxisContent>(_ content: C) -> [AxisMarks] { content._axisMarks }
+    public static func buildExpression<C: AxisContent>(_ content: C) -> [AxisMarks] { content._axisMarks }
+    public static func buildBlock() -> [AxisMarks] { [] }
+    public static func buildBlock(_ parts: [AxisMarks]...) -> [AxisMarks] { parts.flatMap { $0 } }
     public static func buildOptional(_ marks: [AxisMarks]?) -> [AxisMarks] { marks ?? [] }
+    public static func buildIf(_ marks: [AxisMarks]?) -> [AxisMarks] { marks ?? [] }
     public static func buildEither(first: [AxisMarks]) -> [AxisMarks] { first }
     public static func buildEither(second: [AxisMarks]) -> [AxisMarks] { second }
+    public static func buildArray(_ parts: [[AxisMarks]]) -> [AxisMarks] { parts.flatMap { $0 } }
+    public static func buildLimitedAvailability(_ marks: [AxisMarks]) -> [AxisMarks] { marks }
 }
 
 @resultBuilder
 public struct AxisMarkBuilder {
+    public static func buildBlock() -> [any AxisMark] { [] }
     public static func buildBlock(_ parts: [any AxisMark]...) -> [any AxisMark] { parts.flatMap { $0 } }
     public static func buildOptional(_ parts: [any AxisMark]?) -> [any AxisMark] { parts ?? [] }
+    public static func buildIf(_ parts: [any AxisMark]?) -> [any AxisMark] { parts ?? [] }
     public static func buildEither(first: [any AxisMark]) -> [any AxisMark] { first }
     public static func buildEither(second: [any AxisMark]) -> [any AxisMark] { second }
     public static func buildArray(_ parts: [[any AxisMark]]) -> [any AxisMark] { parts.flatMap { $0 } }
