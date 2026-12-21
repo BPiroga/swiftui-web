@@ -508,7 +508,7 @@ struct _ChartPainter {
         else if r.xStart != nil, r.xEnd != nil, r.yStart != nil, r.yEnd != nil {
             // A rectangle between four values.
             guard let x0 = geometry.x(model, r.xStart!), let x1 = geometry.x(model, r.xEnd!), let y0 = geometry.y(model, r.yStart!), let y1 = geometry.y(model, r.yEnd!) else { return nil }
-            let rect = CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height)
+            let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
             return rect
         }
@@ -523,7 +523,7 @@ struct _ChartPainter {
                 guard let a = geometry.y(model, s), let b = geometry.y(model, e) else { return nil }
                 y0 = a; y1 = b
             }
-            let rect = CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height)
+            let rect = r.edges.applied(to: CGRect(x: min(x0, x1), y: min(y0, y1), width: abs(x1 - x0), height: abs(y1 - y0)).offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r) { ctx in ctx.fill(r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: r.cornerRadius) : Path(rect), with: shading(r)) }
             return rect
         }
@@ -531,8 +531,13 @@ struct _ChartPainter {
         else { horizontalBand = true }
         if horizontalBand, let xv = xValue {
             guard let (x0, x1) = geometry.bandExtent(model.x, along: plot.width, start: plot.minX, value: xv, dimension: r.width, inside: false, records: model.records, axis: .horizontal) else { return nil }
-            let yStart = r.yStart.flatMap { geometry.y(model, $0) } ?? geometry.y(model, .number(0)) ?? plot.maxY
-            let yEnd = (r.yEnd ?? r.y).flatMap { geometry.y(model, $0) } ?? plot.minY
+            var yStart = r.yStart.flatMap { geometry.y(model, $0) } ?? geometry.y(model, .number(0)) ?? plot.maxY
+            var yEnd = (r.yEnd ?? r.y).flatMap { geometry.y(model, $0) } ?? plot.minY
+            // A bar between heights given in points: from the plot's bottom edge and top unless set.
+            if r.pointStart != nil || r.pointEnd != nil {
+                yStart = r.pointStart.map { plot.minY + $0 } ?? plot.maxY
+                yEnd = r.pointEnd.map { plot.minY + $0 } ?? plot.minY
+            }
             rect = CGRect(x: x0, y: min(yStart, yEnd), width: x1 - x0, height: abs(yEnd - yStart))
             // The band may be dodged into sub-bands.
             if let dodge = r.dodge, !model.y.isNominal {
@@ -542,12 +547,17 @@ struct _ChartPainter {
                     rect = CGRect(x: rect.minX + CGFloat(index) * w, y: rect.minY, width: w, height: rect.height)
                 }
             }
-            rect = rect.offsetBy(dx: r.offset.width, dy: r.offset.height)
+            rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r) { ctx in ctx.fill(barPath(rect, radius: r.cornerRadius, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
         } else if let yv = yValue {
             guard let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical).map({ ($0.0, $0.1) }) else { return nil }
-            let xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX
-            let xEnd = (r.xEnd ?? r.x).flatMap { geometry.x(model, $0) } ?? plot.maxX
+            var xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX
+            var xEnd = (r.xEnd ?? r.x).flatMap { geometry.x(model, $0) } ?? plot.maxX
+            // A bar between points from the plot's leading edge: its whole width unless set.
+            if r.pointStart != nil || r.pointEnd != nil {
+                xStart = r.pointStart.map { plot.minX + $0 } ?? plot.minX
+                xEnd = r.pointEnd.map { plot.minX + $0 } ?? plot.maxX
+            }
             rect = CGRect(x: min(xStart, xEnd), y: min(y0, y1), width: abs(xEnd - xStart), height: abs(y1 - y0))
             if let dodge = r.dodge {
                 let dodges = dodgeValues(for: r)
@@ -556,7 +566,7 @@ struct _ChartPainter {
                     rect = CGRect(x: rect.minX, y: rect.minY + CGFloat(index) * h, width: rect.width, height: h)
                 }
             }
-            rect = rect.offsetBy(dx: r.offset.width, dy: r.offset.height)
+            rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
             withOpacity(r) { ctx in ctx.fill(barPath(rect, radius: r.cornerRadius, towards: xEnd >= xStart ? .trailing : .leading), with: shading(r)) }
         } else {
             return nil
