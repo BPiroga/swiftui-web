@@ -231,6 +231,9 @@ final class MenuPanelController: UIViewController {
     let onAction: ((UIAction) -> Void)?
     /// What a tap on the preview runs once the menu has closed (a context menu's commit).
     var onPreviewTap: (() -> Void)?
+    /// What runs when the menu closes with no action chosen and no preview tapped: a tap
+    /// outside it, or the app's `dismissMenu()` (a context menu's end).
+    var onClose: (() -> Void)?
     /// Takes the taps on the preview, over it (the preview's own views get none, as on iOS).
     private var previewTarget: MenuPreviewTapTarget?
     /// The edit menu's bar instead of a card.
@@ -305,11 +308,13 @@ final class MenuPanelController: UIViewController {
     func commitPreview() {
         guard let commit = onPreviewTap else { return }
         onPreviewTap = nil
+        onClose = nil
         dismiss(animated: false) { commit() }
     }
 
     /// An action chosen: the menu closes, the handler and the presenter's callback run.
     func choose(_ action: UIAction) {
+        onClose = nil
         onAction?(action)
         dismiss(animated: false) { action.perform(sender: self.source) }
     }
@@ -318,6 +323,9 @@ final class MenuPanelController: UIViewController {
         super.viewDidDisappear(animated)
         preview?.removeFromSuperview()
         previewTarget?.removeFromSuperview()
+        let close = onClose
+        onClose = nil
+        close?()
     }
 }
 
@@ -696,8 +704,16 @@ public final class UIContextMenuInteraction: UIInteraction {
     public func location(in view: UIView?) -> CGPoint { lastLocation }
     private var lastLocation = CGPoint.zero
 
-    /// Dismisses the interaction's menu, if shown.
-    public func dismissMenu() { presented?.dismiss(animated: false); presented = nil }
+    /// Dismisses the interaction's menu, if shown, and tells the delegate the menu ended, as a
+    /// tap outside it does.
+    public func dismissMenu() {
+        guard let panel = presented else { return }
+        presented = nil
+        let close = panel.onClose
+        panel.onClose = nil
+        panel.dismiss(animated: false)
+        close?()
+    }
     private weak var presented: MenuPanelController?
 
     func present(_ configuration: UIContextMenuConfiguration, from owner: UIView, at location: CGPoint) {
@@ -720,6 +736,7 @@ public final class UIContextMenuInteraction: UIInteraction {
             commit.run()
         })
         presented = owner.window?.rootViewController?.topmostPresented as? MenuPanelController
+        presented?.onClose = { [weak self] in self?.end(configuration, previewController: previewController) }
         display.run()
     }
 

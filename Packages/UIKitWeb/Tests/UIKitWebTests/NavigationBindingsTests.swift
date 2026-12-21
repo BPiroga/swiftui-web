@@ -140,7 +140,7 @@ extension UIMutableTraits {
         field.selectedTextRange = field.textRange(from: from, to: to)
     }
 
-    final class Delegate: UITextFieldDelegate {
+    final class Delegate: NSObject, UITextFieldDelegate {
         var selectionChanges = 0
         func textFieldDidChangeSelection(_ textField: UITextField) { selectionChanges += 1 }
     }
