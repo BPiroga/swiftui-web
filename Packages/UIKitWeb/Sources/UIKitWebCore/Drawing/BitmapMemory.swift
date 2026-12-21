@@ -100,6 +100,24 @@ struct _BitmapMemory: @unchecked Sendable {
     /// The device pixels a user-space rectangle covers through `transform` (columns and rows
     /// whose centres fall inside it, clamped to the memory), or nil when the transform turns
     /// or skews: only axis-aligned painting reaches memory.
+    /// The paintable pixels after clipping to `path` (in device pixels, rows from the top of
+    /// the memory) within an earlier clip: a pixel stays when its centre is inside the path by
+    /// its fill rule and the earlier clip left it, as CoreGraphics intersects clips.
+    func clipMask(_ path: Path, evenOdd: Bool, within previous: [Bool]?) -> [Bool] {
+        var mask = [Bool](repeating: false, count: width * height)
+        let bounds = path.boundingRect
+        guard !bounds.isNull, !bounds.isEmpty else { return mask }
+        let x0 = max(0, Int((bounds.minX - 0.5).rounded(.up))), x1 = min(width, Int((bounds.maxX - 0.5).rounded(.up)))
+        let y0 = max(0, Int((bounds.minY - 0.5).rounded(.up))), y1 = min(height, Int((bounds.maxY - 0.5).rounded(.up)))
+        guard x0 < x1, y0 < y1 else { return mask }
+        for y in y0..<y1 {
+            for x in x0..<x1 where previous?[y * width + x] ?? true {
+                mask[y * width + x] = path.contains(CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5), eoFill: evenOdd)
+            }
+        }
+        return mask
+    }
+
     func pixelRange(of rect: CGRect, transform: CGAffineTransform) -> (columns: Range<Int>, rows: Range<Int>)? {
         guard transform.b == 0, transform.c == 0, !rect.isNull, !rect.isEmpty else { return nil }
         let device = rect.applying(transform).standardized
@@ -111,13 +129,13 @@ struct _BitmapMemory: @unchecked Sendable {
 
     /// Fills a user-space rectangle with a colour (straight alpha), over what is there or, with
     /// `copy`, in its place (clearing).
-    func fill(_ rect: CGRect, transform: CGAffineTransform, color: RGBA, copy: Bool) {
+    func fill(_ rect: CGRect, transform: CGAffineTransform, color: RGBA, copy: Bool, clip: [Bool]? = nil) {
         guard let range = pixelRange(of: rect, transform: transform) else { return }
         let a = max(0, min(1, color.alpha))
         func channel(_ v: Double) -> UInt8 { UInt8((max(0, min(1, v)) * a * 255).rounded()) }
         let source = (channel(color.red), channel(color.green), channel(color.blue), UInt8((a * 255).rounded()))
         for y in range.rows {
-            for x in range.columns { composite(x: x, y: y, source, copy: copy) }
+            for x in range.columns where clip?[y * width + x] ?? true { composite(x: x, y: y, source, copy: copy) }
         }
     }
 

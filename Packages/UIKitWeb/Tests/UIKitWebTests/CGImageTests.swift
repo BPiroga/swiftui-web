@@ -302,6 +302,47 @@ import Foundation
         #expect(faint == [128, 128, 128, 128])
     }
 
+    /// Painting into caller memory keeps inside the clip: rectangles fill and clear, and
+    /// images draw, only where a pixel's centre is inside every clip since the state was
+    /// saved; restoring the state lifts the clip.
+    @Test func callerMemoryPaintsInsideTheClip() throws {
+        let red: [UInt8] = [255, 0, 0, 255], clear: [UInt8] = [0, 0, 0, 0]
+        var bytes = [UInt8](repeating: 0, count: 2 * 2 * 4)
+        try bytes.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 2, height: 2))
+            ctx.saveGState()
+            ctx.clip(to: CGRect(x: 0, y: 0, width: 1, height: 2))   // the left column
+            ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+            ctx.restoreGState()
+        }
+        #expect(bytes == red + clear + red + clear)
+
+        // Clips intersect: the left column, then the bottom row, leave the bottom-left pixel.
+        var corner = [UInt8](repeating: 0, count: 2 * 2 * 4)
+        try corner.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 2, height: 2))
+            ctx.clip(to: CGRect(x: 0, y: 0, width: 1, height: 2))
+            ctx.clip(to: CGRect(x: 0, y: 0, width: 2, height: 1))
+            ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        #expect(corner == clear + clear + red + clear)
+
+        // An image drawn inside a clip to the right column.
+        let pixels = try #require(CGDataProvider(data: Data(red + red + red + red)))
+        let solid = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
+                                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
+                                         provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        var drawn = [UInt8](repeating: 0, count: 2 * 2 * 4)
+        try drawn.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 2, height: 2))
+            ctx.clip(to: CGRect(x: 1, y: 0, width: 1, height: 2))
+            ctx.draw(solid, in: CGRect(x: 0, y: 0, width: 2, height: 2))
+        }
+        #expect(drawn == clear + red + clear + red)
+    }
+
     /// Caller memory in CoreGraphics's other layouts: BGRA (32-bit little-endian, alpha first),
     /// skipped alpha, an 8-bit grey and an 8-bit alpha; straight alpha is refused, as
     /// CoreGraphics refuses it.

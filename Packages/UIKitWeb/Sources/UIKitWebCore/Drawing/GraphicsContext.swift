@@ -23,6 +23,9 @@ public final class UIGraphicsRecordingContext {
         var shadow: (color: RGBA, radius: CGFloat, offset: CGSize)?
         /// The display list's blend mode for what follows; nil composites normally.
         var blend: BlendMode?
+        /// For a context over caller memory: which of its pixels the clip leaves paintable
+        /// (row-major, a pixel paints when its centre is inside every clip); nil when unclipped.
+        var memoryClip: [Bool]?
     }
 
     /// The recorded commands (absolute coordinates through the origin the context was made for).
@@ -85,6 +88,8 @@ public final class UIGraphicsRecordingContext {
     private var clipStack: [Int] = []
 
     public var ctm: CGAffineTransform { state.ctm }
+    /// The pixels of the caller's memory the clip leaves paintable (nil when unclipped).
+    var memoryClip: [Bool]? { state.memoryClip }
     public func translateBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(translationX: x, y: y).concatenating(state.ctm) }
     public func scaleBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(scaleX: x, y: y).concatenating(state.ctm) }
     public func rotate(by angle: CGFloat) { state.ctm = CGAffineTransform(rotationAngle: angle).concatenating(state.ctm) }
@@ -226,7 +231,8 @@ public final class UIGraphicsRecordingContext {
 
     public func fill(_ rect: CGRect) {
         if let bitmapMemory {
-            bitmapMemory.fill(rect, transform: state.ctm, color: state.fill.multiplyingAlpha(by: Double(state.alpha)), copy: false)
+            bitmapMemory.fill(rect, transform: state.ctm, color: state.fill.multiplyingAlpha(by: Double(state.alpha)), copy: false,
+                              clip: state.memoryClip)
             return
         }
         paintFill(Path(rect), evenOdd: false, alpha: 1)
@@ -254,7 +260,8 @@ public final class UIGraphicsRecordingContext {
     /// goes, and what lies beneath the view shows.
     public func clear(_ rect: CGRect) {
         if let bitmapMemory {
-            bitmapMemory.fill(rect, transform: state.ctm, color: RGBA(red: 0, green: 0, blue: 0, alpha: 0), copy: true)
+            bitmapMemory.fill(rect, transform: state.ctm, color: RGBA(red: 0, green: 0, blue: 0, alpha: 0), copy: true,
+                              clip: state.memoryClip)
             return
         }
         let previous = state.blend
@@ -275,6 +282,9 @@ public final class UIGraphicsRecordingContext {
     public func clip(to rects: [CGRect]) { clip(to: Path { for rect in rects { $0.addRect(rect) } }, evenOdd: false) }
 
     func clip(to path: Path, evenOdd: Bool) {
+        if let bitmapMemory {
+            state.memoryClip = bitmapMemory.clipMask(path.applying(state.ctm), evenOdd: evenOdd, within: state.memoryClip)
+        }
         commands.append(.save)
         commands.append(.clipPath(path.applying(state.ctm), eoFill: evenOdd))
         clipsInState += 1

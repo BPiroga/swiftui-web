@@ -45,6 +45,7 @@ extension UIGraphicsRecordingContext {
         let pixels = bitmap.pixels, rowLength = bitmap.width
         let inverse = transform.inverted()
         let opacity = max(0, min(1, Double(currentAlpha)))
+        let clip = memoryClip
         typealias Texel = (Double, Double, Double, Double)
         func texel(_ x: Int, _ y: Int) -> Texel {
             let i = ((min(max(y, 0), h - 1) + cropY) * rowLength + min(max(x, 0), w - 1) + cropX) * 4
@@ -55,7 +56,7 @@ extension UIGraphicsRecordingContext {
         }
         func byte(_ v: Double) -> UInt8 { UInt8(max(0, min(255, (v * opacity).rounded()))) }
         for py in range.rows {
-            for px in range.columns {
+            for px in range.columns where clip?[py * memory.width + px] ?? true {
                 let user = CGPoint(x: CGFloat(px) + 0.5, y: CGFloat(py) + 0.5).applying(inverse)
                 let u = Double((user.x - rect.minX) / rect.width) * Double(w)
                 let v = Double((rect.maxY - user.y) / rect.height) * Double(h)
