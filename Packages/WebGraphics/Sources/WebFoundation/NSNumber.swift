@@ -35,6 +35,13 @@ open class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
     public required convenience init(floatLiteral value: Double) { self.init(value: value) }
     public required convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 
+    /// The number a coder wrote with `encode(with:)`.
+    public required convenience init?(coder: NSCoder) {
+        guard let number = coder.decodeObject(forKey: "NS.number").flatMap(NSNumber._archived) else { return nil }
+        self.init(_storage: number.storage)
+    }
+    fileprivate init(_storage: Storage) { storage = _storage }
+
     // An `NSObject` (ObjectBase.swift), so `@objc` members take `NSNumber` and `NSDecimalNumber`
     // (RevenueCat's `pricePerDay`) and `Decimal`, which bridges to it, is representable too.
     public override var description: String { _description }
@@ -70,9 +77,45 @@ public final class NSNumber: _WebObjectBase, Comparable, @unchecked Sendable,
     public convenience init(floatLiteral value: Double) { self.init(value: value) }
     public convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 
+    /// The number a coder wrote with `encode(with:)`.
+    public convenience init?(coder: NSCoder) {
+        guard let number = coder.decodeObject(forKey: "NS.number").flatMap(NSNumber._archived) else { return nil }
+        self.init(_storage: number.storage)
+    }
+    fileprivate init(_storage: Storage) { storage = _storage }
+
     public var description: String { _description }
 }
 #endif
+
+// A number archives as Foundation's does, as a property list number in its own place, and a
+// number is an `NSCoding` value, so an API that stores `NSCoding` objects takes one
+// (SwiftKeychainWrapper's `set(NSNumber(value:), forKey:)`).
+extension NSNumber: NSSecureCoding {
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) {
+        switch storage {
+        case .int(let value): coder.encode(value, forKey: "NS.number")
+        case .uint(let value): coder.encode(value as Any?, forKey: "NS.number")
+        case .double(let value): coder.encode(value, forKey: "NS.number")
+        case .bool(let value): coder.encode(value, forKey: "NS.number")
+        }
+    }
+
+    /// A number a coder or property list holds as a Swift scalar, as the `NSNumber` Foundation
+    /// hands back where an `NSNumber` is asked for.
+    package static func _archived(_ value: Any) -> NSNumber? {
+        switch value {
+        case let number as NSNumber: return number
+        case let flag as Bool: return NSNumber(value: flag)
+        case let integer as Int: return NSNumber(value: integer)
+        case let integer as Int64: return NSNumber(value: integer)
+        case let integer as UInt64: return NSNumber(value: integer)
+        case let number as Double: return NSNumber(value: number)
+        default: return nil
+        }
+    }
+}
 
 extension NSNumber {
     fileprivate var _doubleValue: Double {
