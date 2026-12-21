@@ -182,6 +182,8 @@ public struct _MaskedChartContent<C: ChartContent, M: ChartContent>: ChartConten
 public struct AnyChartContent: ChartContent {
     let collect: @MainActor (inout [_MarkRecord]) -> Void
     @MainActor public init<C: ChartContent>(_ content: C) { collect = { content._collect(into: &$0) } }
+    /// Wraps chart content, as `init(_:)`.
+    @MainActor public init(erasing content: some ChartContent) { self.init(content) }
     public var body: Never { fatalError() }
     @MainActor public func _collect(into records: inout [_MarkRecord]) { collect(&records) }
 }
@@ -325,10 +327,13 @@ public protocol ChartSymbolShape: Shape {
     var perceptualUnitRect: CGRect { get }
     /// The basic symbol this is, if it is one (the legend and the symbol scale draw those).
     var _symbol: _SymbolShape? { get }
+    /// The width of the line the symbol is drawn with, when it is outlined rather than filled.
+    var _strokeWidth: CGFloat? { get }
 }
 
 extension ChartSymbolShape {
     public var _symbol: _SymbolShape? { nil }
+    public var _strokeWidth: CGFloat? { nil }
 }
 
 public struct BasicChartSymbolShape: ChartSymbolShape, Sendable {
@@ -351,13 +356,46 @@ public struct BasicChartSymbolShape: ChartSymbolShape, Sendable {
     public static let plus = BasicChartSymbolShape(_symbol: .plus)
     public static let asterisk = BasicChartSymbolShape(_symbol: .asterisk)
     public static let pentagon = BasicChartSymbolShape(_symbol: .pentagon)
+
+    /// The symbol outlined inside its frame with a line `lineWidth` wide, in place of filled.
+    public func strokeBorder(lineWidth: CGFloat = 1) -> some ChartSymbolShape {
+        _StrokedChartSymbolShape(base: self, lineWidth: lineWidth)
+    }
+}
+
+/// A symbol shape outlined inside its frame (`strokeBorder(lineWidth:)`): its path is the
+/// base shape inset by half the line so the line stays within the symbol's size.
+public struct _StrokedChartSymbolShape: ChartSymbolShape, Sendable {
+    let base: BasicChartSymbolShape
+    let lineWidth: CGFloat
+    public var _strokeWidth: CGFloat? { lineWidth }
+    public var perceptualUnitRect: CGRect { base.perceptualUnitRect }
+    public func path(in rect: CGRect) -> Path {
+        let inset = min(max(lineWidth, 0) / 2, min(rect.width, rect.height) / 2)
+        return base.path(in: rect.insetBy(dx: inset, dy: inset))
+    }
+}
+
+/// A type-erased symbol shape: draws, sizes and outlines as the shape it wraps.
+@frozen public struct AnyChartSymbolShape: ChartSymbolShape, @unchecked Sendable {
+    private let base: any ChartSymbolShape
+    /// Wraps a symbol shape.
+    public init(_ shape: any ChartSymbolShape) { base = (shape as? AnyChartSymbolShape)?.base ?? shape }
+    public typealias AnimatableData = EmptyAnimatableData
+    public func path(in rect: CGRect) -> Path { base.path(in: rect) }
+    public var perceptualUnitRect: CGRect { base.perceptualUnitRect }
+    public var _symbol: _SymbolShape? { base._symbol }
+    public var _strokeWidth: CGFloat? { base._strokeWidth }
 }
 
 /// A symbol drawn by an app's shape: the path for the symbol's frame, scaled from the shape's
 /// perceptual unit rectangle.
 public struct _CustomSymbol {
     package let path: @Sendable (CGRect) -> Path
+    /// The outline's width for a stroked symbol; nil fills the path.
+    package let lineWidth: CGFloat?
     package init<S: ChartSymbolShape>(_ shape: S) {
+        lineWidth = shape._strokeWidth
         let unit = shape.perceptualUnitRect
         path = { rect in
             let w = unit.width > 0 ? rect.width / unit.width : rect.width
