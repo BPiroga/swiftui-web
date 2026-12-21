@@ -105,6 +105,35 @@ extension Path {
         combined(.union, with: other, eoFill: eoFill, otherEOFill: eoFill)
     }
 
+    /// The same area as non-overlapping subpaths that fill alike under either rule: overlaps
+    /// merged, and the holes the fill rule (`eoFill`) leaves cut out.
+    /// Each subpath is combined with the ones before it: by symmetric difference under the
+    /// even-odd rule, by union under non-zero (where an inner subpath wound the other way stays
+    /// filled rather than a hole).
+    public func normalized(eoFill: Bool = true) -> Path {
+        var subpaths: [Path] = []
+        var current = Path()
+        for element in elements {
+            if case .move = element, !current.isEmpty {
+                subpaths.append(current)
+                current = Path()
+            }
+            switch element {
+            case .move(let point): current.move(to: point)
+            case .line(let point): current.addLine(to: point)
+            case .quadCurve(let point, let control): current.addQuadCurve(to: point, control: control)
+            case .curve(let point, let control1, let control2): current.addCurve(to: point, control1: control1, control2: control2)
+            case .closeSubpath: current.closeSubpath()
+            }
+        }
+        if !current.isEmpty { subpaths.append(current) }
+        guard var result = subpaths.first else { return self }
+        for subpath in subpaths.dropFirst() {
+            result = eoFill ? result.symmetricDifference(subpath) : result.union(subpath)
+        }
+        return result
+    }
+
     /// A path covering the area both this path and `other` cover.
     public func intersection(_ other: Path, eoFill: Bool = false) -> Path {
         combined(.intersection, with: other, eoFill: eoFill, otherEOFill: eoFill)
