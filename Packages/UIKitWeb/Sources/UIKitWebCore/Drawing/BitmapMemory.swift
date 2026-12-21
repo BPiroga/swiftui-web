@@ -4,8 +4,10 @@
 // into a buffer to read its pixels back (OscarWeather's radar smoothing). Pixels are kept in
 // the buffer's own layout; what the context paints is composited into them premultiplied.
 
-/// A caller's pixel buffer and its layout.
-struct _BitmapMemory {
+/// A caller's pixel buffer and its layout. Sendable so that a context can be made over it
+/// from any isolation; like a CoreGraphics bitmap context's buffer, the caller keeps it alive
+/// and uses it from one thread at a time.
+struct _BitmapMemory: @unchecked Sendable {
     let base: UnsafeMutableRawPointer
     let width: Int
     let height: Int
