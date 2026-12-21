@@ -43,10 +43,10 @@ import SwiftUIWebCore
 
     @Test func resolvedColoursAnimateInLinearLight() {
         var color = Color.Resolved(red: 1, green: 0, blue: 0, opacity: 1)
-        let black = Color.Resolved(red: 0, green: 0, blue: 0, opacity: 1).animatableData
+        let clear = Color.Resolved(red: 0, green: 0, blue: 0, opacity: 0).animatableData
         var data = color.animatableData
         data.scale(by: 0.5)
-        data += black
+        data += clear
         color.animatableData = data
         #expect(abs(color.linearRed - 0.5) < 0.001)
         #expect(color.red > 0.7)
