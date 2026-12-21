@@ -235,3 +235,25 @@ extension View {
         body(PlaceholderContentView(self)).modifier(_TransactionModifier(transform: transform))
     }
 }
+
+/// A built-in animation's timing as a custom animation (`Animation.base`): the change scaled by
+/// the animation's progress, nil once it has run its course.
+package struct _BuiltinCustomAnimation: CustomAnimation {
+    package let animation: Animation
+
+    package func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        if animation.isFinished(at: time) { return nil }
+        var result = value
+        result.scale(by: animation.value(at: time))
+        return result
+    }
+}
+
+extension Animation {
+    /// The custom animation this animation runs: the one it was made from with
+    /// `Animation(_:)`, or its built-in timing as one.
+    public var base: any CustomAnimation {
+        if case .custom(let box) = curve, delay == 0, speed == 1, repeatCount == 1, !autoreverses { return box.base }
+        return _BuiltinCustomAnimation(animation: self)
+    }
+}
