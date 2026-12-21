@@ -66,6 +66,7 @@ public final class UIKitScene: HostedScene {
         firstResponder = nil
         timers.removeAll()
         animationGroups.removeAll()
+        dragLandings.removeAll()
         decelerating.removeAll()
         displayLinks.removeAll()
         spinners.removeAll()
@@ -327,7 +328,7 @@ public final class UIKitScene: HostedScene {
     // MARK: Frames
 
     public private(set) var needsFrame = false
-    public var isAnimating: Bool { !animationGroups.isEmpty || !decelerating.isEmpty || !spinners.isEmpty || !displayLinks.isEmpty || hostingViewsAnimating }
+    public var isAnimating: Bool { !animationGroups.isEmpty || !dragLandings.isEmpty || !decelerating.isEmpty || !spinners.isEmpty || !displayLinks.isEmpty || hostingViewsAnimating }
     /// The activity indicators animating (Controls/MoreControls.swift); their spokes turn on this clock.
     var spinners: [WeakActivityIndicator] = []
     /// The display links added to the run loop (Layers/CADisplayLink.swift); they tick every frame.
@@ -369,9 +370,10 @@ public final class UIKitScene: HostedScene {
         runTimers(elapsed: elapsed)
         let linked = advanceDisplayLinks(elapsed: elapsed)
         let animating = advanceAnimations(elapsed: elapsed)
+        let landing = advanceDragLandings(elapsed: elapsed)
         let scrolling = advanceScrolling(elapsed: elapsed)
         let spinning = advanceSpinners(elapsed: elapsed)
-        return advanceHostingViews(elapsed: elapsed) || animating || scrolling || spinning || linked
+        return advanceHostingViews(elapsed: elapsed) || animating || landing || scrolling || spinning || linked
     }
 
     /// Turns the animating activity indicators; true while any is on screen.
@@ -391,10 +393,11 @@ public final class UIKitScene: HostedScene {
         runTimers(elapsed: elapsed)
         let linked = advanceDisplayLinks(elapsed: elapsed)
         let animating = advanceAnimations(elapsed: elapsed)
+        let landing = advanceDragLandings(elapsed: elapsed)
         let scrolling = advanceScrolling(elapsed: elapsed)
         let spinning = advanceSpinners(elapsed: elapsed)
         let hosting = advanceHostingViews(elapsed: elapsed)
-        return animating || scrolling || spinning || hosting || linked || !timers.isEmpty
+        return animating || landing || scrolling || spinning || hosting || linked || !timers.isEmpty
     }
     /// The host frame the clocks were last advanced for (`UIKitHostedTree.advanceFrame`).
     private var lastHostFrame: AnyHashable?
@@ -456,6 +459,8 @@ public final class UIKitScene: HostedScene {
 
     /// The drag in flight (Events/DragDrop.swift).
     var dragSession: DragDropSession?
+    /// Dropped and cancelled drags whose previews are still landing (Events/DragDrop.swift).
+    var dragLandings: [DragLanding] = []
 
     public func imageLoadDidFinish() { setNeedsFrame() }
 

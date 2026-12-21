@@ -112,6 +112,8 @@ import UIKit
         weak var container: UIView?
         var events: [String] = []
         var cancelPreview: UITargetedDragPreview?
+        /// Whether a cancel fades the card out where it was let go (no preview).
+        var cancelsToNothing = false
         func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
             [DragDropTests.textItem("card")]
         }
@@ -134,7 +136,8 @@ import UIKit
         }
         func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, willEndWith operation: UIDropOperation) { events.append("will end \(operation.rawValue)") }
         func dragInteraction(_ interaction: UIDragInteraction, previewForCancelling item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? {
-            let landed = defaultPreview.retargetedPreview(with: UIDragPreviewTarget(container: container!, center: CGPoint(x: 10, y: 10)))
+            guard !cancelsToNothing else { return nil }
+            let landed = defaultPreview.retargetedPreview(with: UIDragPreviewTarget(container: container!, center: CGPoint(x: 10, y: 10), transform: CGAffineTransform(scaleX: 0.5, y: 0.5)))
             cancelPreview = landed
             return landed
         }
@@ -147,11 +150,14 @@ import UIKit
 
     final class LandingTarget: NSObject, UIDropInteractionDelegate {
         var events: [String] = []
+        /// Where a drop lands the card instead of fading it (nil keeps the default).
+        weak var landingContainer: UIView?
         func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession) -> UIDropProposal { UIDropProposal(operation: .move) }
         func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) { events.append("perform") }
         func dropInteraction(_ interaction: UIDropInteraction, previewForDropping item: UIDragItem, withDefault defaultPreview: UITargetedDragPreview) -> UITargetedDragPreview? {
             events.append("preview \(defaultPreview.size == CGSize(width: 80, height: 40))")
-            return defaultPreview
+            guard let landingContainer else { return defaultPreview }
+            return defaultPreview.retargetedPreview(with: UIDragPreviewTarget(container: landingContainer, center: CGPoint(x: 140, y: 75)))
         }
         func dropInteraction(_ interaction: UIDropInteraction, item: UIDragItem, willAnimateDropWith animator: any UIDragAnimating) {
             animator.addAnimations { [self] in events.append("animate") }
@@ -182,22 +188,69 @@ import UIKit
         #expect(session.grab == CGPoint(x: 30, y: 10))
         #expect(source.events == ["lift", "begin", "lifted true", "move"])
 
-        // Let go away from the well: the source picks where the card lands and hears it.
+        // Let go away from the well: the source picks where the card lands, and the card flies
+        // there from under the pointer, at the target's half scale; the animators finish when it lands.
         scene.pointerMoved(to: CGPoint(x: 250, y: 50), time: 0.1)
         scene.pointerUp(at: CGPoint(x: 250, y: 50), time: 0.2)
-        #expect(source.events.suffix(4) == ["will end 0", "cancel", "end 0", "cancelled"])
+        #expect(source.events.suffix(3) == ["will end 0", "cancel", "end 0"])
         #expect(source.cancelPreview?.target.center == CGPoint(x: 10, y: 10))
         #expect(source.cancelPreview?.parameters.visiblePath != nil && source.cancelPreview?.parameters.shadowPath != nil)
+        var flight = try #require(scene.dragLandings.first?.flights.first)
+        #expect(flight.from == CGRect(x: 220, y: 40, width: 80, height: 40))
+        #expect(flight.to == CGRect(x: -10, y: 0, width: 40, height: 20) && !flight.fades)
+        // Halfway (eased), the card is painted between the two, scaled down, over everything.
+        _ = scene.advanceFrame(elapsed: 0.125)
+        let transforms = Self.concats(in: scene.render(scale: 2))
+        let mid = try #require(transforms.last)
+        #expect(mid.tx > -10 && mid.tx < 220 && mid.a > 0.5 && mid.a < 1)
+        #expect(source.events.last == "end 0")
+        _ = scene.advanceFrame(elapsed: 0.2)
+        #expect(source.events.last == "cancelled" && scene.dragLandings.isEmpty)
+        #expect(Self.concats(in: scene.render(scale: 2)).isEmpty)
 
-        // Dropped on the well: the target performs, picks the landing and concludes after it.
+        // Cancelled with no preview: the card fades out where it was let go.
+        source.events = []
+        source.cancelsToNothing = true
+        scene.pointerDown(at: CGPoint(x: 90, y: 50), type: .mouse, time: 0.5)
+        scene.pointerMoved(to: CGPoint(x: 250, y: 50), time: 0.55)
+        scene.pointerUp(at: CGPoint(x: 250, y: 50), time: 0.6)
+        flight = try #require(scene.dragLandings.first?.flights.first)
+        #expect(flight.fades && flight.from == flight.to && flight.from == CGRect(x: 220, y: 40, width: 80, height: 40))
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(source.events.last == "cancelled" && scene.dragLandings.isEmpty)
+        source.cancelsToNothing = false
+
+        // Dropped on the well: the target performs and picks the landing; its untouched default
+        // fades where it was let go, and the drop concludes once it has landed.
         source.events = []
         scene.pointerDown(at: CGPoint(x: 90, y: 50), type: .mouse, time: 1)
         scene.pointerMoved(to: CGPoint(x: 96, y: 50), time: 1.05)
         scene.pointerMoved(to: CGPoint(x: 160, y: 300), time: 1.1)
         scene.pointerUp(at: CGPoint(x: 160, y: 300), time: 1.2)
-        #expect(target.events == ["perform", "preview true", "session end", "animate", "landed", "conclude"])
+        #expect(target.events == ["perform", "preview true", "session end"])
         #expect(source.events.suffix(2) == ["will end 3", "end 3"])
+        flight = try #require(scene.dragLandings.first?.flights.first)
+        #expect(flight.fades && flight.from == CGRect(x: 130, y: 290, width: 80, height: 40))
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(target.events == ["perform", "preview true", "session end", "animate", "landed", "conclude"])
+
+        // A target that places the card: it flies to the well's slot.
+        target.events = []
+        target.landingContainer = well
+        scene.pointerDown(at: CGPoint(x: 90, y: 50), type: .mouse, time: 2)
+        scene.pointerMoved(to: CGPoint(x: 96, y: 50), time: 2.05)
+        scene.pointerMoved(to: CGPoint(x: 160, y: 300), time: 2.1)
+        scene.pointerUp(at: CGPoint(x: 160, y: 300), time: 2.2)
+        flight = try #require(scene.dragLandings.first?.flights.first)
+        #expect(!flight.fades && flight.to == CGRect(x: 120, y: 255, width: 80, height: 40))
+        _ = scene.advanceFrame(elapsed: 0.3)
+        #expect(target.events.suffix(3) == ["animate", "landed", "conclude"])
         withExtendedLifetime((source, target)) {}
+    }
+
+    /// The transforms a display list applies (the landing previews are the only ones here).
+    static func concats(in list: DisplayList) -> [CGAffineTransform] {
+        list.commands.compactMap { if case .concat(let t) = $0 { return t } else { return nil } }
     }
 
     @Test func previewTargetsAndParameters() {

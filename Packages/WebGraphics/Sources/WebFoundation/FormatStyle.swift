@@ -884,6 +884,24 @@ open class NumberFormatter: Formatter, @unchecked Sendable {
     }
     #endif
 }
+
+/// A format style whose output changes only at discrete inputs, so a view showing it can
+/// schedule its next update (`SystemFormatStyle`'s timers and offsets).
+public protocol DiscreteFormatStyle: FormatStyle {
+    /// The latest input before `input` whose output differs from `input`'s.
+    func discreteInput(before input: FormatInput) -> FormatInput?
+    /// The earliest input after `input` whose output differs from `input`'s.
+    func discreteInput(after input: FormatInput) -> FormatInput?
+    /// The input just before `input`.
+    func input(before input: FormatInput) -> FormatInput?
+    /// The input just after `input`.
+    func input(after input: FormatInput) -> FormatInput?
+}
+
+extension DiscreteFormatStyle where FormatInput == Date {
+    public func input(before input: Date) -> Date? { Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextDown) }
+    public func input(after input: Date) -> Date? { Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextUp) }
+}
 #endif
 
 // MARK: - ListFormatter (decision 0021)
