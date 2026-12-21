@@ -494,11 +494,17 @@ extension FormatStyle where Self == SystemFormatStyle.DateReference {
 
 // MARK: - Text
 
-/// A text that formats the clock's date with a system format style each time it resolves.
-package struct _LiveFormattedText: Equatable, @unchecked Sendable {
+/// A text that formats the clock's date with a system format style each time it resolves. A
+/// class, so `Text.Storage` keeps its size: a wider payload grows every `Text` value and the
+/// stack a large app's view tree needs (Ember overflowed its 4 MiB wasm stack).
+package final class _LiveFormattedText: Equatable, @unchecked Sendable {
     package let key: AnyHashable
     package let render: @Sendable (Date) -> String
-    package static func == (lhs: _LiveFormattedText, rhs: _LiveFormattedText) -> Bool { lhs.key == rhs.key }
+    package init(key: AnyHashable, render: @escaping @Sendable (Date) -> String) {
+        self.key = key
+        self.render = render
+    }
+    package static func == (lhs: _LiveFormattedText, rhs: _LiveFormattedText) -> Bool { lhs === rhs || lhs.key == rhs.key }
 }
 
 extension Text {
