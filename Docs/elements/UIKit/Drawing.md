@@ -221,10 +221,12 @@ an image context has drawn into a CGImage; the context reports its pixel size an
 pixels (`data` is nil). A bitmap context made over caller memory (`CGContext(data:…)` with a
 buffer, made from any isolation; `BitmapMemory.swift`) paints into that memory in its own
 layout (8-bit RGB with premultiplied or skipped alpha in either byte order, 8-bit grey, 8-bit
-alpha): rectangles fill and clear, bitmap images draw in scaled through an axis-aligned
-transform, both inside the clip (a pixel paints when its centre is inside every clip path, by
-its fill rule), and `makeImage()` is the memory's pixels. Paths, text and image files (which only
-the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
+alpha): rectangles fill and clear, paths fill (nonzero or even-odd) and stroke (their outline,
+as CoreGraphics strokes), antialiased by a scanline pass sampled on four lines per pixel row, a
+turned rectangle fills as a polygon, bitmap images draw in scaled through an axis-aligned
+transform, all inside the clip (a pixel paints when its centre is inside every clip path, by
+its fill rule), and `makeImage()` is the memory's pixels. Text, gradients, shadows, blend modes
+and image files (which only the browser decodes) do not reach the memory. A layer's `contents` CGImage is painted in place of the view's own
 drawing, honouring `contentsRect`, `contentsScale` and `contentsGravity` (with iOS's top and
 bottom swapped). `display(_:)` on the layer's view runs when the layer needs display.
 
