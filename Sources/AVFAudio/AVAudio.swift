@@ -137,7 +137,10 @@ extension AVAudioPlayerDelegate {
 
 /// Observable by key path, as Foundation's NSObject is: OldOS watches `\.outputVolume` for its
 /// volume overlay. The page reports no volume change, so the handler runs only for `.initial`.
+/// On wasm only: Linux's Foundation has no key-value observing.
+#if os(WASI)
 extension AVAudioSession: _KeyValueCodingAndObserving {}
+#endif
 
 /// An object that communicates to the system how you intend to use audio in your app. The web
 /// has one session: categories, modes and activation are recorded; the record permission is
