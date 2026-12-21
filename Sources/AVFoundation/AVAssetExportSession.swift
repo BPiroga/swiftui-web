@@ -121,8 +121,10 @@ open class AVAssetExportSession: NSObject, @unchecked Sendable {
         guard let bytes = assetBytes() else { throw AVError(.operationNotSupportedForAsset) }
         var written = bytes
         if let outputFileType {
-            do { written = try MovieContainer.relabel(bytes, as: outputFileType) } catch {
-                throw AVError((error as? MovieContainer.Failure) == .notAMovie ? .fileFormatNotRecognized : .operationNotSupportedForAsset)
+            do throws(MovieContainer.Failure) {
+                written = try MovieContainer.relabel(bytes, as: outputFileType)
+            } catch {
+                throw AVError(error == .notAMovie ? .fileFormatNotRecognized : .operationNotSupportedForAsset)
             }
         }
         try Data(written).write(to: url)
