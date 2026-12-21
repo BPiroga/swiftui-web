@@ -220,9 +220,9 @@ import Foundation
     }
 
     /// A bitmap context as CoreGraphics makes one (Nuke's decompression): pixels, y up from the
-    /// bottom left, an image drawn into it comes out as `makeImage()`, and one asked to draw into
-    /// caller memory, or with no pixels, is not made. (Named by its class: `CGContext` is its name on
-    /// wasm only, and these tests also run on Linux.)
+    /// bottom left, an image drawn into it comes out as `makeImage()`, and one with no pixels is
+    /// not made. (Named by its class: `CGContext` is its name on wasm only, and these tests also
+    /// run on Linux.)
     @Test func bitmapContextsDrawUpwardAndMakeImages() throws {
         let ctx = try #require(UIGraphicsRecordingContext(data: nil, width: 4, height: 3, bitsPerComponent: 8, bytesPerRow: 0,
                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -243,17 +243,110 @@ import Foundation
         #expect(size == CGSize(width: 4, height: 3) && scale == 1)
         #expect(commands.contains { if case .drawBitmap = $0 { return true } else { return false } })
 
-        var bytes = [UInt8](repeating: 0, count: 48)
-        let overMemory: Bool = bytes.withUnsafeMutableBytes { buffer -> Bool in
-            let made: UIGraphicsRecordingContext? = UIGraphicsRecordingContext(data: buffer.baseAddress, width: 4, height: 3, bitsPerComponent: 8, bytesPerRow: 16,
-                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            return made != nil
-        }
-        #expect(!overMemory)
         let empty: UIGraphicsRecordingContext? = UIGraphicsRecordingContext(data: nil, width: 0, height: 3, bitsPerComponent: 8, bytesPerRow: 0,
                                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: 0)
         let refusedEmpty = empty == nil
         #expect(refusedEmpty)
+    }
+
+    /// Makes a bitmap context over `raw` from a nonisolated function, as image code does inside
+    /// `withUnsafeMutableBytes` (OscarWeather's radar smoothing, #554).
+    nonisolated static func context(over raw: UnsafeMutableRawBufferPointer, width: Int, height: Int,
+                                    bitmapInfo: UInt32 = CGImageAlphaInfo.premultipliedLast.rawValue,
+                                    space: CGColorSpace = CGColorSpaceCreateDeviceRGB()) -> UIGraphicsRecordingContext? {
+        UIGraphicsRecordingContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                   bytesPerRow: 0, space: space, bitmapInfo: bitmapInfo)
+    }
+
+    /// A bitmap context over caller memory paints into that memory: its pixels come out as
+    /// `makeImage()`, rectangles fill and clear from the bottom left (the memory's first row is
+    /// the top), and a bitmap image draws in with its first row at the top.
+    @Test func aBitmapContextOverCallerMemoryPaintsIntoIt() throws {
+        let red: [UInt8] = [255, 0, 0, 255], green: [UInt8] = [0, 255, 0, 255], blue: [UInt8] = [0, 0, 255, 255]
+        let clear: [UInt8] = [0, 0, 0, 0]
+        var bytes = red + green + blue + clear
+        let wrapped: [UInt8]? = try bytes.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 2, height: 2))
+            #expect(ctx.data == raw.baseAddress && ctx.width == 2 && ctx.height == 2 && ctx.bytesPerRow == 8)
+            guard case .bitmap(let bitmap) = try #require(ctx.makeImage())._content else { return nil }
+            ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 2, height: 1))      // the bottom row
+            ctx.clear(CGRect(x: 1, y: 0, width: 1, height: 2))     // the right column
+            return bitmap.pixels
+        }
+        #expect(wrapped == red + green + blue + clear)
+        let white: [UInt8] = [255, 255, 255, 255]
+        #expect(bytes == red + clear + white + clear)
+
+        // A 2 × 2 image drawn over 4 × 4 pixels, unsmoothed: each of its pixels covers a quarter,
+        // its first row on top.
+        let quarters = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
+                                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
+                                            provider: try #require(CGDataProvider(data: Data(red + green + blue + white))),
+                                            decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        var canvas = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try canvas.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.draw(quarters, in: CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+        func at(_ x: Int, _ y: Int) -> [UInt8] { Array(canvas[((y * 4 + x) * 4)..<((y * 4 + x) * 4 + 4)]) }
+        #expect(at(0, 0) == red && at(1, 1) == red && at(3, 0) == green && at(0, 3) == blue && at(3, 3) == white)
+
+        // At half alpha, over transparent pixels.
+        var faint = [UInt8](repeating: 0, count: 4)
+        try faint.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 1, height: 1))
+            ctx.setAlpha(0.5)
+            ctx.draw(quarters, in: CGRect(x: -1, y: 0, width: 2, height: 2))   // its white pixel lands here
+        }
+        #expect(faint == [128, 128, 128, 128])
+    }
+
+    /// Caller memory in CoreGraphics's other layouts: BGRA (32-bit little-endian, alpha first),
+    /// skipped alpha, an 8-bit grey and an 8-bit alpha; straight alpha is refused, as
+    /// CoreGraphics refuses it.
+    @Test func callerMemoryKeepsItsLayout() throws {
+        var bgra = [UInt8](repeating: 0, count: 4)
+        try bgra.withUnsafeMutableBytes { raw in
+            let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+            let ctx = try #require(Self.context(over: raw, width: 1, height: 1, bitmapInfo: info))
+            ctx.setFillColor(red: 1, green: 0.5, blue: 0, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard case .bitmap(let bitmap) = try #require(ctx.makeImage())._content else { Issue.record("not a bitmap"); return }
+            #expect(bitmap.pixels == [255, 128, 0, 255])
+        }
+        #expect(bgra == [0, 128, 255, 255])
+
+        var skipped = [UInt8](repeating: 0, count: 4)
+        try skipped.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 1, height: 1, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        #expect(skipped == [0, 0, 255, 255])
+
+        var grey: [UInt8] = [0, 0]
+        try grey.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 2, height: 1, bitmapInfo: CGImageAlphaInfo.none.rawValue,
+                                                space: CGColorSpaceCreateDeviceGray()))
+            ctx.setFillColor(gray: 1, alpha: 1)
+            ctx.fill(CGRect(x: 1, y: 0, width: 1, height: 1))
+        }
+        #expect(grey == [0, 255])
+
+        var mask: [UInt8] = [0]
+        try mask.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 1, height: 1, bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue))
+            ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 0.5)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        #expect(mask == [128])
+
+        var straight = [UInt8](repeating: 0, count: 4)
+        let refused: Bool = straight.withUnsafeMutableBytes { raw in
+            Self.context(over: raw, width: 1, height: 1, bitmapInfo: CGImageAlphaInfo.last.rawValue) == nil
+        }
+        #expect(refused)
     }
 
     @Test func layerContentsPaintByGravity() throws {
