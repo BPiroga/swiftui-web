@@ -23,6 +23,9 @@ public final class UIGraphicsRecordingContext {
         var shadow: (color: RGBA, radius: CGFloat, offset: CGSize)?
         /// The display list's blend mode for what follows; nil composites normally.
         var blend: BlendMode?
+        /// For a context over caller memory: which of its pixels the clip leaves paintable
+        /// (row-major, a pixel paints when its centre is inside every clip); nil when unclipped.
+        var memoryClip: [Bool]?
     }
 
     /// The recorded commands (absolute coordinates through the origin the context was made for).
@@ -31,7 +34,7 @@ public final class UIGraphicsRecordingContext {
     var paintOrigin: CGPoint { CGPoint(x: state.ctm.tx, y: state.ctm.ty) }
     /// Appends a painted display list (a view hierarchy drawn into this context).
     func append(painted list: DisplayList) { commands += list.commands }
-    private var state = State()
+    private var state: State
     private var stack: [State] = []
     private var path = Path()
     /// Open groups (a shadow) per saved state, closed on restore.
@@ -46,11 +49,21 @@ public final class UIGraphicsRecordingContext {
     /// The size in points of the image an image context draws (nil for a view's context): what
     /// `width`, `height` and `makeImage()` report.
     let canvasSize: CGSize?
+    /// The caller's memory a bitmap context paints into (`CGContext(data:…)` given a buffer);
+    /// nil when the context only records.
+    let bitmapMemory: _BitmapMemory?
 
-    init(origin: CGPoint, scale: CGFloat, canvasSize: CGSize? = nil) {
+    /// Nonisolated, as CoreGraphics's contexts are made on any thread: image code makes a
+    /// bitmap context over a buffer inside `withUnsafeMutableBytes` in a nonisolated function
+    /// (OscarWeather's radar smoothing). Only stored properties are set here.
+    nonisolated init(origin: CGPoint, scale: CGFloat, canvasSize: CGSize? = nil,
+                     transform: CGAffineTransform? = nil, memory: _BitmapMemory? = nil) {
+        var initial = State()
+        initial.ctm = transform ?? CGAffineTransform(translationX: origin.x, y: origin.y)
+        state = initial
+        bitmapMemory = memory
         self.scale = scale
         self.canvasSize = canvasSize
-        state.ctm = CGAffineTransform(translationX: origin.x, y: origin.y)
     }
 
     // MARK: State
@@ -75,6 +88,8 @@ public final class UIGraphicsRecordingContext {
     private var clipStack: [Int] = []
 
     public var ctm: CGAffineTransform { state.ctm }
+    /// The pixels of the caller's memory the clip leaves paintable (nil when unclipped).
+    var memoryClip: [Bool]? { state.memoryClip }
     public func translateBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(translationX: x, y: y).concatenating(state.ctm) }
     public func scaleBy(x: CGFloat, y: CGFloat) { state.ctm = CGAffineTransform(scaleX: x, y: y).concatenating(state.ctm) }
     public func rotate(by angle: CGFloat) { state.ctm = CGAffineTransform(rotationAngle: angle).concatenating(state.ctm) }
@@ -214,7 +229,14 @@ public final class UIGraphicsRecordingContext {
         path = Path()
     }
 
-    public func fill(_ rect: CGRect) { paintFill(Path(rect), evenOdd: false, alpha: 1) }
+    public func fill(_ rect: CGRect) {
+        if let bitmapMemory {
+            bitmapMemory.fill(rect, transform: state.ctm, color: state.fill.multiplyingAlpha(by: Double(state.alpha)), copy: false,
+                              clip: state.memoryClip)
+            return
+        }
+        paintFill(Path(rect), evenOdd: false, alpha: 1)
+    }
     public func fill(_ rects: [CGRect]) { for rect in rects { fill(rect) } }
     public func stroke(_ rect: CGRect) { paintStroke(Path(rect), style: strokeStyle, alpha: 1) }
     public func stroke(_ rect: CGRect, width: CGFloat) {
@@ -237,6 +259,11 @@ public final class UIGraphicsRecordingContext {
     /// Clears `rect` to transparent: what the view painted there (its background included)
     /// goes, and what lies beneath the view shows.
     public func clear(_ rect: CGRect) {
+        if let bitmapMemory {
+            bitmapMemory.fill(rect, transform: state.ctm, color: RGBA(red: 0, green: 0, blue: 0, alpha: 0), copy: true,
+                              clip: state.memoryClip)
+            return
+        }
         let previous = state.blend
         state.blend = .destinationOut
         withBlend(Path(rect).applying(state.ctm).boundingRect) { commands.append(.fillPath(Path(rect).applying(state.ctm), RGBA(red: 0, green: 0, blue: 0, alpha: 1))) }
@@ -255,6 +282,9 @@ public final class UIGraphicsRecordingContext {
     public func clip(to rects: [CGRect]) { clip(to: Path { for rect in rects { $0.addRect(rect) } }, evenOdd: false) }
 
     func clip(to path: Path, evenOdd: Bool) {
+        if let bitmapMemory {
+            state.memoryClip = bitmapMemory.clipMask(path.applying(state.ctm), evenOdd: evenOdd, within: state.memoryClip)
+        }
         commands.append(.save)
         commands.append(.clipPath(path.applying(state.ctm), eoFill: evenOdd))
         clipsInState += 1
@@ -342,6 +372,8 @@ public final class UIGraphicsRecordingContext {
 
     /// The current alpha, for text and image drawing.
     var currentAlpha: CGFloat { state.alpha }
+    /// The current transform, for drawing into caller memory.
+    var currentTransform: CGAffineTransform { state.ctm }
 
     /// Records one absolute command over `bounds` inside the shadow (and blend) group when
     /// there is one.
@@ -528,14 +560,27 @@ private extension DisplayGradient {
 extension UIGraphicsRecordingContext {
     /// A bitmap context of `width` by `height` pixels, as CoreGraphics makes one: its origin at the
     /// bottom left with y going up, one point to a pixel. Image code (Nuke's decompression and
-    /// thumbnails) draws a CGImage into it and takes `makeImage()`. The context records the
-    /// drawing and holds no pixels, so a context asked to draw into caller memory (`data` not nil)
-    /// cannot be made, nor one with no pixels; both answer nil, which such code already handles.
-    public convenience init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int,
-                             bytesPerRow: Int, space: CGColorSpace, bitmapInfo: UInt32) {
-        guard data == nil, width > 0, height > 0, bitsPerComponent > 0, bytesPerRow >= 0 else { return nil }
-        self.init(origin: .zero, scale: 1, canvasSize: CGSize(width: width, height: height))
-        state.ctm = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(height))
+    /// thumbnails) draws a CGImage into it and takes `makeImage()`. With no caller memory
+    /// (`data` nil) the context records the drawing and holds no pixels; one with no pixels is
+    /// not made. Given caller memory (`data`), the context paints into it as CoreGraphics does: the
+    /// memory's first row is the image's top, rectangles fill and clear, bitmap images draw
+    /// (scaled through an axis-aligned transform) and `makeImage()` is the memory's pixels.
+    /// Paths, text and images whose pixels only the browser decodes (image files) are not
+    /// painted into memory. Its layouts are CoreGraphics's: 8-bit components with
+    /// premultiplied or skipped alpha (first or last, either byte order), an 8-bit grey with
+    /// no alpha, or an 8-bit alpha alone; other layouts answer nil, as CoreGraphics does.
+    nonisolated public convenience init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int,
+                                         bytesPerRow: Int, space: CGColorSpace, bitmapInfo: UInt32) {
+        guard width > 0, height > 0, bitsPerComponent > 0, bytesPerRow >= 0 else { return nil }
+        var memory: _BitmapMemory?
+        if let data {
+            guard let made = _BitmapMemory(base: data, width: width, height: height, bitsPerComponent: bitsPerComponent,
+                                           bytesPerRow: bytesPerRow, bitmapInfo: bitmapInfo,
+                                           components: space.numberOfComponents) else { return nil }
+            memory = made
+        }
+        self.init(origin: .zero, scale: 1, canvasSize: CGSize(width: width, height: height),
+                  transform: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(height)), memory: memory)
     }
 }
 #endif
