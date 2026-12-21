@@ -162,6 +162,16 @@ public struct DismissBehavior: Sendable {
 }
 
 private struct _DismissBehaviorKey: TransactionKey { static let defaultValue = DismissBehavior.interactive }
+private struct _ScrollTargetAnchorKey: TransactionKey { static let defaultValue: UnitPoint? = nil }
+
+extension Transaction {
+    /// The anchor a scroll position change in this transaction aligns its target to (nil for
+    /// the scroll view's own choice).
+    public var scrollTargetAnchor: UnitPoint? {
+        get { self[_ScrollTargetAnchorKey.self] }
+        set { self[_ScrollTargetAnchorKey.self] = newValue }
+    }
+}
 
 extension Transaction {
     /// How windows dismiss programmatically in this transaction (`.interactive` by default).
