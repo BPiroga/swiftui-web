@@ -1881,7 +1881,7 @@ let web: [Target.Dependency] = [
 // they would hide the host's own) stay out.
 let webOnWasm: [Target.Dependency] = [
 """ + _products(", condition: .when(platforms: [.wasi])") + """]
-let stack: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"])]
+let stack: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=8388608"])]
 """
 
 

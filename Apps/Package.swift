@@ -19,8 +19,10 @@ let host: [Target.Dependency] = [
     .product(name: "SwiftUIWebCanvas", package: "SwiftUIWeb", condition: .when(platforms: [.wasi])),
     .product(name: "SwiftUIWebNative", package: "SwiftUIWeb", condition: .when(platforms: [.macOS])),
 ]
-// wasm-ld's default 64 KB shadow stack overflows on deep view trees; give an app 4 MB.
-let stack: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=4194304"], .when(platforms: [.wasi]))]
+// wasm-ld's default 64 KB shadow stack overflows on deep view trees; give an app 8 MB. Ember's
+// launch sat at the edge of 4 MB: a few bytes more in `Text` overflowed it ("memory access out
+// of bounds" in Ember's browser probe).
+let stack: [LinkerSetting] = [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=8388608"], .when(platforms: [.wasi]))]
 
 let package = Package(
     name: "Apps",
