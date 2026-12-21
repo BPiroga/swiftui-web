@@ -33,10 +33,10 @@ env:
   WASM_SDK: swift-6.3.3-RELEASE_wasm
   WASM_SDK_URL: https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz
   WASM_SDK_CHECKSUM: cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
-  # The Objective-C runtime SDK of decision 0023 (swift-objc-wasm v0.1.8, macOS arm64 only), as CI's browser job pins it.
+  # The Objective-C runtime SDK of decision 0023 (swift-objc-wasm v0.1.9, macOS arm64 only), as CI's browser job pins it.
   OBJC_SDK: swift-6.3.3-RELEASE_wasm-objc
-  OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.8/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz
-  OBJC_SDK_CHECKSUM: 3153d13547fdf675871a548447fa15512b10df3fe0bed568c9cd1d89991d8aa2
+  OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.9/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz
+  OBJC_SDK_CHECKSUM: 83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325
 jobs:
   apple:
     runs-on: macos-15
