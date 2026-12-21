@@ -17,6 +17,12 @@ public struct OffsetShape<Content: Shape> {
 extension OffsetShape: Shape {
     nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).offsetBy(dx: offset.width, dy: offset.height) }
 
+    public typealias Body = _ShapeView<Self, ForegroundStyle>
+    /// The role of the shape it transforms.
+    public static var role: ShapeRole { Content.role }
+    /// The layout direction behaviour of the shape it transforms.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
+
     public typealias AnimatableData = AnimatablePair<Content.AnimatableData, CGSize.AnimatableData>
     public var animatableData: AnimatableData {
         get { .init(shape.animatableData, offset.animatableData) }
@@ -25,6 +31,7 @@ extension OffsetShape: Shape {
 }
 
 extension OffsetShape: InsettableShape where Content: InsettableShape {
+    public typealias InsetShape = OffsetShape<Content.InsetShape>
     nonisolated public func inset(by amount: CGFloat) -> OffsetShape<Content.InsetShape> {
         OffsetShape<Content.InsetShape>(shape: shape.inset(by: amount), offset: offset)
     }
@@ -47,6 +54,11 @@ public struct ScaledShape<Content: Shape> {
 }
 
 extension ScaledShape: Shape {
+    public typealias Body = _ShapeView<Self, ForegroundStyle>
+    /// The role of the shape it transforms.
+    public static var role: ShapeRole { Content.role }
+    /// The layout direction behaviour of the shape it transforms.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
         let ax = rect.minX + rect.width * anchor.x, ay = rect.minY + rect.height * anchor.y
         let transform = CGAffineTransform(translationX: -ax, y: -ay)
@@ -89,6 +101,11 @@ public struct RotatedShape<Content: Shape> {
 }
 
 extension RotatedShape: Shape {
+    public typealias Body = _ShapeView<Self, ForegroundStyle>
+    /// The role of the shape it transforms.
+    public static var role: ShapeRole { Content.role }
+    /// The layout direction behaviour of the shape it transforms.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
     nonisolated public func path(in rect: CGRect) -> Path {
         let ax = rect.minX + rect.width * anchor.x, ay = rect.minY + rect.height * anchor.y
         let transform = CGAffineTransform(translationX: -ax, y: -ay)
@@ -109,6 +126,7 @@ extension RotatedShape: Shape {
 }
 
 extension RotatedShape: InsettableShape where Content: InsettableShape {
+    public typealias InsetShape = RotatedShape<Content.InsetShape>
     nonisolated public func inset(by amount: CGFloat) -> RotatedShape<Content.InsetShape> {
         RotatedShape<Content.InsetShape>(shape: shape.inset(by: amount), angle: angle, anchor: anchor)
     }
@@ -130,6 +148,12 @@ public struct TransformedShape<Content: Shape> {
 
 extension TransformedShape: Shape {
     nonisolated public func path(in rect: CGRect) -> Path { shape.path(in: rect).applying(transform) }
+
+    public typealias Body = _ShapeView<Self, ForegroundStyle>
+    /// The role of the shape it transforms.
+    public static var role: ShapeRole { Content.role }
+    /// The layout direction behaviour of the shape it transforms.
+    nonisolated public var layoutDirectionBehavior: LayoutDirectionBehavior { shape.layoutDirectionBehavior }
 
     public typealias AnimatableData = Content.AnimatableData
     public var animatableData: AnimatableData {

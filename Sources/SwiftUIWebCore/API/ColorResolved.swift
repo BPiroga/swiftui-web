@@ -195,3 +195,76 @@ extension Color.ResolvedHDR: Codable {
         if let headroom { try container.encode(headroom) }
     }
 }
+
+extension Color.Resolved: Animatable {
+    /// The linear components and opacity, which animate in linear light.
+    public typealias AnimatableData = AnimatablePair<Float, AnimatablePair<Float, AnimatablePair<Float, Float>>>
+    public var animatableData: AnimatableData {
+        get { AnimatablePair(linearRed, AnimatablePair(linearGreen, AnimatablePair(linearBlue, opacity))) }
+        set {
+            linearRed = newValue.first
+            linearGreen = newValue.second.first
+            linearBlue = newValue.second.second.first
+            opacity = newValue.second.second.second
+        }
+    }
+}
+
+extension Color.ResolvedHDR: Animatable {
+    /// The base colour's linear components and opacity, then the headroom (0 for none).
+    public typealias AnimatableData = AnimatablePair<Color.Resolved.AnimatableData, Float>
+    public var animatableData: AnimatableData {
+        get { AnimatablePair(base.animatableData, headroom ?? 0) }
+        set {
+            base.animatableData = newValue.first
+            headroom = headroom == nil && newValue.second == 0 ? nil : newValue.second
+        }
+    }
+}
+
+extension Color.Resolved {
+    /// The colour's name as VoiceOver speaks it: a hue with "light" or "dark" when far from its
+    /// middle lightness, or a grey level.
+    package var _accessibilityName: String {
+        let r = Double(min(max(red, 0), 1)), g = Double(min(max(green, 0), 1)), b = Double(min(max(blue, 0), 1))
+        let high = max(r, g, b), low = min(r, g, b)
+        let lightness = (high + low) / 2
+        let chroma = high - low
+        if chroma < 0.08 {
+            switch lightness {
+            case ..<0.1: return "black"
+            case ..<0.35: return "dark gray"
+            case ..<0.65: return "gray"
+            case ..<0.92: return "light gray"
+            default: return "white"
+            }
+        }
+        var hue: Double
+        if high == r {
+            hue = ((g - b) / chroma).truncatingRemainder(dividingBy: 6)
+        } else if high == g {
+            hue = (b - r) / chroma + 2
+        } else {
+            hue = (r - g) / chroma + 4
+        }
+        hue *= 60
+        if hue < 0 { hue += 360 }
+        let name: String
+        switch hue {
+        case ..<15: name = "red"
+        case ..<40: name = lightness < 0.4 ? "brown" : "orange"
+        case ..<65: name = "yellow"
+        case ..<150: name = "green"
+        case ..<170: name = "mint"
+        case ..<200: name = "cyan"
+        case ..<250: name = "blue"
+        case ..<290: name = "purple"
+        case ..<335: name = "pink"
+        default: name = "red"
+        }
+        if name == "brown" { return name }
+        if lightness < 0.3 { return "dark " + name }
+        if lightness > 0.75 { return "light " + name }
+        return name
+    }
+}

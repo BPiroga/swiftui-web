@@ -27,6 +27,9 @@ extension Edge.Corner {
         /// The set holding one corner.
         public init(_ corner: Edge.Corner) { self.init(rawValue: 1 << corner.rawValue) }
 
+        /// Whether the set holds the corner.
+        public func contains(_ corner: Edge.Corner) -> Bool { contains(Set(corner)) }
+
         public static let topLeading = Set(.topLeading)
         public static let topTrailing = Set(.topTrailing)
         public static let bottomLeading = Set(.bottomLeading)
