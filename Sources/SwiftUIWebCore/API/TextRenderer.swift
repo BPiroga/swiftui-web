@@ -166,10 +166,10 @@ extension Text {
 
             /// The slice's share of the run, as fractions of its glyphs.
             private var fractions: (lower: Double, upper: Double) {
-                let count = max(run.count, 1)
-                let lower = Double(min(max(indices.lowerBound - run.startIndex, 0), count)) / Double(count)
-                let upper = Double(min(max(indices.upperBound - run.startIndex, 0), count)) / Double(count)
-                return (lower, max(lower, upper))
+                let count = Swift.max(run.count, 1)
+                let lower = Double(Swift.min(Swift.max(indices.lowerBound - run.startIndex, 0), count)) / Double(count)
+                let upper = Double(Swift.min(Swift.max(indices.upperBound - run.startIndex, 0), count)) / Double(count)
+                return (lower, Swift.max(lower, upper))
             }
 
             /// The indices of the characters the slice's glyphs show.
@@ -177,7 +177,7 @@ extension Text {
                 let all = run.characterIndices
                 let (lower, upper) = fractions
                 let from = Int((Double(all.count) * lower).rounded()), to = Int((Double(all.count) * upper).rounded())
-                return Array(all[min(from, all.count)..<min(max(from, to), all.count)])
+                return Array(all[Swift.min(from, all.count)..<Swift.min(Swift.max(from, to), all.count)])
             }
 
             /// The bounds of the slice's glyphs: its share of the run's width.
