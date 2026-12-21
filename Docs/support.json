@@ -2829,7 +2829,7 @@
         {
           "api": "BarMark / LineMark / PointMark / AreaMark / RuleMark / RectangleMark",
           "status": "partial",
-          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); open: rounded sector corners and ChartProxy.angle(forValue:)",
+          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); open: rounded sector corners and ChartProxy.angle(forValue:) Bars between heights or widths given in points, each edge moved on its own with offset(xStart:xEnd:yStart:yEnd:), area bands per series across x; compositingLayer accepted.",
           "fixtures": [
             "charts/bar",
             "charts/line",

@@ -1,0 +1,63 @@
+// Chart marks (charts/marks): bars between heights or widths given in points, edges moved on
+// their own with `offset(xStart:xEnd:yStart:yEnd:)`, area bands per series across x, and the
+// accepted compositing layers.
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import SwiftUIWebHeadless
+import Charts
+
+#if !os(WASI)
+@Suite @MainActor struct ChartMarkRangeTests {
+    private func fills(_ chart: some View) -> [CGRect] {
+        let runtime = Runtime()
+        runtime.textEngine = MetricsTextEngine()
+        runtime.mount(chart.chartXAxis(.hidden).chartYAxis(.hidden).chartLegend(.hidden).frame(width: 320, height: 240))
+        runtime.layout(in: CGSize(width: 320, height: 240))
+        return runtime.render(scale: 2).commands.compactMap { command in
+            if case .fillPath(let path, _, _) = command { return path.boundingRect }
+            return nil
+        }
+    }
+
+    private func close(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.01 }
+
+    @Test func barsBetweenPointsAcrossThePlot() throws {
+        let full = try #require(fills(Chart { BarMark(x: .value("Month", "Jan")) }).first)
+        let part = try #require(fills(Chart { BarMark(x: .value("Month", "Jan"), yStart: 10, yEnd: 50) }).first)
+        #expect(close(part.minY - full.minY, 10) && close(part.height, 40) && close(part.width, full.width))
+
+        let row = try #require(fills(Chart { BarMark(y: .value("Row", "A")) }).first)
+        let span = try #require(fills(Chart { BarMark(xStart: 20, xEnd: 60, y: .value("Row", "A")) }).first)
+        #expect(close(span.minX - row.minX, 20) && close(span.width, 40) && close(span.height, row.height))
+    }
+
+    @Test func edgesMoveOnTheirOwn() throws {
+        func bar() -> BarMark { BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)) }
+        let plain = try #require(fills(Chart { bar() }).first)
+        let wider = try #require(fills(Chart { bar().offset(xStart: -2, xEnd: 2) }).first)
+        #expect(close(wider.minX, plain.minX - 2) && close(wider.width, plain.width + 4) && wider.height == plain.height)
+        let taller = try #require(fills(Chart { bar().offset(yStart: -3, yEnd: 3) }).first)
+        #expect(close(taller.minY, plain.minY - 3) && close(taller.height, plain.height + 6))
+        let shifted = try #require(fills(Chart { bar().offset(x: 5, yStart: 0, yEnd: 0) }).first)
+        #expect(close(shifted.minX, plain.minX + 5) && shifted.size == plain.size)
+        let lowered = try #require(fills(Chart { bar().offset(xStart: 1, xEnd: -1, y: 4) }).first)
+        #expect(close(lowered.minY, plain.minY + 4) && close(lowered.width, plain.width - 2))
+    }
+
+    @Test func areaBandsAcrossXAndCompositingLayersDraw() {
+        let bands = fills(Chart {
+            AreaMark(xStart: .value("Low", 1), xEnd: .value("High", 3), y: .value("Day", 1), series: .value("City", "A"))
+            AreaMark(xStart: .value("Low", 2), xEnd: .value("High", 4), y: .value("Day", 2), series: .value("City", "A"))
+        })
+        #expect(!bands.isEmpty)
+        let plain = fills(Chart { BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)) })
+        let layered = fills(Chart {
+            BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)).compositingLayer()
+            BarMark(x: .value("Month", "Jan"), y: .value("Sales", 40)).compositingLayer { $0.opacity(0.5) }
+        }
+        .chartYAxis { AxisMarks().compositingLayer { $0.blur(radius: 1) } })
+        #expect(layered.count == 2 * plain.count)
+    }
+}
+#endif

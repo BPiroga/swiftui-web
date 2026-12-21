@@ -61,6 +61,12 @@ public struct _MarkRecord {
     package var width: MarkDimension?
     package var height: MarkDimension?
     package var offset: CGSize = .zero
+    /// `offset(xStart:xEnd:yStart:yEnd:)`: each edge of a bar or rectangle moved on its own.
+    package var edges = _EdgeOffsets()
+    /// A bar's extent across the axis it has no value on, in points from the plot's leading or
+    /// top edge (`BarMark(x:yStart:yEnd:)` with points): nil runs to the plot's edge.
+    package var pointStart: CGFloat?
+    package var pointEnd: CGFloat?
     package var annotations: [_Annotation] = []
     package var zIndex: Double = 0
     /// A sector's share of the circle and its radii and inset (`SectorMark`).
@@ -239,6 +245,23 @@ public enum InterpolationMethod: Hashable, Sendable, CustomStringConvertible {
         case .stepCenter: return "stepCenter"
         case .stepEnd: return "stepEnd"
         }
+    }
+}
+
+/// How far each edge of a bar or rectangle moves (`offset(xStart:xEnd:yStart:yEnd:)`).
+package struct _EdgeOffsets {
+    package var xStart: CGFloat = 0
+    package var xEnd: CGFloat = 0
+    package var yStart: CGFloat = 0
+    package var yEnd: CGFloat = 0
+
+    package init() {}
+
+    /// A rectangle with its edges moved: x from the leading edge, y from the top.
+    package func applied(to rect: CGRect) -> CGRect {
+        let minX = rect.minX + xStart, maxX = rect.maxX + xEnd
+        let minY = rect.minY + yStart, maxY = rect.maxY + yEnd
+        return CGRect(x: min(minX, maxX), y: min(minY, maxY), width: abs(maxX - minX), height: abs(maxY - minY))
     }
 }
 
@@ -450,6 +473,27 @@ extension ChartContent {
     }
 
     public func offset(_ value: CGSize) -> some ChartContent { offset(x: value.width, y: value.height) }
+
+    /// Moves a bar's or rectangle's edges on their own: the leading and trailing edges by
+    /// `xStart` and `xEnd`, the top and bottom by `yStart` and `yEnd` (points, y down).
+    public func offset(xStart: CGFloat = 0, xEnd: CGFloat = 0, yStart: CGFloat = 0, yEnd: CGFloat = 0) -> some ChartContent {
+        _modified { $0.edges.xStart += xStart; $0.edges.xEnd += xEnd; $0.edges.yStart += yStart; $0.edges.yEnd += yEnd }
+    }
+
+    /// The mixed forms take every argument (Swift Charts defaults them to zero), so a call
+    /// naming only some edges, `offset(x:)` or `offset(y:)` stays unambiguous.
+    public func offset(x: CGFloat, yStart: CGFloat, yEnd: CGFloat) -> some ChartContent {
+        _modified { $0.offset.width += x; $0.edges.yStart += yStart; $0.edges.yEnd += yEnd }
+    }
+
+    public func offset(xStart: CGFloat, xEnd: CGFloat, y: CGFloat) -> some ChartContent {
+        _modified { $0.edges.xStart += xStart; $0.edges.xEnd += xEnd; $0.offset.height += y }
+    }
+
+    /// Accepted; marks draw straight into the chart without a separate layer.
+    public func compositingLayer() -> some ChartContent { self }
+
+    public func compositingLayer<V: View>(@ViewBuilder style: (PlaceholderContentView<Self>) -> V) -> some ChartContent { self }
 
     public func zIndex(_ value: Double) -> some ChartContent {
         _modified { $0.zIndex = value }
