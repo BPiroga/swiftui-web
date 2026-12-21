@@ -2,13 +2,15 @@
 // picked video before uploading it (IceCubes' status editor exports at a 1280x720 or 1920x1080
 // preset to an `.mp4`). A page cannot re-encode a movie, so the samples are written as they are,
 // whatever the preset, in the container the export asks for: QuickTime and MPEG-4 files share one
-// box structure, and MovieContainer.swift re-labels a movie as the requested kind. An asset that
-// is not such a movie fails with `fileFormatNotRecognized`, and a kind outside
-// `supportedFileTypes` with `operationNotSupportedForAsset`, rather than writing bytes that don't
-// match the file's type. An
-// asset this app can't read as a file (a web URL, or the bytes a resource loader answers with)
-// fails the same way, and an output file that already exists fails with `fileAlreadyExists`, as
-// Apple's export does.
+// box structure, and MovieContainer.swift re-labels a movie as the requested kind. An .m4a file,
+// or an export with `AVAssetExportPresetAppleM4A`, keeps only the movie's sound tracks.
+//
+// Failures, as Apple's export reports them: bytes that are not such a movie fail with
+// `fileFormatNotRecognized`; a kind outside `supportedFileTypes` (an audio file from a movie
+// with no sound, the M4A preset to anything but .m4a), or an asset this app can't read as a
+// file (a web URL, or the bytes a resource loader answers with), with
+// `operationNotSupportedForAsset`; and an output file that already exists with
+// `fileAlreadyExists`. Nothing is written when an export fails.
 #if os(WASI)
 import WebFoundation
 #else
@@ -56,11 +58,14 @@ open class AVAssetExportSession: NSObject, @unchecked Sendable {
     open var outputFileType: AVFileType?
     /// Whether the movie is arranged for streaming (kept, as the bytes are the asset's own).
     open var shouldOptimizeForNetworkUse = false
-    /// The formats an export can write: the QuickTime and MPEG-4 kinds for a movie in either,
-    /// and none for anything else (a page converts containers, not codecs).
+    /// The formats an export can write: the QuickTime and MPEG-4 kinds for a movie in either
+    /// (.m4a only when it has sound, and only .m4a with the M4A preset), and none for anything
+    /// else (a page converts containers, not codecs).
     open var supportedFileTypes: [AVFileType] {
         guard let bytes = assetBytes(), MovieContainer.recognizes(bytes) else { return [] }
-        return [.mov, .mp4, .m4v, .m4a]
+        let hasSound = (try? MovieContainer.keepingSoundOnly(bytes)) != nil
+        if presetName == AVAssetExportPresetAppleM4A { return hasSound ? [.m4a] : [] }
+        return hasSound ? [.mov, .mp4, .m4v, .m4a] : [.mov, .mp4, .m4v]
     }
 
     open private(set) var status: Status = .unknown
@@ -120,9 +125,12 @@ open class AVAssetExportSession: NSObject, @unchecked Sendable {
         if FileManager.default.fileExists(atPath: url.path) { throw AVError(.fileAlreadyExists) }
         guard let bytes = assetBytes() else { throw AVError(.operationNotSupportedForAsset) }
         var written = bytes
+        if presetName == AVAssetExportPresetAppleM4A, outputFileType != .m4a {
+            throw AVError(.operationNotSupportedForAsset)
+        }
         if let outputFileType {
             do throws(MovieContainer.Failure) {
-                written = try MovieContainer.relabel(bytes, as: outputFileType)
+                written = try MovieContainer.relabel(bytes, as: outputFileType, audioOnly: presetName == AVAssetExportPresetAppleM4A)
             } catch {
                 throw AVError(error == .notAMovie ? .fileFormatNotRecognized : .operationNotSupportedForAsset)
             }

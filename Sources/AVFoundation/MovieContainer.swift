@@ -8,6 +8,10 @@
 // - An older QuickTime movie with no `ftyp` box gets one in front, and the chunk offsets in its
 //   sample tables (`stco`, `co64`) move by the box's size, as the samples now start later.
 //
+// - An audio file (.m4a) keeps only the sound tracks: each other track's box becomes a `free`
+//   box of the same size, which players skip, so nothing else moves. A movie with no sound
+//   track can't be one.
+//
 // Bytes that are not such a file (WebM, an MPEG transport stream, anything unreadable) can't be
 // re-labelled; the export fails rather than writing a file whose bytes don't match its type.
 #if os(WASI)
@@ -18,7 +22,7 @@ import Foundation
 
 enum MovieContainer {
     /// Why bytes could not be written as the requested kind.
-    enum Failure: Error { case notAMovie, unsupportedType, unsupportedLayout }
+    enum Failure: Error { case notAMovie, unsupportedType, unsupportedLayout, noSound }
 
     /// The brands each kind is labelled with: the major brand first, then compatible brands.
     static func brands(for fileType: AVFileType) -> [String]? {
@@ -45,8 +49,46 @@ enum MovieContainer {
     /// Whether `bytes` are a box-structured movie file.
     static func recognizes(_ bytes: [UInt8]) -> Bool { topLevelBoxes(bytes) != nil }
 
-    /// `bytes` written as a `fileType` file.
-    static func relabel(_ bytes: [UInt8], as fileType: AVFileType) throws(Failure) -> [UInt8] {
+    /// `bytes` written as a `fileType` file; `audioOnly` (an .m4a file, or an export with the
+    /// Apple M4A preset) keeps only the sound tracks.
+    static func relabel(_ bytes: [UInt8], as fileType: AVFileType, audioOnly: Bool = false) throws(Failure) -> [UInt8] {
+        guard brands(for: fileType) != nil else { throw .unsupportedType }
+        guard topLevelBoxes(bytes) != nil else { throw .notAMovie }
+        guard audioOnly || fileType == .m4a else { return try label(bytes, as: fileType) }
+        return try label(try keepingSoundOnly(bytes), as: fileType)
+    }
+
+    /// `bytes` with every track that isn't sound turned into a `free` box of the same size.
+    static func keepingSoundOnly(_ bytes: [UInt8]) throws(Failure) -> [UInt8] {
+        guard let boxes = topLevelBoxes(bytes) else { throw .notAMovie }
+        var out = bytes
+        var sound = 0
+        for movie in boxes where movie.type == "moov" {
+            guard let tracks = Self.boxes(in: bytes, movie.payloadStart..<movie.end) else { throw .unsupportedLayout }
+            for track in tracks where track.type == "trak" {
+                if handlerType(ofTrack: track, in: bytes) == "soun" {
+                    sound += 1
+                } else {
+                    var at = track.start + 4
+                    write("free", into: &out, at: &at)
+                }
+            }
+        }
+        guard sound > 0 else { throw .noSound }
+        return out
+    }
+
+    /// A track's handler type (`vide`, `soun`, `text`…), from its `mdia`/`hdlr` box.
+    static func handlerType(ofTrack track: Box, in bytes: [UInt8]) -> String? {
+        guard let media = boxes(in: bytes, track.payloadStart..<track.end)?.first(where: { $0.type == "mdia" }),
+              let handler = boxes(in: bytes, media.payloadStart..<media.end)?.first(where: { $0.type == "hdlr" }),
+              handler.end - handler.payloadStart >= 12 else { return nil }
+        // version and flags, pre-defined, then the handler type.
+        return String(decoding: bytes[(handler.payloadStart + 8)..<(handler.payloadStart + 12)], as: UTF8.self)
+    }
+
+    /// `bytes` labelled as a `fileType` file.
+    static func label(_ bytes: [UInt8], as fileType: AVFileType) throws(Failure) -> [UInt8] {
         guard let brands = brands(for: fileType) else { throw .unsupportedType }
         guard let boxes = topLevelBoxes(bytes) else { throw .notAMovie }
         if let ftyp = boxes.first(where: { $0.type == "ftyp" }) {

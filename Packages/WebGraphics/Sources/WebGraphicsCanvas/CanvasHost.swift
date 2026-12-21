@@ -964,26 +964,42 @@ public final class CanvasSceneHost {
             guard count > 0 else { return .undefined }
             nonisolated(unsafe) var files: [HostFile?] = Array(repeating: nil, count: count)
             nonisolated(unsafe) var remaining = count
+            // Each file settles once, read or failed; the picked files go to the app when the
+            // last one has, without those the browser couldn't read.
+            let deliver = {
+                completion(files.compactMap { $0 })
+                self.scheduleFrame()
+            }
             for index in 0..<count {
                 guard let file = list[index].object, let name = file.name.string else { remaining -= 1; continue }
                 let mimeType = file.type.string ?? "application/octet-stream"
+                nonisolated(unsafe) var settled = false
+                let settle = { (picked: HostFile?) in
+                    guard !settled else { return }
+                    settled = true
+                    files[index] = picked
+                    remaining -= 1
+                    if remaining == 0 { deliver() }
+                }
                 let onBuffer = JSClosure { arguments in
                     MainActor.assumeIsolated {
-                        if let buffer = arguments.first?.object {
-                            let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
-                            files[index] = HostFile(data: Data(bytes.withUnsafeBytes { Array($0) }), name: name, mimeType: mimeType)
-                        }
-                        remaining -= 1
-                        if remaining == 0 {
-                            completion(files.compactMap { $0 })
-                            self.scheduleFrame()
-                        }
+                        guard let buffer = arguments.first?.object else { return settle(nil) }
+                        let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
+                        settle(HostFile(data: Data(bytes.withUnsafeBytes { Array($0) }), name: name, mimeType: mimeType))
                     }
                     return .undefined
                 }
+                let onFailure = JSClosure { _ in
+                    MainActor.assumeIsolated { settle(nil) }
+                    return .undefined
+                }
                 self.fileClosures.append(onBuffer)
-                _ = file.arrayBuffer?().object?.then?(onBuffer)
+                self.fileClosures.append(onFailure)
+                guard let read = file.arrayBuffer?().object else { remaining -= 1; continue }
+                _ = read.then?(onBuffer, onFailure)
             }
+            // Promises settle later, so this is only reached at zero when no file could be read.
+            if remaining == 0 { deliver() }
             return .undefined
         }
         fileClosures = [onChange]
@@ -1083,28 +1099,45 @@ public final class CanvasSceneHost {
             }
             // Files arrive as bytes: every one is read before the drop is delivered.
             var pending = count
-            var fileItems = Array(repeating: ExternalDragItem(type: "application/octet-stream"), count: count)
+            var fileItems: [ExternalDragItem?] = Array(repeating: nil, count: count)
             for index in 0..<count {
                 guard let file = files?[index].object else { pending -= 1; continue }
                 let name = file.name.string ?? "file"
                 let type = file.type.string.flatMap { $0.isEmpty ? nil : $0 } ?? "application/octet-stream"
-                let onBuffer = JSClosure { [weak self] arguments in
+                // Each file settles once, read or failed (a failed one is left out), and the drop
+                // is delivered when the last one has.
+                var settled = false
+                let settle = { [weak self] (item: ExternalDragItem?) in
+                    guard let self, !settled else { return }
+                    settled = true
+                    fileItems[index] = item
+                    pending -= 1
+                    if pending == 0 {
+                        _ = self.scene.externalDrop(items: items + fileItems.compactMap { $0 }, at: point)
+                        self.scheduleFrame()
+                    }
+                }
+                let onBuffer = JSClosure { arguments in
                     MainActor.assumeIsolated {
-                        guard let self else { return }
-                        if let buffer = arguments.first?.object {
-                            let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
-                            fileItems[index] = ExternalDragItem(type: type, text: nil, data: Data(bytes.withUnsafeBytes { Array($0) }), fileName: name)
-                        }
-                        pending -= 1
-                        if pending == 0 {
-                            _ = self.scene.externalDrop(items: items + fileItems, at: point)
-                            self.scheduleFrame()
-                        }
+                        guard let buffer = arguments.first?.object else { return settle(nil) }
+                        let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
+                        settle(ExternalDragItem(type: type, text: nil, data: Data(bytes.withUnsafeBytes { Array($0) }), fileName: name))
                     }
                     return .undefined
                 }
+                let onFailure = JSClosure { _ in
+                    MainActor.assumeIsolated { settle(nil) }
+                    return .undefined
+                }
                 self.dragClosures.append(onBuffer)
-                _ = file.arrayBuffer?().object?.then?(onBuffer)
+                self.dragClosures.append(onFailure)
+                guard let read = file.arrayBuffer?().object else { pending -= 1; continue }
+                _ = read.then?(onBuffer, onFailure)
+            }
+            // Promises settle later, so this is only reached at zero when no file could be read.
+            if pending == 0 {
+                _ = self.scene.externalDrop(items: items + fileItems.compactMap { $0 }, at: point)
+                self.scheduleFrame()
             }
         }
         on(canvas, "dragend") { [weak self] e in
@@ -1119,13 +1152,13 @@ public final class CanvasSceneHost {
         }
     }
 
-    /// The types a `DataTransfer` carries (`Files` for files).
     /// The closures reading a paste's files (kept until the next paste starts).
     private var pasteClosures: [JSClosure] = []
 
     /// Hands a paste the field takes to the scene: the clipboard's text types at once, its files
     /// (a copied image) once their bytes are read. The clipboard is readable only during the
-    /// event, so everything is taken out of it here.
+    /// event, so everything is taken out of it here. A file the browser can't read is left out,
+    /// and the paste goes on with the rest, once, when every file has been read or failed.
     private func deliverPaste(_ clipboard: JSObject, to id: Int) {
         pasteClosures.removeAll()
         var items: [ExternalDragItem] = []
@@ -1150,23 +1183,38 @@ public final class CanvasSceneHost {
             guard let file = files?[index].object else { pending -= 1; continue }
             let name = file.name.string ?? "file"
             let type = file.type.string.flatMap { $0.isEmpty ? nil : $0 } ?? "application/octet-stream"
+            var settled = false
+            let settle = { (item: ExternalDragItem?) in
+                guard !settled else { return }
+                settled = true
+                fileItems[index] = item
+                pending -= 1
+                if pending == 0 { finish() }
+            }
             let onBuffer = JSClosure { arguments in
                 MainActor.assumeIsolated {
-                    if let buffer = arguments.first?.object {
-                        let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
-                        fileItems[index] = ExternalDragItem(type: type, data: Data(bytes.withUnsafeBytes { Array($0) }), fileName: name)
-                    }
-                    pending -= 1
-                    if pending == 0 { finish() }
+                    guard let buffer = arguments.first?.object else { return settle(nil) }
+                    let bytes = JSTypedArray<UInt8>(unsafelyWrapping: JSObject.global.Uint8Array.function!.new(buffer))
+                    settle(ExternalDragItem(type: type, data: Data(bytes.withUnsafeBytes { Array($0) }), fileName: name))
                 }
                 return .undefined
             }
+            // A read the browser rejects (a file that went away, a permission error) leaves the
+            // file out rather than holding back the whole paste.
+            let onFailure = JSClosure { _ in
+                MainActor.assumeIsolated { settle(nil) }
+                return .undefined
+            }
             pasteClosures.append(onBuffer)
-            _ = file.arrayBuffer?().object?.then?(onBuffer)
+            pasteClosures.append(onFailure)
+            guard let read = file.arrayBuffer?().object else { pending -= 1; continue }
+            _ = read.then?(onBuffer, onFailure)
         }
+        // Promises settle later, so this is only reached at zero when no file could be read.
         if pending == 0 { finish() }
     }
 
+    /// The types a `DataTransfer` carries (`Files` for files).
     private static func types(of transfer: JSObject) -> [String] {
         guard let list = transfer.types.object else { return [] }
         return (0..<Int(list.length.number ?? 0)).compactMap { list[$0].string }
