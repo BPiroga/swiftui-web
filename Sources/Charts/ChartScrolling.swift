@@ -2,8 +2,11 @@
 // behavior and its options. Charts here do not scroll yet (the scrolling modifiers in Axis.swift
 // are accepted and do nothing), so a behavior is kept as given and a chart's scroll target is
 // left where the gesture put it.
+#if os(WASI)
 import WebFoundation
+#else
 import Foundation
+#endif
 import SwiftUI
 
 /// A type that configures the scroll behavior of charts.
