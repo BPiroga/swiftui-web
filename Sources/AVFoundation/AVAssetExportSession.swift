@@ -1,11 +1,14 @@
 // Writing an asset out as a new movie file: `AVAssetExportSession`, which apps use to shrink a
 // picked video before uploading it (IceCubes' status editor exports at a 1280x720 or 1920x1080
-// preset to an `.mp4`). A page cannot re-encode a movie, so an export writes the asset's own
-// bytes to the output URL, unchanged, whatever the preset: the upload is the original video,
-// which servers that take the app's exports take too. An asset whose bytes are not a file this
-// app can read (a web URL, or the bytes a resource loader answers with) fails to export with
-// `operationNotSupportedForAsset`, and an output file that already exists fails with
-// `fileAlreadyExists`, as Apple's export does.
+// preset to an `.mp4`). A page cannot re-encode a movie, so the samples are written as they are,
+// whatever the preset, in the container the export asks for: QuickTime and MPEG-4 files share one
+// box structure, and MovieContainer.swift re-labels a movie as the requested kind. An asset that
+// is not such a movie fails with `fileFormatNotRecognized`, and a kind outside
+// `supportedFileTypes` with `operationNotSupportedForAsset`, rather than writing bytes that don't
+// match the file's type. An
+// asset this app can't read as a file (a web URL, or the bytes a resource loader answers with)
+// fails the same way, and an output file that already exists fails with `fileAlreadyExists`, as
+// Apple's export does.
 #if os(WASI)
 import WebFoundation
 #else
@@ -49,12 +52,16 @@ open class AVAssetExportSession: NSObject, @unchecked Sendable {
     public let presetName: String
     /// Where the movie is written.
     open var outputURL: URL?
-    /// The file's format (kept: the movie's own bytes are written).
+    /// The file's format: the movie is written as this kind (with none set, as it is).
     open var outputFileType: AVFileType?
     /// Whether the movie is arranged for streaming (kept, as the bytes are the asset's own).
     open var shouldOptimizeForNetworkUse = false
-    /// The formats an export can write: the asset's own, which a page does not convert.
-    open var supportedFileTypes: [AVFileType] { [.mp4, .mov, .m4v, .m4a] }
+    /// The formats an export can write: the QuickTime and MPEG-4 kinds for a movie in either,
+    /// and none for anything else (a page converts containers, not codecs).
+    open var supportedFileTypes: [AVFileType] {
+        guard let bytes = assetBytes(), MovieContainer.recognizes(bytes) else { return [] }
+        return [.mov, .mp4, .m4v, .m4a]
+    }
 
     open private(set) var status: Status = .unknown
     /// Why the export failed, once it has.
@@ -111,9 +118,21 @@ open class AVAssetExportSession: NSObject, @unchecked Sendable {
     private func write(to url: URL) throws {
         guard url.isFileURL else { throw AVError(.operationNotSupportedForAsset) }
         if FileManager.default.fileExists(atPath: url.path) { throw AVError(.fileAlreadyExists) }
-        guard asset.url.isFileURL, let data = try? Data(contentsOf: asset.url) else {
-            throw AVError(.operationNotSupportedForAsset)
+        guard let bytes = assetBytes() else { throw AVError(.operationNotSupportedForAsset) }
+        var written = bytes
+        if let outputFileType {
+            do throws(MovieContainer.Failure) {
+                written = try MovieContainer.relabel(bytes, as: outputFileType)
+            } catch {
+                throw AVError(error == .notAMovie ? .fileFormatNotRecognized : .operationNotSupportedForAsset)
+            }
         }
-        try data.write(to: url)
+        try Data(written).write(to: url)
+    }
+
+    /// The asset's bytes, when it is a file this app can read.
+    private func assetBytes() -> [UInt8]? {
+        guard asset.url.isFileURL, let data = try? Data(contentsOf: asset.url) else { return nil }
+        return [UInt8](data)
     }
 }

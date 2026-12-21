@@ -45,7 +45,10 @@ open class AVPlayerViewController: UIViewController {
     }
 
     open var player: AVPlayer? {
-        didSet { applyPlayer() }
+        didSet {
+            if let selectedSpeed { player?.defaultRate = selectedSpeed.rate }
+            applyPlayer()
+        }
     }
     open var showsPlaybackControls = true {
         didSet { applyPlayer() }
@@ -77,10 +80,15 @@ open class AVPlayerViewController: UIViewController {
     /// Turns Visual Look Up on and off for the paused frame (nothing to look up on the web).
     open private(set) lazy var toggleLookupAction = UIAction(title: "Look Up") { _ in }
 
-    /// Plays at `speed` from now on, and at once if the player is playing.
+    /// Plays at `speed` from now on: `play()` and resuming start at it, and a playing player
+    /// changes to it at once. A speed the menu doesn't offer (not in `speeds`, by instance or
+    /// rate) is ignored.
     open func selectSpeed(_ speed: AVPlaybackSpeed) {
+        guard speeds.contains(where: { $0 === speed || $0.rate == speed.rate }) else { return }
         selectedSpeed = speed
-        if let player, player.rate != 0 { player.rate = speed.rate }
+        guard let player else { return }
+        player.defaultRate = speed.rate
+        if player.rate != 0 { player.rate = speed.rate }
     }
 
     private var hosting: UIHostingController<AnyView>?
