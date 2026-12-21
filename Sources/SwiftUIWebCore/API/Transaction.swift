@@ -162,6 +162,19 @@ public struct DismissBehavior: Sendable {
 }
 
 private struct _DismissBehaviorKey: TransactionKey { static let defaultValue = DismissBehavior.interactive }
+private struct _ScrollContentOffsetAdjustmentKey: TransactionKey {
+    static let defaultValue = ScrollContentOffsetAdjustmentBehavior.automatic
+}
+
+extension Transaction {
+    /// Whether a scroll view keeps what is on screen in place when this transaction changes its
+    /// content's size (`.automatic`), or keeps its offset (`.disabled`).
+    public var scrollContentOffsetAdjustmentBehavior: ScrollContentOffsetAdjustmentBehavior {
+        get { self[_ScrollContentOffsetAdjustmentKey.self] }
+        set { self[_ScrollContentOffsetAdjustmentKey.self] = newValue }
+    }
+}
+
 private struct _ScrollTargetAnchorKey: TransactionKey { static let defaultValue: UnitPoint? = nil }
 
 extension Transaction {

@@ -42,3 +42,12 @@ import SwiftUIWebCore
         #expect(point.topLeadingControlPoint == point.position)
     }
 }
+
+@Suite struct TransactionOffsetAdjustmentTests {
+    @Test func aTransactionCarriesTheOffsetAdjustment() {
+        var transaction = Transaction()
+        #expect(transaction.scrollContentOffsetAdjustmentBehavior == .automatic)
+        transaction.scrollContentOffsetAdjustmentBehavior = .disabled
+        #expect(transaction.scrollContentOffsetAdjustmentBehavior == .disabled)
+    }
+}
