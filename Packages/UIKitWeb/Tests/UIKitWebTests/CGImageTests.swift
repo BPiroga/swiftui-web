@@ -280,10 +280,10 @@ import Foundation
 
         // A 2 × 2 image drawn over 4 × 4 pixels, unsmoothed: each of its pixels covers a quarter,
         // its first row on top.
+        let quarterPixels = try #require(CGDataProvider(data: Data(red + green + blue + white)))
         let quarters = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(alphaInfo: .premultipliedLast),
-                                            provider: try #require(CGDataProvider(data: Data(red + green + blue + white))),
-                                            decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+                                            provider: quarterPixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
         var canvas = [UInt8](repeating: 0, count: 4 * 4 * 4)
         try canvas.withUnsafeMutableBytes { raw in
             let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
