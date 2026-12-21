@@ -36,9 +36,10 @@ private struct AnchoredRows: View {
         withTransaction(transaction) { model.id = 20 }
         runtime.layout(in: size)
         #expect(runtime.probeFrames["row20"]?.minY == 0)
-        // Without one the next write scrolls the least distance again: row 25 ends at the bottom.
-        model.id = 25
+        // Without one the next write scrolls the least distance again: row 27, already in view,
+        // stays where it is rather than moving to the top.
+        model.id = 27
         runtime.layout(in: size)
-        #expect(runtime.probeFrames["row25"]?.minY == 180)
+        #expect(runtime.probeFrames["row27"]?.minY == 140)
     }
 }
