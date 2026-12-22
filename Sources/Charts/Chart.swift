@@ -113,7 +113,8 @@ struct _ChartBody: View {
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
-        let plot = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         let legendPosition = configuration.legend.position
         let legendSpacing = configuration.legend.spacing ?? 8
@@ -145,6 +146,26 @@ struct _ChartBody: View {
         var finished = model
         let geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
         return ChartProxy(model: finished, geometry: geometry, origin: origin)
+    }
+
+    /// An element over each mark that has a label, value or identifier and isn't hidden, in the
+    /// order of the chart's content.
+    private func markElements(_ model: _ChartModel) -> some View {
+        GeometryReader { geometry in
+            let proxy = proxy(model, size: geometry.size, origin: .zero)
+            let plot = proxy.geometry.plot
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(proxy.model.records.enumerated().filter { $0.element.accessibility.isElement }), id: \.offset) { entry in
+                    let record = entry.element
+                    let x = (record.x ?? record.xStart).flatMap { proxy.geometry.x(proxy.model, $0) } ?? plot.midX
+                    let y = (record.y ?? record.yStart).flatMap { proxy.geometry.y(proxy.model, $0) } ?? plot.midY
+                    let a = record.accessibility
+                    Color.clear.frame(width: 8, height: 8)
+                        ._accessibilityChange { $0.label = a.label; $0.value = a.value; $0.identifier = a.identifier; $0.children = .ignore }
+                        .position(x: x, y: y)
+                }
+            }
+        }
     }
 
     /// The canvas's symbols: the annotations and the axis titles.
