@@ -3261,9 +3261,9 @@
           "noFixture": "Nothing to draw; CoreRuntimeTests ARKitTests checks the unsupported configurations, the failed run and the anchors"
         },
         {
-          "api": "MTLCreateSystemDefaultDevice / MTLDevice / MTLBuffer / MTLTexture / MTLLibrary / MTLRenderPipelineState / MTLDepthStencilState / MTLCommandQueue / MTLRenderCommandEncoder / MTL descriptors, regions and formats (Metal)",
+          "api": "MTLCreateSystemDefaultDevice / MTLDevice / MTLBuffer / MTLTexture / MTLLibrary / MTLRenderPipelineState / MTLDepthStencilState / MTLCommandQueue / MTLRenderCommandEncoder / MTL descriptors, regions and formats (Metal) / MTKView / MTKViewDelegate (MetalKit)",
           "status": "stub",
-          "notes": "pf-everyday (2026-12-10, OscarWeather's radar and wind layers): a page has no Metal GPU, so MTLCreateSystemDefaultDevice() returns nil and MTLCopyAllDevices() is empty, as on a Mac without a Metal-capable GPU, and apps take the fallback they already have. The protocols apps store, the descriptors (texture, render pipeline with its color attachments, depth-stencil, sampler, render pass, vertex), the pixel, blend, compare and primitive enums and MTLRegionMake2D and the other region helpers are here, in the Shadows package on wasm.",
+          "notes": "pf-everyday (2026-12-10, OscarWeather's radar and wind layers): a page has no Metal GPU, so MTLCreateSystemDefaultDevice() returns nil and MTLCopyAllDevices() is empty, as on a Mac without a Metal-capable GPU, and apps take the fallback they already have. The protocols apps store, the descriptors (texture, render pipeline with its color attachments, depth-stencil, sampler, render pass, vertex), the pixel, blend, compare and primitive enums and MTLRegionMake2D and the other region helpers are here, in the Shadows package on wasm. MetalKit (2026-12-22, OldOS's camera iris): MTKView with its delegate, pixel formats, clear values and frame settings; with no device it has no drawable or render pass descriptor, its delegate draws only when the app calls draw(), and its drawable size follows its bounds at the screen's scale, which the delegate hears.",
           "noFixture": "Nothing to draw, as no device exists; the coverage sweep builds OscarWeather's Metal layers against it"
         },
         {
