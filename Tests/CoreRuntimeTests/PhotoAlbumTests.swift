@@ -77,6 +77,24 @@ extension PhotoLibraryTests {
         #expect(!PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil).contains(album))
     }
 
+    /// The limit counts the album's assets only (#970): a non-member saved first doesn't use it up.
+    @Test func albumFetchLimitCountsMembersOnly() throws {
+        _ = try albumTestAsset()
+        let member = try albumTestAsset()
+        nonisolated(unsafe) var albumID: String?
+        try PHPhotoLibrary.shared().performChangesAndWait {
+            let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: "One")
+            request.addAssets([member])
+            albumID = request.placeholderForCreatedAssetCollection.localIdentifier
+        }
+        let identifier = try #require(albumID)
+        let album = try #require(PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [identifier], options: nil).firstObject)
+        let options = PHFetchOptions()
+        options.fetchLimit = 1
+        let limited = PHAsset.fetchAssets(in: album, options: options)
+        #expect(limited.count == 1 && limited.firstObject === member)
+    }
+
     @Test func smartAlbumsComeFromTheLibrary() throws {
         let favorite = try albumTestAsset(favorite: true)
         let favorites = try #require(PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .smartAlbumFavorites, options: nil).firstObject)
