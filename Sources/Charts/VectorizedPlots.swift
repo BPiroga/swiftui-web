@@ -218,67 +218,70 @@ extension VectorizedChartContent {
 /// Points for a whole collection, as a `PointMark` per element.
 public struct PointPlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension PointPlot {
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedPointPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { PointMark(x: x.plottable($0), y: y.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { PointMark(x: x.plottable($0), y: y.plottable($0))._record }
     }
 }
 
 /// A line through a whole collection, as a `LineMark` per element.
 public struct LinePlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension LinePlot {
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedLinePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { LineMark(x: x.plottable($0), y: y.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { LineMark(x: x.plottable($0), y: y.plottable($0))._record }
     }
 
     /// One line per series value.
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>, series: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedLinePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { LineMark(x: x.plottable($0), y: y.plottable($0), series: series.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { LineMark(x: x.plottable($0), y: y.plottable($0), series: series.plottable($0))._record }
     }
 }
 
 /// Bars for a whole collection, as a `BarMark` per element.
 public struct BarPlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension BarPlot {
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>, width: MarkDimensions<Data.Element> = .automatic, height: MarkDimensions<Data.Element> = .automatic, stacking: MarkStackingMethod = .standard) where Content == VectorizedBarPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             BarMark(x: x.plottable($0), y: y.plottable($0), width: width.resolve($0), height: height.resolve($0), stacking: stacking)._record
         }
     }
 
     public init<Data: RandomAccessCollection, Y: Plottable>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>, width: MarkDimensions<Data.Element> = .automatic) where Content == VectorizedBarPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             BarMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0), width: width.resolve($0))._record
         }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, y: PlottableProjection<Data.Element, some Plottable>, height: MarkDimensions<Data.Element> = .automatic) where Content == VectorizedBarPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             BarMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0), height: height.resolve($0))._record
         }
     }
 
     /// A bar per element over the whole y axis, or between two heights in points from the top.
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: CGFloat? = nil, yEnd: CGFloat? = nil, width: MarkDimensions<Data.Element> = .automatic, stacking: MarkStackingMethod = .standard) where Content == VectorizedBarPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             BarMark(x: x.plottable($0), yStart: yStart, yEnd: yEnd, width: width.resolve($0), stacking: stacking)._record
         }
     }
 
     /// A bar per element across the whole x axis, or between two points from the leading edge.
     public init<Data: RandomAccessCollection>(_ data: Data, xStart: CGFloat? = nil, xEnd: CGFloat? = nil, y: PlottableProjection<Data.Element, some Plottable>, height: MarkDimensions<Data.Element> = .automatic, stacking: MarkStackingMethod = .standard) where Content == VectorizedBarPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             BarMark(xStart: xStart, xEnd: xEnd, y: y.plottable($0), height: height.resolve($0), stacking: stacking)._record
         }
     }
@@ -287,36 +290,37 @@ extension BarPlot {
 /// Areas for a whole collection, as an `AreaMark` per element.
 public struct AreaPlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension AreaPlot {
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>, stacking: MarkStackingMethod = .standard) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { AreaMark(x: x.plottable($0), y: y.plottable($0), stacking: stacking)._record }
+        content = _VectorizedPlotContent(data: data) { AreaMark(x: x.plottable($0), y: y.plottable($0), stacking: stacking)._record }
     }
 
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>, series: PlottableProjection<Data.Element, some Plottable>, stacking: MarkStackingMethod = .standard) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             AreaMark(x: x.plottable($0), y: y.plottable($0), series: series.plottable($0), stacking: stacking)._record
         }
     }
 
     public init<Data: RandomAccessCollection, Y: Plottable>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { AreaMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { AreaMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0))._record }
     }
 
     public init<Data: RandomAccessCollection, Y: Plottable>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>, series: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             AreaMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0), series: series.plottable($0))._record
         }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, y: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { AreaMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { AreaMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0))._record }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, y: PlottableProjection<Data.Element, some Plottable>, series: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedAreaPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             AreaMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0), series: series.plottable($0))._record
         }
     }
@@ -325,56 +329,58 @@ extension AreaPlot {
 /// Rules for a whole collection, as a `RuleMark` per element.
 public struct RulePlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension RulePlot {
     /// A vertical rule per element across the plot's whole height.
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedRulePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { RuleMark(x: x.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { RuleMark(x: x.plottable($0))._record }
     }
 
     /// A horizontal rule per element across the plot's whole width.
     public init<Data: RandomAccessCollection>(_ data: Data, y: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedRulePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { RuleMark(y: y.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { RuleMark(y: y.plottable($0))._record }
     }
 
     public init<Data: RandomAccessCollection, Y: Plottable>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>) where Content == VectorizedRulePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { RuleMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { RuleMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0))._record }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, y: PlottableProjection<Data.Element, some Plottable>) where Content == VectorizedRulePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) { RuleMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0))._record }
+        content = _VectorizedPlotContent(data: data) { RuleMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0))._record }
     }
 }
 
 /// Rectangles for a whole collection, as a `RectangleMark` per element.
 public struct RectanglePlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension RectanglePlot {
     public init<Data: RandomAccessCollection>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, y: PlottableProjection<Data.Element, some Plottable>, width: MarkDimensions<Data.Element> = .automatic, height: MarkDimensions<Data.Element> = .automatic) where Content == VectorizedRectanglePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             RectangleMark(x: x.plottable($0), y: y.plottable($0), width: width.resolve($0), height: height.resolve($0))._record
         }
     }
 
     public init<Data: RandomAccessCollection, Y: Plottable>(_ data: Data, x: PlottableProjection<Data.Element, some Plottable>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>, width: MarkDimensions<Data.Element> = .automatic) where Content == VectorizedRectanglePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             RectangleMark(x: x.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0), width: width.resolve($0))._record
         }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, y: PlottableProjection<Data.Element, some Plottable>, height: MarkDimensions<Data.Element> = .automatic) where Content == VectorizedRectanglePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             RectangleMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), y: y.plottable($0), height: height.resolve($0))._record
         }
     }
 
     public init<Data: RandomAccessCollection, X: Plottable, Y: Plottable>(_ data: Data, xStart: PlottableProjection<Data.Element, X>, xEnd: PlottableProjection<Data.Element, X>, yStart: PlottableProjection<Data.Element, Y>, yEnd: PlottableProjection<Data.Element, Y>) where Content == VectorizedRectanglePlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             RectangleMark(xStart: xStart.plottable($0), xEnd: xEnd.plottable($0), yStart: yStart.plottable($0), yEnd: yEnd.plottable($0))._record
         }
     }
@@ -383,18 +389,19 @@ extension RectanglePlot {
 /// The sectors of a pie or donut for a whole collection, as a `SectorMark` per element.
 public struct SectorPlot<Content: VectorizedChartContent>: _VectorizedPlot {
     public typealias DataElement = Content.DataElement
-    public let body: Content
+    let content: Content
+    public var body: Content { content }
 }
 
 extension SectorPlot {
     public init<Data: RandomAccessCollection>(_ data: Data, angle: PlottableProjection<Data.Element, some Plottable>, innerRadius: MarkDimensions<Data.Element> = .automatic, outerRadius: MarkDimensions<Data.Element> = .automatic, angularInset: CGFloat? = nil) where Content == VectorizedSectorPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             SectorMark(angle: angle.plottable($0), innerRadius: innerRadius.resolve($0), outerRadius: outerRadius.resolve($0), angularInset: angularInset)._record
         }
     }
 
     public init<Data: RandomAccessCollection>(_ data: Data, angle: PlottableProjection<Data.Element, some Plottable>, innerRadius: MarkDimensions<Data.Element> = .automatic, outerRadius: MarkDimensions<Data.Element> = .automatic, angularInset: KeyPath<Data.Element, CGFloat>) where Content == VectorizedSectorPlotContent<Data> {
-        body = _VectorizedPlotContent(data: data) {
+        content = _VectorizedPlotContent(data: data) {
             SectorMark(angle: angle.plottable($0), innerRadius: innerRadius.resolve($0), outerRadius: outerRadius.resolve($0), angularInset: $0[keyPath: angularInset])._record
         }
     }
