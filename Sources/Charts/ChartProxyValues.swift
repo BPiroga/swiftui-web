@@ -9,21 +9,6 @@ import Foundation
 #endif
 import SwiftUI
 
-/// A type-erased chart symbol.
-public struct AnyChartSymbolShape: ChartSymbolShape {
-    private let shapePath: @Sendable (CGRect) -> Path
-    public let perceptualUnitRect: CGRect
-    public let _symbol: _SymbolShape?
-
-    public init<S: ChartSymbolShape>(_ shape: S) {
-        shapePath = { shape.path(in: $0) }
-        perceptualUnitRect = shape.perceptualUnitRect
-        _symbol = shape._symbol
-    }
-
-    public func path(in rect: CGRect) -> Path { shapePath(rect) }
-}
-
 extension ChartProxy {
     /// The plot's container (approximated by the plot area: axis labels are outside it).
     public var plotContainerFrame: Anchor<CGRect>? { plotAreaFrame }
