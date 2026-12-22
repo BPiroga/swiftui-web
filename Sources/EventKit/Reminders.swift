@@ -73,7 +73,7 @@ public enum EKAlarmType: Int, Sendable {
 }
 
 /// A reminder of an item: at a date, at an offset from its start, or on reaching or leaving a place.
-public final class EKAlarm: NSObject, @unchecked Sendable {
+public final class EKAlarm: EKObject, @unchecked Sendable {
     /// The date the alarm fires; setting it clears the offset.
     public var absoluteDate: Date? { didSet { if absoluteDate != nil { offset = 0 } } }
     private var offset: TimeInterval = 0
@@ -117,7 +117,7 @@ public enum EKParticipantType: Int, Sendable {
 
 /// Someone invited to an event, as the calendar server reports them. The store makes these; an
 /// app reads them.
-public final class EKParticipant: NSObject, @unchecked Sendable {
+public final class EKParticipant: EKObject, @unchecked Sendable {
     public let url: URL
     public let name: String?
     public let participantStatus: EKParticipantStatus

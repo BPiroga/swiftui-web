@@ -66,6 +66,24 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         return result
     }
 
+    /// The property names of each `#Unique` constraint in the class body: `#Unique<Person>([\.id],
+    /// [\.givenName, \.familyName])` gives `[["id"], ["givenName", "familyName"]]`.
+    static func uniqueConstraints(of declaration: some DeclGroupSyntax) -> [[String]] {
+        var groups: [[String]] = []
+        for member in declaration.memberBlock.members {
+            guard let expansion = member.decl.as(MacroExpansionDeclSyntax.self), expansion.macroName.text == "Unique" else { continue }
+            for argument in expansion.arguments {
+                guard let array = argument.expression.as(ArrayExprSyntax.self) else { continue }
+                let names = array.elements.compactMap { element -> String? in
+                    guard element.expression.is(KeyPathExprSyntax.self) else { return nil }
+                    return element.expression.trimmedDescription.split(separator: ".").last.map(String.init)
+                }
+                if !names.isEmpty { groups.append(names) }
+            }
+        }
+        return groups
+    }
+
     public static func expansion(of node: AttributeSyntax, providingMembersOf declaration: some DeclGroupSyntax, conformingTo protocols: [TypeSyntax],
                                  in context: some MacroExpansionContext) throws -> [DeclSyntax] {
         guard let classDecl = declaration.as(ClassDeclSyntax.self) else {
@@ -134,13 +152,21 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
         let isFinal = classDecl.modifiers.contains { $0.name.text == "final" }
         let makeResult = isFinal ? name : "Self"
         let makeReturn = isFinal ? "model" : "model as! Self"
+        let uniqueGroups = uniqueConstraints(of: declaration)
         let storedDefaults = properties.map { property -> String in
             if let initializer = property.initializer { return "model._\(property.name) = \(initializer)" }
             if property.isOptional { return "model._\(property.name) = nil" }
             if property.isArray { return "model._\(property.name) = []" }
             return ""
         }.filter { !$0.isEmpty }.joined(separator: "\n        ")
-        return [
+        var unique: [DeclSyntax] = []
+        if !uniqueGroups.isEmpty {
+            let literal = uniqueGroups.map { "[" + $0.map { "\"\($0)\"" }.joined(separator: ", ") + "]" }.joined(separator: ", ")
+            unique.append("""
+            nonisolated public static var _uniqueConstraints: [[String]] { [\(raw: literal)] }
+            """)
+        }
+        return unique + [
             """
             public let _storage = _ModelStorage(entityName: "\(raw: name)")
             """,
@@ -235,6 +261,15 @@ public struct ModelPropertyMacro: AccessorMacro, PeerMacro {
         if type.hasSuffix("?") { return ["internal var _\(raw: name): \(raw: type) = nil"] }
         return ["internal var _\(raw: name): \(raw: type)!"]
     }
+}
+
+/// `#Unique` and `#Index`: markers in a model's body. `@Model` reads `#Unique`; an index changes
+/// nothing for a store held in memory. Neither declares anything of its own.
+public struct UniqueMacro: DeclarationMacro {
+    public static func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) throws -> [DeclSyntax] { [] }
+}
+public struct IndexMacro: DeclarationMacro {
+    public static func expansion(of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext) throws -> [DeclSyntax] { [] }
 }
 
 /// `@Attribute(...)` and `@Relationship(...)`: markers `@Model` reads; nothing of their own.

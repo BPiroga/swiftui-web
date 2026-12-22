@@ -29,8 +29,9 @@ GBYTES=$(stat -f%z "$GWASM" 2>/dev/null || stat -c%s "$GWASM")
 sed -e "s|./.build/wasm/plugins/PackageToJS/outputs/Package/|./$GBUNDLE/|g" -e "s|data-wasm-bytes=\"\"|data-wasm-bytes=\"$GBYTES\"|" \
   "$ROOT/Examples/Gallery/index.html" > "$GALLERY/index.html"
 if [[ -z "${1:-}" ]]; then
-  # The size line (raw and brotli) and the gate: 4 MB brotli (3.53 MB at the first release build, 2026-09-18).
-  "$ROOT/scripts/size-gate.sh" Examples/Gallery 4194304
+  # The size line (raw and brotli) and the gate: 4.5 MiB brotli (3.53 MB at the first release build,
+  # 2026-09-18; 4 MiB until 2026-12-22, when the gallery reached 4.17 MB and the owner raised it).
+  "$ROOT/scripts/size-gate.sh" Examples/Gallery 4718592
 fi
 # The progress page (decision 0016): counts, the full matrix, the todo list, at /progress/.
 "$ROOT/scripts/build-wasm.sh" Examples/Progress ${1:+"$1"}
