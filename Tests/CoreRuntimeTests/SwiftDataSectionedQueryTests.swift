@@ -39,6 +39,27 @@ import SwiftUIWebHeadless
         }
     }
 
+    /// A query typed as its sections (#976).
+    struct Direct: View {
+        @Environment(\.modelContext) private var context
+        @Query(sort: \SectionedChore.name, sectionBy: \.room) private var rooms: SectionedResults<SectionedChore, String>
+        var body: some View {
+            VStack {
+                ForEach(rooms) { room in Text("\(room.title): \(room.map(\.name).joined(separator: ","))") }
+                Button("Move") {
+                    if let bins = try? context.fetch(FetchDescriptor<SectionedChore>()).first(where: { $0.name == "Bins" }) { bins.room = "Hall" }
+                    try? context.save()
+                }._probe("move")
+            }
+        }
+    }
+
+    /// A query made without sectionBy has no sections (#976).
+    struct Unsectioned: View {
+        @Query(sort: \SectionedChore.name) private var chores: [SectionedChore]
+        var body: some View { Text("sections \(_chores.sections.count) of \(chores.count)") }
+    }
+
     private func makeContainer() throws -> ModelContainer {
         let container = try ModelContainer(for: SectionedChore.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
@@ -68,6 +89,25 @@ import SwiftUIWebHeadless
         runtime.layout(in: CGSize(width: 320, height: 400))
         // Bins (Sam), Dishes (Sam), Mirror (none), Towels (Ana).
         #expect(texts(runtime) == ["Sam=2", "=1", "Ana=1"])
+    }
+
+    @Test func aQueryTypedAsItsSectionsRendersAndFollowsSaves() throws {
+        let runtime = Runtime()
+        runtime.mount(Direct().modelContainer(try makeContainer()))
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime).filter { $0.contains(":") } == ["Kitchen: Bins,Dishes", "Bath: Mirror,Towels"])
+        let frame = try #require(runtime.probeFrames["move"])
+        runtime.pointerDown(at: CGPoint(x: frame.midX, y: frame.midY))
+        runtime.pointerUp(at: CGPoint(x: frame.midX, y: frame.midY))
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime).filter { $0.contains(":") } == ["Hall: Bins", "Kitchen: Dishes", "Bath: Mirror,Towels"])
+    }
+
+    @Test func anUnsectionedQueryHasNoSections() throws {
+        let runtime = Runtime()
+        runtime.mount(Unsectioned().modelContainer(try makeContainer()))
+        runtime.layout(in: CGSize(width: 320, height: 400))
+        #expect(texts(runtime) == ["sections 0 of 4"])
     }
 
     @Test func sectionedResultsLookUpByTitle() throws {
