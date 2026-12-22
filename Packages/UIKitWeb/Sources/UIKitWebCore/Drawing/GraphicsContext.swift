@@ -364,6 +364,14 @@ public final class UIGraphicsRecordingContext {
     private func paintStroke(_ path: Path, style: StrokeStyle, alpha: CGFloat) {
         guard !path.isEmpty else { return }
         let color = state.stroke.multiplyingAlpha(by: Double(state.alpha * alpha))
+        if let bitmapMemory {
+            // The stroke's outline is made in user space, where the line width is measured, and
+            // then transformed, so a nonuniform scale or a skew shapes it as Core Graphics does.
+            // It is filled by the nonzero rule (its own windings overlap).
+            let outline = path.strokedPath(style).applying(state.ctm)
+            bitmapMemory.fill(outline.flattenedPolygons(), evenOdd: false, color: color, clip: state.memoryClip)
+            return
+        }
         // The stroke width scales with the transform (uniformly, as far as it is uniform).
         let magnitude = (state.ctm.a * state.ctm.a + state.ctm.b * state.ctm.b).squareRoot()
         var scaled = style
@@ -371,12 +379,6 @@ public final class UIGraphicsRecordingContext {
         scaled.dash = style.dash.map { $0 * magnitude }
         scaled.dashPhase = style.dashPhase * magnitude
         let absolute = path.applying(state.ctm)
-        if let bitmapMemory {
-            // The stroke's outline, filled by the nonzero rule (its own windings overlap).
-            bitmapMemory.fill(absolute.strokedPath(scaled).flattenedPolygons(), evenOdd: false, color: color,
-                              clip: state.memoryClip)
-            return
-        }
         let reach = scaled.lineWidth * max(1, scaled.miterLimit / 2)
         withBlend(absolute.boundingRect.insetBy(dx: -reach, dy: -reach)) { commands.append(.strokePath(absolute, style: scaled, color)) }
     }

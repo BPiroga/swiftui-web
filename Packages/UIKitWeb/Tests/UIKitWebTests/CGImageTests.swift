@@ -401,6 +401,22 @@ import Foundation
         }
         #expect((0..<4).allSatisfy { alphaAt(turned, 4, 1, $0) == 255 && alphaAt(turned, 4, 2, $0) == 255 })
         #expect((0..<4).allSatisfy { alphaAt(turned, 4, 0, $0) == 0 && alphaAt(turned, 4, 3, $0) == 0 })
+
+        // The line width is measured in user space: stretched along a horizontal line, the
+        // stroke grows longer but not thicker (#951). Rows 7 and 8 in memory are y 8 down to 7.
+        var stretched = [UInt8](repeating: 0, count: 32 * 16 * 4)
+        try stretched.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 32, height: 16))
+            ctx.setStrokeColor(red: 1, green: 0, blue: 0, alpha: 1)
+            ctx.scaleBy(x: 2, y: 1)
+            ctx.setLineWidth(2)
+            ctx.move(to: CGPoint(x: 4, y: 8))
+            ctx.addLine(to: CGPoint(x: 12, y: 8))
+            ctx.strokePath()
+        }
+        #expect((0..<16).filter { alphaAt(stretched, 32, 16, $0) != 0 } == [7, 8])
+        #expect(alphaAt(stretched, 32, 8, 7) == 255 && alphaAt(stretched, 32, 23, 8) == 255)   // x 8 to 24
+        #expect(alphaAt(stretched, 32, 7, 7) == 0 && alphaAt(stretched, 32, 24, 8) == 0)
     }
 
     /// Caller memory in CoreGraphics's other layouts: BGRA (32-bit little-endian, alpha first),
