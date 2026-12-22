@@ -962,14 +962,14 @@ public final class _ModelStore: @unchecked Sendable {
         if previous != values {
             rows[model._storage.identifier] = values
             generation += 1
-            recordChange(of: type(of: model), model._storage.identifier, from: previous, to: values)
+            type(of: model)._recordChange(in: self, model._storage.identifier, from: previous, to: values)
         }
     }
 
     func remove(_ identifier: PersistentIdentifier) {
         if let previous = rows.removeValue(forKey: identifier) {
             generation += 1
-            if let type = schema.entity(named: identifier.entityName) { recordDelete(of: type, identifier, values: previous) }
+            schema.entity(named: identifier.entityName)?._recordDelete(in: self, identifier, values: previous)
         }
     }
 

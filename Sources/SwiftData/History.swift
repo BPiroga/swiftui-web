@@ -217,6 +217,18 @@ extension ModelContext {
 
 // MARK: - Recording
 
+extension PersistentModel {
+    /// The store's change recorders with the model type as a generic argument (the store holds
+    /// only `any PersistentModel.Type`).
+    static func _recordChange(in store: _ModelStore, _ identifier: PersistentIdentifier,
+                              from previous: [String: _StoredValue]?, to values: [String: _StoredValue]) {
+        store.recordChange(of: Self.self, identifier, from: previous, to: values)
+    }
+    static func _recordDelete(in store: _ModelStore, _ identifier: PersistentIdentifier, values: [String: _StoredValue]) {
+        store.recordDelete(of: Self.self, identifier, values: values)
+    }
+}
+
 extension _ModelStore {
     /// A row written: an insert when the store had none, else an update of the properties
     /// whose values changed.
