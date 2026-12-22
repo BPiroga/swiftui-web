@@ -25,7 +25,7 @@ import WebCombine
 
 // MARK: - The macros (SwiftDataMacros)
 
-@attached(member, names: named(_storage), named(_entityName), named(_persistedProperties), named(_make), named(_$observationRegistrar), named(access), named(withMutation), named(init(_uninitialized:)))
+@attached(member, names: named(_storage), named(_entityName), named(_persistedProperties), named(_make), named(_$observationRegistrar), named(access), named(withMutation), named(init(_uninitialized:)), named(_uniqueConstraints))
 @attached(memberAttribute)
 @attached(extension, conformances: PersistentModel)
 public macro Model() = #externalMacro(module: "SwiftDataMacros", type: "ModelMacro")
@@ -42,6 +42,21 @@ public macro Relationship(_ options: Schema.Relationship.Option..., deleteRule: 
 
 @attached(peer)
 public macro Transient() = #externalMacro(module: "SwiftDataMacros", type: "TransientMacro")
+
+/// The key paths no two stored models may share: each argument is one constraint, a single key
+/// path or several that are unique together. `@Model` reads it, and inserting a model that
+/// matches a stored one on any constraint updates that model instead of adding another.
+@freestanding(declaration)
+public macro Unique<T: PersistentModel>(_ constraints: [PartialKeyPath<T>]...) = #externalMacro(module: "SwiftDataMacros", type: "UniqueMacro")
+
+/// The key paths the store should index. An index only speeds up fetching, and this store keeps
+/// its models in memory, so it is accepted and changes nothing.
+@freestanding(declaration)
+public macro Index<T: PersistentModel>(_ indices: [PartialKeyPath<T>]...) = #externalMacro(module: "SwiftDataMacros", type: "IndexMacro")
+
+/// Indices given as binary or R-tree kinds; accepted as the key-path form is.
+@freestanding(declaration)
+public macro Index<T: PersistentModel>(_ indices: Schema.Index<T>.Types<T>...) = #externalMacro(module: "SwiftDataMacros", type: "IndexMacro")
 
 @freestanding(expression)
 public macro Predicate<T>(_ body: (T) -> Bool) -> WebFoundation.Predicate<T> = #externalMacro(module: "SwiftDataMacros", type: "PredicateMacro")
@@ -279,6 +294,8 @@ public protocol PersistentModel: AnyObject, Observable, Identifiable, Hashable {
     nonisolated static var _entityName: String { get }
     /// The persisted properties, declaration order.
     nonisolated static var _persistedProperties: [_PersistedProperty] { get }
+    /// The `#Unique` constraints, each the names of the properties that are unique together.
+    nonisolated static var _uniqueConstraints: [[String]] { get }
     /// A model with its stored values (for reading a store back).
     static func _make(from values: [String: _StoredValue], in context: ModelContext) -> Self
     var persistentModelID: PersistentIdentifier { get }
@@ -298,6 +315,7 @@ extension PersistentModel {
     public var hasChanges: Bool { _storage.hasChanges }
     public var isDeleted: Bool { _storage.isDeleted }
     nonisolated public static var _entityName: String { String(describing: Self.self) }
+    nonisolated public static var _uniqueConstraints: [[String]] { [] }
 }
 
 /// What the store keeps per model instance.
@@ -356,6 +374,26 @@ public final class Schema: @unchecked Sendable {
     public convenience init(_ types: any PersistentModel.Type..., version: Version = Version(1, 0, 0)) { self.init(types, version: version) }
     public convenience init(versionedSchema: any VersionedSchema.Type) { self.init(versionedSchema.models, version: versionedSchema.versionIdentifier) }
     func entity(named name: String) -> (any PersistentModel.Type)? { entities.first { $0._entityName == name } }
+}
+
+extension Schema {
+    /// The indices `#Index` names for a model: each a set of key paths, binary or R-tree.
+    public final class Index<T: PersistentModel> {
+        public enum Types<P: PersistentModel> {
+            case binary([PartialKeyPath<P>])
+            case rtree([PartialKeyPath<P>])
+        }
+        public let indices: [Types<T>]
+        public init(_ indices: Types<T>...) { self.indices = indices }
+        /// Binary indices over each list of key paths.
+        public init(_ indices: [PartialKeyPath<T>]...) { self.indices = indices.map { .binary($0) } }
+    }
+
+    /// The constraints `#Unique` names for a model: each a list of key paths unique together.
+    public final class Unique<T: PersistentModel> {
+        public let constraints: [[PartialKeyPath<T>]]
+        public init(_ constraints: [PartialKeyPath<T>]...) { self.constraints = constraints }
+    }
 }
 
 /// A type that describes the entities of a specific version of a schema.
@@ -638,12 +676,22 @@ public final class ModelContext: @unchecked Sendable {
         model._storage.didChange()
     }
 
-    /// The registered model of `model`'s type with the same `@Attribute(.unique)` value, if any.
+    /// The registered model of `model`'s type that matches it on a uniqueness constraint, if any:
+    /// an `@Attribute(.unique)` value, or every key path of one of the model's `#Unique` lists.
     private func existingModel(matching model: any PersistentModel) -> (any PersistentModel)? {
         let modelType = type(of: model)
-        guard model._storage.context !== self, let unique = modelType._persistedProperties.first(where: { $0.isUnique }) else { return nil }
-        let value = unique.read(model)
-        return models.values.first { type(of: $0) == modelType && $0 !== model && unique.read($0) == value }
+        guard model._storage.context !== self else { return nil }
+        let properties = modelType._persistedProperties
+        var constraints = properties.filter(\.isUnique).map { [$0] }
+        for names in modelType._uniqueConstraints {
+            let group = names.compactMap { name in properties.first { $0.name == name } }
+            if !group.isEmpty, group.count == names.count { constraints.append(group) }
+        }
+        guard !constraints.isEmpty else { return nil }
+        return models.values.first { other in
+            type(of: other) == modelType && other !== model
+                && constraints.contains { group in group.allSatisfy { $0.read(other) == $0.read(model) } }
+        }
     }
 
     /// `existing` takes `model`'s attributes and relationships (the unique attribute is the
