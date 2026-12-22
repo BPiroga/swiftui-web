@@ -20,6 +20,24 @@ extension Notification.Name {
     public static let EKEventStoreChanged = Notification.Name("EKEventStoreChangedNotification")
 }
 
+/// The base of EventKit's stored objects: whether one has unsaved changes, and putting it back to
+/// what the store holds. A page's store holds nothing, so every object is new and unsaved: it has
+/// changes until the app saves it (which a page's store refuses), and resetting or rolling it back
+/// leaves its values as they are, since there is no saved state to return to.
+open class EKObject: NSObject, @unchecked Sendable {
+    public override init() { super.init() }
+    /// Whether the object holds changes the store has not saved: always, as nothing is saved here.
+    open var hasChanges: Bool { true }
+    /// Whether the object has never been saved: always, as the store saves nothing.
+    open var isNew: Bool { true }
+    /// Puts the object back to its saved state; with none saved, its values stay.
+    open func reset() {}
+    /// Rolls the object back to its values when it was fetched; one made by the app keeps them.
+    open func rollback() {}
+    /// Merges the store's latest values into the object; false, as the store does not hold it.
+    open func refresh() -> Bool { false }
+}
+
 /// The kinds of entity an event store holds.
 public enum EKEntityType: UInt, Sendable {
     case event = 0
@@ -177,7 +195,7 @@ public final class EKRecurrenceEnd: NSObject, @unchecked Sendable {
 }
 
 /// A rule an event repeats by: every `interval` days, weeks, months or years, until its end.
-public final class EKRecurrenceRule: NSObject, @unchecked Sendable {
+public final class EKRecurrenceRule: EKObject, @unchecked Sendable {
     public let frequency: EKRecurrenceFrequency
     public let interval: Int
     public var recurrenceEnd: EKRecurrenceEnd?
@@ -219,7 +237,7 @@ public final class EKRecurrenceRule: NSObject, @unchecked Sendable {
 }
 
 /// A place an event is at: a title, and a point on the map with a radius around it when known.
-public final class EKStructuredLocation: NSObject, @unchecked Sendable {
+public final class EKStructuredLocation: EKObject, @unchecked Sendable {
     public var title: String?
     public var geoLocation: CLLocation?
     /// The radius around the point, in metres; 0 for the system's default.
@@ -230,9 +248,9 @@ public final class EKStructuredLocation: NSObject, @unchecked Sendable {
     }
 }
 
-/// The base of events and reminders: what they have in common. An NSObject, as EventKit's
-/// objects are (Then's `then` reaches an event through NSObject).
-open class EKCalendarItem: NSObject, @unchecked Sendable {
+/// The base of events and reminders: what they have in common. An EKObject, so an NSObject, as
+/// EventKit's objects are (Then's `then` reaches an event through NSObject).
+open class EKCalendarItem: EKObject, @unchecked Sendable {
     public var calendar: EKCalendar!
     public var title: String! = ""
     public var location: String?
@@ -287,8 +305,6 @@ public final class EKEvent: EKCalendarItem, @unchecked Sendable {
         let lhs = startDate ?? .distantPast, rhs = other.startDate ?? .distantPast
         return lhs < rhs ? .orderedAscending : lhs > rhs ? .orderedDescending : .orderedSame
     }
-    /// Reloads the event from the store; false when it is no longer there, as an unsaved event is not.
-    public func refresh() -> Bool { false }
     /// Where the event is, with a point on the map when the app gives one.
     public var structuredLocation: EKStructuredLocation?
 
