@@ -457,7 +457,8 @@ let package = Package(
         // module is the only CloudKit the tests see on Apple's platforms).
         .testTarget(
             name: "CloudKitTests",
-            dependencies: ["CloudKit", .product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["CloudKit", .product(name: "WebFoundation", package: "WebGraphics"),
+                           .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // Core Data against models the plugin generates (Tests/CoreDataTests/Library.xcdatamodeld,
