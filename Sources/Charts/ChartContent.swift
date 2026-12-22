@@ -76,8 +76,20 @@ public struct _MarkRecord {
     package var angularInset: CGFloat?
     /// Where the record came from, for stable annotation ids.
     package var index = 0
+    /// A function plot's samples, made once the chart knows its x domain
+    /// (`LinePlot(x:y:domain:function:)`): the record stands for the whole curve until then.
+    package var sampler: _FunctionSampler?
+    /// The samples of one function plot join into their own line or area.
+    package var lineGroup: Int?
 
     package init(kind: _MarkKind) { self.kind = kind }
+}
+
+/// How a function plot is sampled: over its own domain, or the chart's x domain when it has none.
+package struct _FunctionSampler {
+    package let domain: ClosedRange<Double>?
+    /// The samples over a domain, at the given count: x, and y (or yStart) with yEnd for a band.
+    package let sample: (ClosedRange<Double>, Int) -> [(x: Double, y: Double, yEnd: Double?)]
 }
 
 /// An annotation a mark carries: a view placed against the mark's frame.
