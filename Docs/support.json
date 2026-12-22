@@ -2840,7 +2840,7 @@
         {
           "api": "PlottableValue / Plottable (numbers, strings, dates, raw-representable enums)",
           "status": "full",
-          "notes": "Nominal bands in order of appearance, quantitative scales including zero with nice 1/2/2.5/5 steps over four intervals, temporal scales ticked by the span",
+          "notes": "Nominal bands in order of appearance, quantitative scales including zero with nice 1/2/2.5/5 steps over four intervals, temporal scales ticked by the span 2026-12-22: NumberBins and DateBins: a ChartBinRange is a RangeExpression (contains, relative(to:), ~=); only the last bin of a set includes its upper bound.",
           "fixtures": [
             "charts/bar"
           ]
@@ -2858,7 +2858,7 @@
         {
           "api": "chartXAxis / chartYAxis / AxisMarks / AxisGridLine / AxisTick / AxisValueLabel",
           "status": "partial",
-          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn",
+          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size.",
           "fixtures": [
             "charts/area",
             "charts/scales"

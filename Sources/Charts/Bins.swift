@@ -11,10 +11,36 @@ import Foundation
 public struct ChartBinRange<Bound: Comparable & Sendable>: Equatable, Sendable {
     public var lowerBound: Bound
     public var upperBound: Bound
+    /// Whether the range includes its upper bound: only the last bin of a set does.
+    package var isClosed = false
 
     public init(lowerBound: Bound, upperBound: Bound) {
         self.lowerBound = lowerBound
         self.upperBound = upperBound
+    }
+
+    package init(lowerBound: Bound, upperBound: Bound, isClosed: Bool) {
+        self.lowerBound = lowerBound
+        self.upperBound = upperBound
+        self.isClosed = isClosed
+    }
+
+    /// Two ranges are equal when their bounds are.
+    public static func == (a: ChartBinRange, b: ChartBinRange) -> Bool {
+        a.lowerBound == b.lowerBound && a.upperBound == b.upperBound
+    }
+}
+
+extension ChartBinRange: RangeExpression {
+    /// Whether the value is in the bin: from the lower bound up to the upper bound, which the
+    /// last bin includes and the others don't.
+    public func contains(_ element: Bound) -> Bool {
+        element >= lowerBound && (isClosed ? element <= upperBound : element < upperBound)
+    }
+
+    /// The bin as a half-open range of a collection's indices.
+    public func relative<C: Collection>(to collection: C) -> Range<Bound> where C.Index == Bound {
+        isClosed ? lowerBound..<collection.index(after: upperBound) : lowerBound..<upperBound
     }
 }
 
@@ -47,8 +73,13 @@ public struct NumberBins<Value: BinaryFloatingPoint & Sendable>: RandomAccessCol
     public var startIndex: Int { 0 }
     public var endIndex: Int { Swift.max(thresholds.count - 1, 0) }
 
+    public typealias Index = Int
+    public typealias Indices = Range<Int>
+    public typealias Iterator = IndexingIterator<NumberBins<Value>>
+    public typealias SubSequence = Slice<NumberBins<Value>>
+
     public subscript(position: Int) -> ChartBinRange<Value> {
-        ChartBinRange(lowerBound: thresholds[position], upperBound: thresholds[position + 1])
+        ChartBinRange(lowerBound: thresholds[position], upperBound: thresholds[position + 1], isClosed: position == endIndex - 1)
     }
 
     /// The bin a value falls in; values past either end go to the first or the last bin.
@@ -95,8 +126,13 @@ public struct DateBins: RandomAccessCollection, Equatable, Sendable {
     public var startIndex: Int { 0 }
     public var endIndex: Int { Swift.max(thresholds.count - 1, 0) }
 
+    public typealias Index = Int
+    public typealias Indices = Range<Int>
+    public typealias Iterator = IndexingIterator<DateBins>
+    public typealias SubSequence = Slice<DateBins>
+
     public subscript(position: Int) -> ChartBinRange<Date> {
-        ChartBinRange(lowerBound: thresholds[position], upperBound: thresholds[position + 1])
+        ChartBinRange(lowerBound: thresholds[position], upperBound: thresholds[position + 1], isClosed: position == endIndex - 1)
     }
 
     /// The bin a date falls in; dates past either end go to the first or the last bin.
