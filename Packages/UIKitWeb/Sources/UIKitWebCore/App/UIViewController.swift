@@ -170,6 +170,10 @@ open class UIViewController: UIResponder, UITraitEnvironment, UITraitChangeObser
     open var childForStatusBarStyle: UIViewController? { nil }
     open var childForStatusBarHidden: UIViewController? { nil }
     open func setNeedsStatusBarAppearanceUpdate() {}
+    /// Whether the controller prefers the home indicator hidden: there is none on a page.
+    open var prefersHomeIndicatorAutoHidden: Bool { false }
+    open var childForHomeIndicatorAutoHidden: UIViewController? { nil }
+    open func setNeedsUpdateOfHomeIndicatorAutoHidden() {}
 
     // MARK: Layout under bars
 

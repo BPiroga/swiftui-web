@@ -64,33 +64,45 @@ open class UIButton: UIControl, UIAccessibilityContentSizeCategoryImageAdjusting
 
     private func sendActionsIgnoringMenu(for controlEvents: Event) { super.sendActions(for: controlEvents) }
 
-    public init(type: ButtonType) {
-        buttonType = type
-        super.init(frame: .zero)
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-        // A system button's title is 15 pt, a custom button's 18 (uikit/button/looks).
-        titleLabel?.font = .systemFont(ofSize: type == .system ? 15 : 18)
-        titleLabel?.textAlignment = .center
-        titleLabel?.isUserInteractionEnabled = false
-        titleLabel?.isAccessibilityElement = false
-        if let titleLabel { addSubview(titleLabel) }
-        if let imageView { imageView.isAccessibilityElement = false; addSubview(imageView) }
+    /// A button of `type`. A convenience initializer, as UIKit's is: it reaches `init(frame:)`,
+    /// so a subclass's own `init(frame:)` runs, and a subclass calls `super.init(frame:)`
+    /// (OldOS's keyboard keys do).
+    public convenience init(type: ButtonType) {
+        let outer = UIButton.pendingButtonType
+        UIButton.pendingButtonType = type
+        self.init(frame: .zero)
+        UIButton.pendingButtonType = outer
     }
 
     #if canImport(ObjectiveC)
     /// `-initWithFrame:` to the runtime, so the class factories below reach it on any subclass.
     @objc(initWithFrame:)
-    public convenience override init(frame: CGRect) {
-        self.init(type: UIButton.takePendingButtonType())
-        self.frame = frame
+    public override init(frame: CGRect) {
+        buttonType = UIButton.takePendingButtonType()
+        super.init(frame: .zero)
+        setUpButton(frame: frame)
     }
     #else
-    public convenience override init(frame: CGRect) {
-        self.init(type: UIButton.takePendingButtonType())
-        self.frame = frame
+    public override init(frame: CGRect) {
+        buttonType = UIButton.takePendingButtonType()
+        super.init(frame: .zero)
+        setUpButton(frame: frame)
     }
     #endif
+
+    /// The title and image views of a new button, then its frame.
+    private func setUpButton(frame: CGRect) {
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        // A system button's title is 15 pt, a custom button's 18 (uikit/button/looks).
+        titleLabel?.font = .systemFont(ofSize: buttonType == .system ? 15 : 18)
+        titleLabel?.textAlignment = .center
+        titleLabel?.isUserInteractionEnabled = false
+        titleLabel?.isAccessibilityElement = false
+        if let titleLabel { addSubview(titleLabel) }
+        if let imageView { imageView.isAccessibilityElement = false; addSubview(imageView) }
+        self.frame = frame
+    }
 
     /// The factory's type for the one button it is making (not for one that button makes).
     private static func takePendingButtonType() -> ButtonType {
