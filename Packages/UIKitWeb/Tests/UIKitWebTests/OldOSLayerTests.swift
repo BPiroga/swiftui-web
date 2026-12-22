@@ -21,7 +21,7 @@ import Foundation
 }
 
 /// A button subclass with no initializers of its own, which inherits `init(type:)`.
-@MainActor final class SymbolButton: UIButton {
+@MainActor final class BadgeButton: UIButton {
     var badge = "new"
 }
 
@@ -48,7 +48,7 @@ import Foundation
         let framed = UIButton(frame: CGRect(x: 1, y: 2, width: 30, height: 40))
         #expect(framed.buttonType == .custom && framed.frame == CGRect(x: 1, y: 2, width: 30, height: 40))
         // A subclass with no initializers of its own takes the type initializer too.
-        #expect(SymbolButton(type: .system).buttonType == .system && SymbolButton(type: .system).badge == "new")
+        #expect(BadgeButton(type: .system).buttonType == .system && BadgeButton(type: .system).badge == "new")
     }
 
     @Test func theScreenPostsBrightnessChanges() {
