@@ -84,13 +84,15 @@ jobs:
           echo "STOCK_WASI=$stock/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1" >> "$GITHUB_ENV"
           sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
           [ -d "$sdk" ] || { echo "::error::$sdk is missing: the LLVM 21 sources build only against the Command Line Tools' macOS 26 SDK"; exit 1; }
-          echo "SWIFT_SOURCE=${SWIFT_SOURCE:-$HOME/Development/swift-source}" >> "$GITHUB_ENV"
+          # Its own tree, so the 6.3.3 tree that main's builds reuse stays as it is.
+          echo "SWIFT_SOURCE=${SWIFT_SOURCE:-$HOME/Development/swift-source-6.4.4}" >> "$GITHUB_ENV"
           df -h "$HOME" | tail -1
       - name: The patched swift and llvm-project sources
         working-directory: swift-objc-wasm
         run: |
           if [ -d "$SWIFT_SOURCE/swift/.git" ] && [ -d "$SWIFT_SOURCE/llvm-project/.git" ]; then
             echo "Reusing $SWIFT_SOURCE"
+            git -C "$SWIFT_SOURCE/swift" merge-base --is-ancestor swift-6.4.4-RELEASE HEAD || { echo "::error::$SWIFT_SOURCE/swift is not on swift-6.4.4-RELEASE"; exit 1; }
             git -C "$SWIFT_SOURCE/swift" log --oneline -1 swift-6.4.4-RELEASE
             git -C "$SWIFT_SOURCE/swift" log --oneline swift-6.4.4-RELEASE..HEAD
             git -C "$SWIFT_SOURCE/swift" status --short | head -20
