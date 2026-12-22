@@ -426,6 +426,17 @@ extension View {
         _chart { $0.xAxis.visibility = visibility }
     }
 
+    /// Styles the x axis's own view (`.chartXAxisStyle { $0.frame(height: 40) }`): accepted, the
+    /// axis keeps its measured size.
+    public func chartXAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
+        self
+    }
+
+    /// Styles the y axis's own view: accepted, as `chartXAxisStyle(content:)`.
+    public func chartYAxisStyle<Content: View>(@ViewBuilder content: @escaping (ChartAxisContent) -> Content) -> some View {
+        self
+    }
+
     public func chartXAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View {
         let marks = content()._axisMarks
         return _chart { $0.xAxis.marks = marks }
@@ -535,4 +546,12 @@ extension View {
     public func chartXSelection<V: Plottable>(range: Binding<ClosedRange<V>?>) -> some View { self }
     public func chartAngleSelection<V: Plottable>(value: Binding<V?>) -> some View { self }
     public func chartGesture(_ gesture: @escaping (ChartProxy) -> some Gesture) -> some View { self }
+}
+
+/// The view of a chart's axis that `chartXAxisStyle(content:)` and `chartYAxisStyle(content:)`
+/// hand their closure.
+@MainActor @preconcurrency
+public struct ChartAxisContent: View {
+    nonisolated init() {}
+    public var body: some View { EmptyView() }
 }
