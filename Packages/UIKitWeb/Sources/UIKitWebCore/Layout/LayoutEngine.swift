@@ -184,13 +184,15 @@ final class LayoutEngine {
             height = height - (insets.top + insets.bottom)
         }
         let margins = isGuide ? UIEdgeInsets.zero : view.effectiveLayoutMargins
-        // Leading and trailing follow the view's direction: the right edge leads right to left.
+        // Leading and trailing follow the view's direction. Right to left they are measured
+        // from the right, as UIKit's engine mirrors them: the right edge leads, and a positive
+        // constant between two of them moves toward the left (the coordinate is negated).
         let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         switch attribute {
-        case .leading: return rightToLeft ? left + width : left
-        case .trailing: return rightToLeft ? left : left + width
-        case .leadingMargin: return rightToLeft ? left + width - margins.right : left + margins.left
-        case .trailingMargin: return rightToLeft ? left + margins.left : left + width - margins.right
+        case .leading: return rightToLeft ? (left + width) * Double(-1) : left
+        case .trailing: return rightToLeft ? left * Double(-1) : left + width
+        case .leadingMargin: return rightToLeft ? (left + width - margins.right) * Double(-1) : left + margins.left
+        case .trailingMargin: return rightToLeft ? (left + margins.left) * Double(-1) : left + width - margins.right
         case .left: return left
         case .right: return left + width
         case .top: return top
