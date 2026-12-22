@@ -97,27 +97,91 @@ struct _BitmapMemory: @unchecked Sendable {
         setPixel(x: x, y: y, (over(source.0, d.0), over(source.1, d.1), over(source.2, d.2), over(source.3, d.3)))
     }
 
-    /// The device pixels a user-space rectangle covers through `transform` (columns and rows
-    /// whose centres fall inside it, clamped to the memory), or nil when the transform turns
-    /// or skews: only axis-aligned painting reaches memory.
-    /// The paintable pixels after clipping to `path` (in device pixels, rows from the top of
-    /// the memory) within an earlier clip: a pixel stays when its centre is inside the path by
-    /// its fill rule and the earlier clip left it, as CoreGraphics intersects clips.
-    func clipMask(_ path: Path, evenOdd: Bool, within previous: [Bool]?) -> [Bool] {
+    /// The paintable pixels after clipping to `polygons` (in device pixels, rows from the top
+    /// of the memory) within an earlier clip: a pixel stays when its centre is inside them by
+    /// the fill rule and the earlier clip left it, as CoreGraphics intersects clips.
+    func clipMask(_ polygons: [[CGPoint]], evenOdd: Bool, within previous: [Bool]?) -> [Bool] {
         var mask = [Bool](repeating: false, count: width * height)
-        let bounds = path.boundingRect
-        guard !bounds.isNull, !bounds.isEmpty else { return mask }
-        let x0 = max(0, Int((bounds.minX - 0.5).rounded(.up))), x1 = min(width, Int((bounds.maxX - 0.5).rounded(.up)))
-        let y0 = max(0, Int((bounds.minY - 0.5).rounded(.up))), y1 = min(height, Int((bounds.maxY - 0.5).rounded(.up)))
-        guard x0 < x1, y0 < y1 else { return mask }
-        for y in y0..<y1 {
-            for x in x0..<x1 where previous?[y * width + x] ?? true {
-                mask[y * width + x] = path.contains(CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5), eoFill: evenOdd)
-            }
+        rasterize(polygons, evenOdd: evenOdd, antialias: false) { x, y, _ in
+            let i = y * width + x
+            mask[i] = previous?[i] ?? true
         }
         return mask
     }
 
+    /// The pixels `polygons` (device pixels) cover, with how much of each (0...1), by the
+    /// nonzero or even-odd rule: a scanline pass over each pixel row, sampled on four lines
+    /// with exact horizontal coverage when antialiased, or at the pixel centre when not.
+    func rasterize(_ polygons: [[CGPoint]], evenOdd: Bool, antialias: Bool,
+                   _ body: (_ x: Int, _ y: Int, _ coverage: Double) -> Void) {
+        var edges: [(CGPoint, CGPoint)] = []
+        var minX = CGFloat.infinity, maxX = -CGFloat.infinity, minY = CGFloat.infinity, maxY = -CGFloat.infinity
+        for polygon in polygons where polygon.count >= 3 {
+            for i in polygon.indices {
+                let a = polygon[i], b = polygon[(i + 1) % polygon.count]
+                guard a.x.isFinite, a.y.isFinite, b.x.isFinite, b.y.isFinite else { return }
+                minX = min(minX, a.x); maxX = max(maxX, a.x); minY = min(minY, a.y); maxY = max(maxY, a.y)
+                if a.y != b.y { edges.append((a, b)) }
+            }
+        }
+        guard !edges.isEmpty else { return }
+        let x0 = max(0, Int(minX.rounded(.down))), x1 = min(width, Int(maxX.rounded(.up)))
+        let y0 = max(0, Int(minY.rounded(.down))), y1 = min(height, Int(maxY.rounded(.up)))
+        guard x0 < x1, y0 < y1 else { return }
+        let samples = antialias ? 4 : 1
+        let weight = 1 / Double(samples)
+        var coverage = [Double](repeating: 0, count: x1 - x0)
+        var crossings: [(x: CGFloat, direction: Int)] = []
+        func cover(_ from: CGFloat, _ to: CGFloat) {
+            if antialias {
+                let first = max(x0, Int(from.rounded(.down))), last = min(x1, Int(to.rounded(.up)))
+                guard first < last else { return }
+                for px in first..<last {
+                    let overlap = min(to, CGFloat(px + 1)) - max(from, CGFloat(px))
+                    if overlap > 0 { coverage[px - x0] += Double(overlap) * weight }
+                }
+            } else {
+                let first = max(x0, Int((from - 0.5).rounded(.up))), last = min(x1, Int((to - 0.5).rounded(.up)))
+                guard first < last else { return }
+                for px in first..<last { coverage[px - x0] = 1 }
+            }
+        }
+        for y in y0..<y1 {
+            for i in coverage.indices { coverage[i] = 0 }
+            for sample in 0..<samples {
+                let sy = CGFloat(y) + (CGFloat(sample) + 0.5) / CGFloat(samples)
+                crossings.removeAll(keepingCapacity: true)
+                for (a, b) in edges where (a.y <= sy) != (b.y <= sy) {
+                    crossings.append((a.x + (sy - a.y) / (b.y - a.y) * (b.x - a.x), b.y > a.y ? 1 : -1))
+                }
+                crossings.sort { $0.x < $1.x }
+                var winding = 0
+                for i in 0..<max(0, crossings.count - 1) {
+                    winding += crossings[i].direction
+                    let inside = evenOdd ? i % 2 == 0 : winding != 0
+                    if inside { cover(crossings[i].x, crossings[i + 1].x) }
+                }
+            }
+            for i in coverage.indices where coverage[i] > 0 { body(x0 + i, y, min(1, coverage[i])) }
+        }
+    }
+
+    /// Fills `polygons` (device pixels) with a colour (straight alpha) over what is there,
+    /// antialiased, inside the clip.
+    func fill(_ polygons: [[CGPoint]], evenOdd: Bool, color: RGBA, clip: [Bool]?) {
+        let a = max(0, min(1, color.alpha))
+        let r = max(0, min(1, color.red)), g = max(0, min(1, color.green)), b = max(0, min(1, color.blue))
+        rasterize(polygons, evenOdd: evenOdd, antialias: true) { x, y, coverage in
+            guard clip?[y * width + x] ?? true else { return }
+            let alpha = a * coverage
+            func channel(_ v: Double) -> UInt8 { UInt8((v * alpha * 255).rounded()) }
+            composite(x: x, y: y, (channel(r), channel(g), channel(b), UInt8((alpha * 255).rounded())), copy: false)
+        }
+    }
+
+    /// The device pixels a user-space rectangle covers through `transform` (columns and rows
+    /// whose centres fall inside it, clamped to the memory), or nil when the transform turns
+    /// or skews: only axis-aligned painting reaches memory.
     func pixelRange(of rect: CGRect, transform: CGAffineTransform) -> (columns: Range<Int>, rows: Range<Int>)? {
         guard transform.b == 0, transform.c == 0, !rect.isNull, !rect.isEmpty else { return nil }
         let device = rect.applying(transform).standardized
@@ -130,7 +194,21 @@ struct _BitmapMemory: @unchecked Sendable {
     /// Fills a user-space rectangle with a colour (straight alpha), over what is there or, with
     /// `copy`, in its place (clearing).
     func fill(_ rect: CGRect, transform: CGAffineTransform, color: RGBA, copy: Bool, clip: [Bool]? = nil) {
-        guard let range = pixelRange(of: rect, transform: transform) else { return }
+        guard let range = pixelRange(of: rect, transform: transform) else {
+            // A turned or skewed rectangle: its corners as a polygon (clearing included, as a copy
+            // of transparent over the covered pixels).
+            guard !rect.isNull, !rect.isEmpty, transform.b != 0 || transform.c != 0 else { return }
+            let corners = [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                           CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)].map { $0.applying(transform) }
+            if copy {
+                rasterize([corners], evenOdd: false, antialias: false) { x, y, _ in
+                    if clip?[y * width + x] ?? true { setPixel(x: x, y: y, (0, 0, 0, 0)) }
+                }
+            } else {
+                fill([corners], evenOdd: false, color: color, clip: clip)
+            }
+            return
+        }
         let a = max(0, min(1, color.alpha))
         func channel(_ v: Double) -> UInt8 { UInt8((max(0, min(1, v)) * a * 255).rounded()) }
         let source = (channel(color.red), channel(color.green), channel(color.blue), UInt8((a * 255).rounded()))

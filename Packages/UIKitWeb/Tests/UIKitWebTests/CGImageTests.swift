@@ -343,6 +343,66 @@ import Foundation
         #expect(drawn == clear + red + clear + red)
     }
 
+    /// Paths and strokes paint into caller memory, antialiased: a triangle fills the pixels
+    /// it covers and half of each pixel its diagonal halves; a stroke fills its outline; an
+    /// even-odd ring leaves its hole; a rotated rectangle fills as a polygon.
+    @Test func callerMemoryPaintsPathsAndStrokes() throws {
+        func alphaAt(_ bytes: [UInt8], _ width: Int, _ x: Int, _ y: Int) -> UInt8 { bytes[(y * width + x) * 4 + 3] }
+
+        // The triangle (0,0) (4,0) (0,4), bottom-left origin: in memory rows it is x ≤ y.
+        var triangle = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try triangle.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+            ctx.move(to: CGPoint(x: 0, y: 0))
+            ctx.addLine(to: CGPoint(x: 4, y: 0))
+            ctx.addLine(to: CGPoint(x: 0, y: 4))
+            ctx.closePath()
+            ctx.fillPath()
+        }
+        #expect(Array(triangle[((3 * 4 + 0) * 4)..<((3 * 4 + 0) * 4 + 4)]) == [255, 0, 0, 255])   // inside
+        #expect(alphaAt(triangle, 4, 1, 2) == 255)
+        #expect(alphaAt(triangle, 4, 2, 1) == 0 && alphaAt(triangle, 4, 3, 0) == 0)          // outside
+        #expect(alphaAt(triangle, 4, 2, 2) == 128 && triangle[(2 * 4 + 2) * 4] == 128)       // half, premultiplied
+
+        // A 2-wide horizontal stroke through the middle covers the two middle rows.
+        var line = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try line.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.setStrokeColor(red: 0, green: 0, blue: 1, alpha: 1)
+            ctx.setLineWidth(2)
+            ctx.move(to: CGPoint(x: 0, y: 2))
+            ctx.addLine(to: CGPoint(x: 4, y: 2))
+            ctx.strokePath()
+        }
+        #expect((0..<4).allSatisfy { alphaAt(line, 4, $0, 1) == 255 && alphaAt(line, 4, $0, 2) == 255 })
+        #expect((0..<4).allSatisfy { alphaAt(line, 4, $0, 0) == 0 && alphaAt(line, 4, $0, 3) == 0 })
+
+        // An even-odd ring: a 4 × 4 square around a 2 × 2 hole.
+        var ring = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try ring.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.setFillColor(red: 0, green: 1, blue: 0, alpha: 1)
+            ctx.addRect(CGRect(x: 0, y: 0, width: 4, height: 4))
+            ctx.addRect(CGRect(x: 1, y: 1, width: 2, height: 2))
+            ctx.fillPath(using: .evenOdd)
+        }
+        #expect(alphaAt(ring, 4, 0, 0) == 255 && alphaAt(ring, 4, 3, 3) == 255)
+        #expect(alphaAt(ring, 4, 1, 1) == 0 && alphaAt(ring, 4, 2, 2) == 0)
+
+        // A rectangle turned a quarter turn about the centre lands on the same pixels.
+        var turned = [UInt8](repeating: 0, count: 4 * 4 * 4)
+        try turned.withUnsafeMutableBytes { raw in
+            let ctx = try #require(Self.context(over: raw, width: 4, height: 4))
+            ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+            ctx.translateBy(x: 2, y: 2)
+            ctx.rotate(by: .pi / 2)
+            ctx.fill(CGRect(x: -2, y: -1, width: 4, height: 2))   // 4 wide, 2 tall, turned upright
+        }
+        #expect((0..<4).allSatisfy { alphaAt(turned, 4, 1, $0) == 255 && alphaAt(turned, 4, 2, $0) == 255 })
+        #expect((0..<4).allSatisfy { alphaAt(turned, 4, 0, $0) == 0 && alphaAt(turned, 4, 3, $0) == 0 })
+    }
+
     /// Caller memory in CoreGraphics's other layouts: BGRA (32-bit little-endian, alpha first),
     /// skipped alpha, an 8-bit grey and an 8-bit alpha; straight alpha is refused, as
     /// CoreGraphics refuses it.
