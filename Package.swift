@@ -441,10 +441,11 @@ let package = Package(
         ),
         // JavaScriptCore on its own: under Node (the wasm tests) against its real engine; natively,
         // where there is no engine, that no context is made.
-        // SQLite3 on its own, on every platform (WASI under Node).
+        // SQLite3 on its own, on every platform (WASI under Node). From Swift 6.4 each test target
+        // gets its own wasm runner, and PackageToJS's runtime needs JavaScriptKit's exports in it.
         .testTarget(
             name: "SQLite3Tests",
-            dependencies: ["SQLite3"],
+            dependencies: ["SQLite3", .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .testTarget(
