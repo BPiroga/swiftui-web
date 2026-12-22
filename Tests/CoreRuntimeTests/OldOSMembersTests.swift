@@ -24,7 +24,7 @@ import WebCoreImage
         // OldOS's keyboard asks the page for its focused field in the page's world.
         webView.evaluateJavaScript("document.activeElement", in: nil, in: .page) { _ in }
         await #expect(throws: (any Error).self) {
-            try await webView.evaluateJavaScript("document.activeElement", in: .page)
+            try await webView.evaluateJavaScript("document.activeElement", in: nil, in: .page)
         }
     }
 
