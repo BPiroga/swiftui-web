@@ -552,8 +552,13 @@ open class CNMutableGroup: CNGroup, @unchecked Sendable {
     public override var name: String { get { _name } set { _name = newValue } }
 }
 
+/// The base of the store's fetch requests.
+open class CNFetchRequest: NSObject, @unchecked Sendable {
+    public override init() { super.init() }
+}
+
 /// A fetch: the keys to read, and which contacts and in what order.
-open class CNContactFetchRequest: NSObject, @unchecked Sendable {
+open class CNContactFetchRequest: CNFetchRequest, @unchecked Sendable {
     open var keysToFetch: [any CNKeyDescriptor]
     open var predicate: NSPredicate?
     open var mutableObjects = false
