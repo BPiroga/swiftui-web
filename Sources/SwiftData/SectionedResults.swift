@@ -65,13 +65,7 @@ public struct ResultsSection<Element: PersistentModel, SectionTitle: Hashable>: 
     }
 }
 
-extension Query where Result == [Element] {
-    /// The current models grouped by the query's `sectionBy:` key path (one section titled ""
-    /// for a query made without one).
-    public var sections: SectionedResults<Element, String> {
-        SectionedResults(wrappedValue, title: sectionTitle ?? { _ in "" })
-    }
-
+extension Query {
     static func title(_ keyPath: KeyPath<Element, String>) -> (Element) -> String {
         { $0[keyPath: keyPath] }
     }
@@ -79,6 +73,15 @@ extension Query where Result == [Element] {
     /// Models with no title share the section titled "".
     static func title(optional keyPath: KeyPath<Element, String?>) -> (Element) -> String {
         { $0[keyPath: keyPath] ?? "" }
+    }
+}
+
+extension Query where Result == [Element] {
+    /// The current models grouped by the query's `sectionBy:` key path; a query made without
+    /// one has no sections.
+    public var sections: SectionedResults<Element, String> {
+        guard let sectionTitle else { return SectionedResults([], title: { _ in "" }) }
+        return SectionedResults(wrappedValue, title: sectionTitle)
     }
 
     public init(_ descriptor: FetchDescriptor<Element>, animation: Animation, sectionBy: KeyPath<Element, String>) {
@@ -143,5 +146,79 @@ extension Query where Result == [Element] {
 
     public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) {
         fetch = Self.fetching(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)])); animation = transaction?.animation; sectionTitle = Self.title(optional: sectionBy)
+    }
+}
+
+extension Query where Result == SectionedResults<Element, String> {
+    /// The query's sections (its results).
+    public var sections: SectionedResults<Element, String> { wrappedValue }
+
+    static func sectioned(_ descriptor: FetchDescriptor<Element>, _ title: @escaping (Element) -> String) -> @MainActor (ModelContext) -> Result {
+        let fetch = Self.fetching(descriptor)
+        return { SectionedResults(fetch($0), title: title) }
+    }
+
+    public init(_ descriptor: FetchDescriptor<Element>, animation: Animation, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(descriptor, title); self.animation = animation; sectionTitle = title
+    }
+
+    public init(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: descriptors), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init(_ descriptor: FetchDescriptor<Element>, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(descriptor, title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: descriptors), title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) {
+        let title = Self.title(sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init(_ descriptor: FetchDescriptor<Element>, animation: Animation, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(descriptor, title); self.animation = animation; sectionTitle = title
+    }
+
+    public init(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: descriptors), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); self.animation = animation; sectionTitle = title
+    }
+
+    public init(_ descriptor: FetchDescriptor<Element>, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(descriptor, title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: descriptors), title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); animation = transaction?.animation; sectionTitle = title
+    }
+
+    public init<Value: Comparable>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) {
+        let title = Self.title(optional: sectionBy); fetch = Self.sectioned(FetchDescriptor(predicate: filter, sortBy: [SortDescriptor(keyPath, order: order)]), title); animation = transaction?.animation; sectionTitle = title
     }
 }

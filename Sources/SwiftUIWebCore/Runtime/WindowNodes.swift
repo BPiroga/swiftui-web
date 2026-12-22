@@ -54,6 +54,19 @@ extension Runtime {
         return present(descriptor, value: key)
     }
 
+    /// Opens (or brings forward) a window for a scene that is not among the app's own: one of
+    /// a UIKit hosting scene delegate's `rootScene` scenes, which a
+    /// `UISceneSessionActivationRequest` asks to activate.
+    @discardableResult
+    public func openWindow(_ descriptor: _WindowDescriptor, value: Any?) -> Bool {
+        let key = value.flatMap { $0 as? AnyHashable } ?? (value as? any Hashable).map { AnyHashable($0) }
+        if descriptor.id != nil, let existing = openWindows.first(where: { $0.descriptor.id == descriptor.id && $0.descriptor.kind == descriptor.kind && $0.value == key }) {
+            bringToFront(existing.node)
+            return true
+        }
+        return present(descriptor, value: key)
+    }
+
     public func openSettings() {
         guard let descriptor = windowDescriptors.first(where: { $0.kind == .settings }) else { return }
         if let existing = openWindows.first(where: { $0.descriptor.kind == .settings }) {
