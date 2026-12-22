@@ -30,7 +30,8 @@ extension PhotoLibraryTests {
             request.isFavorite = favorite
             identifier = request.placeholderForCreatedAsset?.localIdentifier
         }
-        return try #require(PHAsset.fetchAssets(withLocalIdentifiers: [try #require(identifier)], options: nil).firstObject)
+        let id = try #require(identifier)
+        return try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
     }
 
     @Test func albumsHoldWhatIsAddedInOrder() throws {
@@ -42,7 +43,8 @@ extension PhotoLibraryTests {
             request.addAssets([second, first])
             albumID = request.placeholderForCreatedAssetCollection.localIdentifier
         }
-        let album = try #require(PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [try #require(albumID)], options: nil).firstObject)
+        let albumIdentifier = try #require(albumID)
+        let album = try #require(PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumIdentifier], options: nil).firstObject)
         #expect(album.localizedTitle == "Trip" && album.assetCollectionType == .album && album.estimatedAssetCount == 2)
         let assets = PHAsset.fetchAssets(in: album, options: nil)
         #expect(assets.count == 2 && assets[0] === second && assets[1] === first)
