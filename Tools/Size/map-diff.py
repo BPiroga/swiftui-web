@@ -5,7 +5,9 @@
 
 Sizes are the linked module's CODE and DATA bytes, before wasm-opt and brotli; the proportions
 hold after both (decision 0006). Lists the change by module, then the symbols that appeared,
-disappeared or changed size, demangled with the active toolchain's `swift demangle`.
+disappeared or changed size, demangled with the active toolchain's `swift demangle`. Then the
+largest modules and symbols of the after map as they stand, so a bundle near its budget shows where
+its bytes are, not only what the last change added.
 """
 import collections
 import subprocess
@@ -87,6 +89,22 @@ def main():
             print(f'{d:+8d} {tag:4s} {s:4s} {m:18s} {name[:150]}')
     counts = collections.Counter(tag for _, tag, _ in changes)
     print(f'== {counts["new"]} symbols new, {counts["gone"]} gone, {counts["size"]} resized')
+    largest(after, top)
+
+
+def largest(sizes, top):
+    """The after map's biggest modules and symbols, absolute rather than changed."""
+    by_module = collections.Counter()
+    for (s, m, _), v in sizes.items():
+        by_module[(s, m)] += v
+    print('== largest modules (after)')
+    for (s, m), v in by_module.most_common(top // 2):
+        print(f'{v:9d} {s:4s} {m}')
+    rows = sizes.most_common(top)
+    print('== largest symbols (after)')
+    names = demangle([k[2] for k, _ in rows])
+    for ((s, m, _), v), name in zip(rows, names):
+        print(f'{v:8d} {s:4s} {m:18s} {name[:150]}')
 
 
 if __name__ == '__main__':
