@@ -323,7 +323,7 @@ struct _ChartPainter {
             case .line, .area:
                 let members = ordered.filter { j in
                     let o = model.records[j]
-                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge)
+                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup)
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
                 for m in members { painted.insert(m); frames[m] = frame }

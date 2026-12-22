@@ -91,6 +91,55 @@ public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Eleme
 @attached(accessor)
 @attached(peer, names: prefixed(`_`))
 public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Element>, animation: Animation) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+// Sectioned queries (`sectionBy:`, SectionedResults.swift).
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Element>, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Element>, animation: Animation, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Element>, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, transaction: Transaction? = nil, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(_ descriptor: FetchDescriptor<Element>, animation: Animation, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
+@attached(accessor)
+@attached(peer, names: prefixed(`_`))
+public macro Query<Value: Comparable, Element: PersistentModel>(filter: WebFoundation.Predicate<Element>? = nil, sort keyPath: KeyPath<Element, Value?>, order: SortDescriptor<Element>.Order = .forward, animation: Animation, sectionBy: KeyPath<Element, String?>) = #externalMacro(module: "SwiftDataMacros", type: "QueryMacro")
 
 // MARK: - Identity
 
@@ -1277,10 +1326,12 @@ extension Scene {
 /// from the one callable with no arguments.
 @MainActor
 public struct Query<Element: PersistentModel, Result>: DynamicProperty {
-    @Environment(\.modelContext) private var context
-    @StateObject private var box = _QueryBox<Element>()
-    private let fetch: @MainActor (ModelContext) -> Result
-    private var animation: Animation?
+    @Environment(\.modelContext) var context
+    @StateObject var box = _QueryBox<Element>()
+    let fetch: @MainActor (ModelContext) -> Result
+    var animation: Animation?
+    /// A sectioned query's section title for each model (`sectionBy:`).
+    var sectionTitle: ((Element) -> String)?
 
     /// The models of the latest update (a fetch now when there has been none, as for a read
     /// before the view is shown).
@@ -1290,7 +1341,7 @@ public struct Query<Element: PersistentModel, Result>: DynamicProperty {
     /// Fetches for the body about to be evaluated, and watches the context so a save re-reads it.
     public mutating func update() { box.refresh(fetch, in: context) }
 
-    private static func fetching(_ descriptor: FetchDescriptor<Element>) -> @MainActor (ModelContext) -> [Element] {
+    static func fetching(_ descriptor: FetchDescriptor<Element>) -> @MainActor (ModelContext) -> [Element] {
         { (try? $0.fetch(descriptor)) ?? [] }
     }
 
