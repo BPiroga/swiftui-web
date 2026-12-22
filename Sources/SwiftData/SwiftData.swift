@@ -1155,7 +1155,6 @@ extension View {
     /// `isUndoEnabled` accepted; `onSetup` told).
     nonisolated public func modelContainer(for modelTypes: [any PersistentModel.Type], inMemory: Bool = false, isAutosaveEnabled: Bool = true,
                                            isUndoEnabled: Bool = false, onSetup: @escaping (Result<ModelContainer, Error>) -> Void = { _ in }) -> some View {
-        nonisolated(unsafe) let modelTypes = modelTypes
         nonisolated(unsafe) let onSetup = onSetup
         let container: ModelContainer? = MainActor.assumeIsolated {
             do {
@@ -1181,7 +1180,6 @@ extension Scene {
         return _wrappingRoots { AnyView($0.modelContainer(container)) }
     }
     public func modelContainer(for modelTypes: [any PersistentModel.Type], inMemory: Bool = false, isAutosaveEnabled: Bool = true, isUndoEnabled: Bool = false) -> some Scene {
-        nonisolated(unsafe) let modelTypes = modelTypes
         return _wrappingRoots { AnyView($0.modelContainer(for: modelTypes, inMemory: inMemory, isAutosaveEnabled: isAutosaveEnabled, isUndoEnabled: isUndoEnabled)) }
     }
     public func modelContainer(for modelType: any PersistentModel.Type, inMemory: Bool = false, isAutosaveEnabled: Bool = true, isUndoEnabled: Bool = false) -> some Scene {
