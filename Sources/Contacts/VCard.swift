@@ -432,7 +432,7 @@ public final class CNFetchResult<ValueType>: NSObject, @unchecked Sendable {
 }
 
 /// A request for the changes made to the store since a token.
-open class CNChangeHistoryFetchRequest: NSObject, @unchecked Sendable {
+open class CNChangeHistoryFetchRequest: CNFetchRequest, @unchecked Sendable {
     open var startingToken: Data?
     open var additionalContactKeyDescriptors: [any CNKeyDescriptor]?
     open var shouldUnifyResults = true
@@ -442,12 +442,30 @@ open class CNChangeHistoryFetchRequest: NSObject, @unchecked Sendable {
     public override init() { super.init() }
 }
 
-/// Something that handles each kind of change-history event.
+/// Something that handles each kind of change-history event. The group events are optional, as in
+/// Objective-C: a visitor that handles only contacts ignores them.
 public protocol CNChangeHistoryEventVisitor: NSObjectProtocol {
     func visit(_ event: CNChangeHistoryDropEverythingEvent)
     func visit(_ event: CNChangeHistoryAddContactEvent)
     func visit(_ event: CNChangeHistoryUpdateContactEvent)
     func visit(_ event: CNChangeHistoryDeleteContactEvent)
+    func visit(_ event: CNChangeHistoryAddGroupEvent)
+    func visit(_ event: CNChangeHistoryUpdateGroupEvent)
+    func visit(_ event: CNChangeHistoryDeleteGroupEvent)
+    func visitAddSubgroup(_ event: CNChangeHistoryAddSubgroupToGroupEvent)
+    func visitRemoveSubgroup(_ event: CNChangeHistoryRemoveSubgroupFromGroupEvent)
+    func visitAddMember(_ event: CNChangeHistoryAddMemberToGroupEvent)
+    func visitRemoveMember(_ event: CNChangeHistoryRemoveMemberFromGroupEvent)
+}
+
+extension CNChangeHistoryEventVisitor {
+    public func visit(_ event: CNChangeHistoryAddGroupEvent) {}
+    public func visit(_ event: CNChangeHistoryUpdateGroupEvent) {}
+    public func visit(_ event: CNChangeHistoryDeleteGroupEvent) {}
+    public func visitAddSubgroup(_ event: CNChangeHistoryAddSubgroupToGroupEvent) {}
+    public func visitRemoveSubgroup(_ event: CNChangeHistoryRemoveSubgroupFromGroupEvent) {}
+    public func visitAddMember(_ event: CNChangeHistoryAddMemberToGroupEvent) {}
+    public func visitRemoveMember(_ event: CNChangeHistoryRemoveMemberFromGroupEvent) {}
 }
 
 /// A change made to the store.
@@ -490,4 +508,84 @@ public final class CNChangeHistoryDeleteContactEvent: CNChangeHistoryEvent, @unc
         super.init()
     }
     public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A group was added, in a container.
+public final class CNChangeHistoryAddGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let group: CNGroup
+    public let containerIdentifier: String
+    init(group: CNGroup, containerIdentifier: String) {
+        self.group = group
+        self.containerIdentifier = containerIdentifier
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A group was changed.
+public final class CNChangeHistoryUpdateGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let group: CNGroup
+    init(group: CNGroup) {
+        self.group = group
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A group was deleted.
+public final class CNChangeHistoryDeleteGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let groupIdentifier: String
+    init(groupIdentifier: String) {
+        self.groupIdentifier = groupIdentifier
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visit(self) }
+}
+
+/// A contact was added to a group.
+public final class CNChangeHistoryAddMemberToGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let member: CNContact
+    public let group: CNGroup
+    init(member: CNContact, group: CNGroup) {
+        self.member = member
+        self.group = group
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visitAddMember(self) }
+}
+
+/// A contact was removed from a group.
+public final class CNChangeHistoryRemoveMemberFromGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let member: CNContact
+    public let group: CNGroup
+    init(member: CNContact, group: CNGroup) {
+        self.member = member
+        self.group = group
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visitRemoveMember(self) }
+}
+
+/// A group was added to another group.
+public final class CNChangeHistoryAddSubgroupToGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let subgroup: CNGroup
+    public let group: CNGroup
+    init(subgroup: CNGroup, group: CNGroup) {
+        self.subgroup = subgroup
+        self.group = group
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visitAddSubgroup(self) }
+}
+
+/// A group was removed from another group.
+public final class CNChangeHistoryRemoveSubgroupFromGroupEvent: CNChangeHistoryEvent, @unchecked Sendable {
+    public let subgroup: CNGroup
+    public let group: CNGroup
+    init(subgroup: CNGroup, group: CNGroup) {
+        self.subgroup = subgroup
+        self.group = group
+        super.init()
+    }
+    public override func accept(_ visitor: any CNChangeHistoryEventVisitor) { visitor.visitRemoveSubgroup(self) }
 }
