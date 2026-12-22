@@ -147,10 +147,12 @@ public struct _WidgetPreview: View {
     }
 
     /// The provider's timeline for the intent, so previews of one widget with different
-    /// intents show each intent's entries (its snapshot when the timeline is empty). The
-    /// provider's conformance must not be isolated, because its async requirements run off the
-    /// main actor (Swift 6.4 checks this).
-    public init<W: Widget, Provider: AppIntentTimelineProvider & SendableMetatype>(family: WidgetFamily, intent: Provider.Intent, widget: @escaping @MainActor @Sendable () -> W,
+    /// intents show each intent's entries (its snapshot when the timeline is empty).
+    /// `Provider` comes first among the generic parameters: Swift 6.4's isolated-conformance check
+    /// skips the conformance a protocol requirement is called through only when the conforming
+    /// type is the first generic parameter, and warns otherwise (an error under this package's
+    /// warnings-as-errors), though that conformance never leaves the call.
+    public init<Provider: AppIntentTimelineProvider, W: Widget>(family: WidgetFamily, intent: Provider.Intent, widget: @escaping @MainActor @Sendable () -> W,
                                                                 timelineProvider: @escaping @MainActor @Sendable () -> Provider) {
         self.family = family
         configuration = { widget().body }
