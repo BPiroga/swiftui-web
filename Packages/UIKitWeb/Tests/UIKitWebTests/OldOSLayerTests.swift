@@ -20,6 +20,11 @@ import Foundation
     required init?(coder: NSCoder) { nil }
 }
 
+/// A button subclass with no initializers of its own, which inherits `init(type:)`.
+@MainActor final class SymbolButton: UIButton {
+    var badge = "new"
+}
+
 @Suite @MainActor struct OldOSLayerTests {
     @Test func layerDelegateIsTheView() {
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
