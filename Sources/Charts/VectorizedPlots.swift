@@ -406,3 +406,91 @@ extension SectorPlot {
         }
     }
 }
+
+// MARK: - Function plots
+
+/// A curve drawn from a function rather than data: sampled across its domain, or the chart's x
+/// domain, when the chart lays out.
+public struct FunctionLinePlotContent: VectorizedChartContent {
+    public typealias DataElement = Never
+    let template: _MarkRecord
+
+    public var body: Never { fatalError("Function plot content has no body") }
+
+    @MainActor public func _collect(into records: inout [_MarkRecord]) {
+        var record = template
+        record.index = records.count
+        records.append(record)
+    }
+
+    @MainActor public func _collectElements(into records: inout [_MarkRecord], _ modify: (Never, inout _MarkRecord) -> Void) {
+        _collect(into: &records)
+    }
+}
+
+/// An area drawn from a function: under a curve, or between two.
+public typealias FunctionAreaPlotContent = FunctionLinePlotContent
+
+/// Samples of `function` across a domain, at `count` intervals.
+private func _samples(_ range: ClosedRange<Double>, _ count: Int, _ point: (Double) -> (x: Double, y: Double, yEnd: Double?)) -> [(x: Double, y: Double, yEnd: Double?)] {
+    let steps = Swift.max(count, 1)
+    let width = range.upperBound - range.lowerBound
+    return (0...steps).map { point(range.lowerBound + width * Double($0) / Double(steps)) }
+}
+
+private func _functionRecord(_ kind: _MarkKind, x: String, y: String, domain: ClosedRange<Double>?,
+                             sample: @escaping (ClosedRange<Double>, Int) -> [(x: Double, y: Double, yEnd: Double?)]) -> FunctionLinePlotContent {
+    var record = _MarkRecord(kind: kind)
+    record.xLabel = x
+    record.yLabel = y
+    record.sampler = _FunctionSampler(domain: domain, sample: sample)
+    return FunctionLinePlotContent(template: record)
+}
+
+extension LinePlot where Content == FunctionLinePlotContent {
+    /// The curve y = f(x), across the domain or else the chart's x domain.
+    public init<S1: StringProtocol, S2: StringProtocol>(x: S1, y: S2, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        content = _functionRecord(.line, x: String(x), y: String(y), domain: domain) { range, count in
+            _samples(range, count) { ($0, function($0), nil) }
+        }
+    }
+
+    public init(x: LocalizedStringKey, y: LocalizedStringKey, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: x.key, y: y.key, domain: domain, function: function)
+    }
+
+    /// The parametric curve (x, y) = f(t), for t across the domain.
+    public init<S1: StringProtocol, S2: StringProtocol, S3: StringProtocol>(x: S1, y: S2, t: S3, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
+        content = _functionRecord(.line, x: String(x), y: String(y), domain: domain) { range, count in
+            _samples(range, count) { let p = function($0); return (p.x, p.y, nil) }
+        }
+    }
+
+    public init(x: LocalizedStringKey, y: LocalizedStringKey, t: LocalizedStringKey, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
+        self.init(x: x.key, y: y.key, t: t.key, domain: domain, function: function)
+    }
+}
+
+extension AreaPlot where Content == FunctionAreaPlotContent {
+    /// The area between zero and y = f(x).
+    public init<S1: StringProtocol, S2: StringProtocol>(x: S1, y: S2, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        content = _functionRecord(.area, x: String(x), y: String(y), domain: domain) { range, count in
+            _samples(range, count) { ($0, function($0), nil) }
+        }
+    }
+
+    public init(x: LocalizedStringKey, y: LocalizedStringKey, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: x.key, y: y.key, domain: domain, function: function)
+    }
+
+    /// The area between two curves, (yStart, yEnd) = f(x).
+    public init<S1: StringProtocol, S2: StringProtocol, S3: StringProtocol>(x: S1, yStart: S2, yEnd: S3, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
+        content = _functionRecord(.area, x: String(x), y: String(yStart), domain: domain) { range, count in
+            _samples(range, count) { let band = function($0); return ($0, band.yStart, band.yEnd) }
+        }
+    }
+
+    public init(x: LocalizedStringKey, yStart: LocalizedStringKey, yEnd: LocalizedStringKey, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
+        self.init(x: x.key, yStart: yStart.key, yEnd: yEnd.key, domain: domain, function: function)
+    }
+}
