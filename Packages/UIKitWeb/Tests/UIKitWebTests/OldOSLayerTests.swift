@@ -26,6 +26,17 @@ import Foundation
 }
 
 @Suite @MainActor struct OldOSLayerTests {
+    /// OldOS's camera iris sets and reads both the view's and its layer's opaque flags (#997).
+    @Test func viewAndLayerOpacityFlags() {
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        #expect(CALayer().isOpaque == false)
+        view.isOpaque = false
+        view.layer.isOpaque = false
+        #expect(!view.isOpaque && !view.layer.isOpaque)
+        view.layer.isOpaque = true
+        #expect(view.layer.isOpaque)
+    }
+
     @Test func layerDelegateIsTheView() {
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
         #expect(view.layer.delegate === view)

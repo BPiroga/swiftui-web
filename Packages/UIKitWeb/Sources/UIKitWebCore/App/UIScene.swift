@@ -233,8 +233,9 @@ extension UIApplication {
     nonisolated public static let significantTimeChangeNotification = Notification.Name("UIApplicationSignificantTimeChangeNotification")
 
     /// The scenes connected to the app: the host's one window scene.
-    public var connectedScenes: Set<UIScene> { [UIKitScene.shared.windowScene] }
-    public var openSessions: Set<UISceneSession> { [UIKitScene.shared.windowScene.session] }
+    /// The page's window scene and the scenes a hosting scene delegate connected.
+    public var connectedScenes: Set<UIScene> { Set([UIKitScene.shared.windowScene] + UIKitScene.shared.hostedScenes.map(\.scene)) }
+    public var openSessions: Set<UISceneSession> { Set(connectedScenes.map(\.session)) }
     public var supportsMultipleScenes: Bool { false }
 
     /// The scene delegate class the app's scene manifest would name: set it before launch (in
@@ -312,6 +313,48 @@ extension UIKitScene {
         if hostIsVisible && hostIsFocused { activateScene() }
     }
 
+    /// A new instance of a scene delegate class, as the launch makes one (SwiftUI's hosting
+    /// scene delegates are made this way when their scene is activated).
+    public static func _makeSceneDelegate(_ type: any UISceneDelegate.Type) -> (any UISceneDelegate)? {
+        makeSceneDelegate(type)
+    }
+
+    /// Connects a scene that another framework shows (a SwiftUI window a hosting scene delegate's
+    /// request opened) to its delegate: `willConnectTo`, then into the foreground, and active
+    /// when the host is. The scene is among the application's connected scenes until
+    /// `disconnectHostedScene`. The scene holds the delegate while it is connected.
+    public func connectHostedScene(_ scene: UIWindowScene, delegate: any UISceneDelegate) {
+        scene.delegate = delegate
+        hostedScenes.append((scene, delegate))
+        NotificationCenter.default.post(name: UIScene.willConnectNotification, object: scene)
+        delegate.scene(scene, willConnectTo: scene.session, options: UIScene.ConnectionOptions())
+        scene.activationState = .foregroundInactive
+        delegate.sceneWillEnterForeground(scene)
+        NotificationCenter.default.post(name: UIScene.willEnterForegroundNotification, object: scene)
+        guard hostIsVisible && hostIsFocused else { return }
+        scene.activationState = .foregroundActive
+        delegate.sceneDidBecomeActive(scene)
+        NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
+    }
+
+    /// The scene's window closed: it resigns, goes to the background and disconnects.
+    public func disconnectHostedScene(_ scene: UIWindowScene) {
+        guard let index = hostedScenes.firstIndex(where: { $0.scene === scene }) else { return }
+        let delegate = hostedScenes[index].delegate
+        if scene.activationState == .foregroundActive {
+            delegate.sceneWillResignActive(scene)
+            NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
+        }
+        scene.activationState = .background
+        delegate.sceneDidEnterBackground(scene)
+        NotificationCenter.default.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+        scene.activationState = .unattached
+        delegate.sceneDidDisconnect(scene)
+        NotificationCenter.default.post(name: UIScene.didDisconnectNotification, object: scene)
+        hostedScenes.remove(at: index)
+        scene.delegate = nil
+    }
+
     /// Disconnects the scene from its delegate (tests; a host closing).
     public func disconnectWindowScene() {
         guard let delegate = sceneDelegate else { return }
@@ -354,6 +397,12 @@ extension UIKitScene {
         windowScene.activationState = .foregroundActive
         sceneDelegate?.sceneDidBecomeActive(windowScene)
         NotificationCenter.default.post(name: UIScene.didActivateNotification, object: windowScene)
+        // The hosted scenes' windows are the host's too: they become active with it.
+        for (scene, delegate) in hostedScenes where scene.activationState == .foregroundInactive {
+            scene.activationState = .foregroundActive
+            delegate.sceneDidBecomeActive(scene)
+            NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
+        }
         application.delegate?.applicationDidBecomeActive(application)
         NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: application)
     }
@@ -362,6 +411,11 @@ extension UIKitScene {
         let application = UIApplication.shared
         sceneDelegate?.sceneWillResignActive(windowScene)
         NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: windowScene)
+        for (scene, delegate) in hostedScenes where scene.activationState == .foregroundActive {
+            delegate.sceneWillResignActive(scene)
+            NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
+            scene.activationState = .foregroundInactive
+        }
         application.delegate?.applicationWillResignActive(application)
         NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: application)
         application.applicationState = .inactive

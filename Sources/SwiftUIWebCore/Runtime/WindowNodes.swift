@@ -59,12 +59,32 @@ extension Runtime {
     /// `UISceneSessionActivationRequest` asks to activate.
     @discardableResult
     public func openWindow(_ descriptor: _WindowDescriptor, value: Any?) -> Bool {
+        openWindow(descriptor, value: value, onClose: nil) != nil
+    }
+
+    /// Opens (or brings forward) a window for a hosting scene delegate's scene: the identity of
+    /// the window that is now in front and whether it was just opened (nil when nothing
+    /// opened). `onClose` runs when a window this call opened closes.
+    ///
+    /// A window already open for the same scene and value comes forward instead of a second
+    /// one: by id, or for an unnamed group by the type of value it presents and the value, as
+    /// `openWindow(value:)` and restoration find it.
+    @discardableResult
+    package func openWindow(_ descriptor: _WindowDescriptor, value: Any?, onClose: (@MainActor () -> Void)?) -> (identity: Int, isNew: Bool)? {
         let key = value.flatMap { $0 as? AnyHashable } ?? (value as? any Hashable).map { AnyHashable($0) }
-        if descriptor.id != nil, let existing = openWindows.first(where: { $0.descriptor.id == descriptor.id && $0.descriptor.kind == descriptor.kind && $0.value == key }) {
-            bringToFront(existing.node)
-            return true
+        let existing = openWindows.first { window in
+            guard window.descriptor.kind == descriptor.kind, window.value == key else { return false }
+            if let id = descriptor.id { return window.descriptor.id == id }
+            guard window.descriptor.id == nil, key != nil, let type = descriptor.valueType, let other = window.descriptor.valueType else { return false }
+            return ObjectIdentifier(type) == ObjectIdentifier(other)
         }
-        return present(descriptor, value: key)
+        if let existing {
+            bringToFront(existing.node)
+            return (existing.identity, false)
+        }
+        let identity = nextWindowIdentity
+        guard present(descriptor, value: key, onClose: onClose) else { return nil }
+        return (identity, true)
     }
 
     public func openSettings() {
@@ -77,7 +97,7 @@ extension Runtime {
     }
 
     @discardableResult
-    private func present(_ descriptor: _WindowDescriptor, value: AnyHashable?) -> Bool {
+    private func present(_ descriptor: _WindowDescriptor, value: AnyHashable?, onClose: (@MainActor () -> Void)? = nil) -> Bool {
         let identity = nextWindowIdentity
         nextWindowIdentity += 1
         // A value window's box carries its value; a document window's its document state.
@@ -92,6 +112,7 @@ extension Runtime {
         let node = present(kind: .window(title: descriptor.title, size: descriptor.defaultSize), view: view, environment: environment, anchor: nil) { [weak self] in
             self?.openWindows.removeAll { $0.identity == identity }
             self?.persistWindows()
+            onClose?()
         }
         node.windowOptions = PresentationNode.WindowOptions(defaultPosition: descriptor.defaultPosition, resizable: descriptor.resizable, hidesTitleBar: descriptor.hidesTitleBar)
         box?.onChange = { [weak node, weak self] in

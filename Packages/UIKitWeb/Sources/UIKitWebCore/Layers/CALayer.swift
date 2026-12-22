@@ -310,6 +310,10 @@ open class CALayer: CALayerBase {
     /// list is redrawn as vectors either way, so neither changes what is painted.
     open var shouldRasterize = false
     open var rasterizationScale: CGFloat = 1
+    /// Whether the layer promises to fill its bounds with opaque content, so Core Animation can
+    /// skip what lies beneath (false by default, as Core Animation's). A drawing hint: the
+    /// display list paints the layer as it is either way.
+    open var isOpaque = false
     /// The layer's image (a `CGImage`), drawn in its bounds by `contentsGravity` after its
     /// background and in place of its view's own content (LayerPainting.swift).
     open var contents: Any? { didSet { setNeedsDisplay() } }

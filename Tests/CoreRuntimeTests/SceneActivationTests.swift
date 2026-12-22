@@ -6,6 +6,7 @@ import SwiftUI
 import SwiftUIWebCore
 import SwiftUIWebUIKit
 import UIKitWebCore
+import Foundation
 
 #if !os(WASI)
 @Suite @MainActor struct SceneActivationTests {
@@ -19,6 +20,78 @@ import UIKitWebCore
             WindowGroup("Note", id: "note", for: Note.self) { note in Text(note.wrappedValue?.text ?? "empty") }
             Settings { Color.blue }
         }
+    }
+
+    /// A hosting delegate that records its instances and their scenes' lifecycle.
+    final class Lifecycle: NSObject, UIHostingSceneDelegate {
+        nonisolated(unsafe) static var log: [String] = []
+        nonisolated(unsafe) static var instances = 0
+        let number: Int
+        override init() {
+            Self.instances += 1
+            number = Self.instances
+            super.init()
+        }
+        static var rootScene: some Scene {
+            WindowGroup(id: "inspector") { Text("Inspector") }
+            WindowGroup(for: String.self) { value in Text(value.wrappedValue ?? "") }
+        }
+        func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+            Self.log.append("\(number) connect")
+        }
+        func sceneWillEnterForeground(_ scene: UIScene) { Self.log.append("\(number) foreground") }
+        func sceneDidBecomeActive(_ scene: UIScene) { Self.log.append("\(number) active") }
+        func sceneWillResignActive(_ scene: UIScene) { Self.log.append("\(number) resign") }
+        func sceneDidEnterBackground(_ scene: UIScene) { Self.log.append("\(number) background") }
+        func sceneDidDisconnect(_ scene: UIScene) { Self.log.append("\(number) disconnect") }
+    }
+
+    /// Activating a hosting delegate's scene makes an instance of the delegate class, whose
+    /// scene connects, enters the foreground and becomes active, and disconnects when its window
+    /// closes; a window brought forward again makes no second delegate.
+    @Test func hostingActivationsConnectANewDelegate() throws {
+        UIKitScene.shared.removeAllWindows()
+        Lifecycle.log = []
+        Lifecycle.instances = 0
+        let runtime = Runtime()
+        runtime.installWindows([])
+        runtime.mount(Text("Main"))
+        _SwiftUISceneWindow.install(for: runtime)
+        defer { UIKitScene.shared.removeAllWindows() }
+        UIKitScene.shared.hostIsVisible = true
+        UIKitScene.shared.hostIsFocused = true
+        let request = try #require(UISceneSessionActivationRequest(hostingDelegateClass: Lifecycle.self, id: "inspector"))
+        UIApplication.shared.activateSceneSession(for: request)
+        #expect(Lifecycle.instances == 1)
+        #expect(Lifecycle.log == ["1 connect", "1 foreground", "1 active"])
+        #expect(UIApplication.shared.connectedScenes.count == 2 && UIApplication.shared.openSessions.count == 2)
+        let hosted = try #require(UIKitScene.shared.hostedScenes.first?.scene)
+        #expect(hosted.activationState == .foregroundActive && hosted.delegate is Lifecycle)
+
+        UIApplication.shared.activateSceneSession(for: request)
+        #expect(Lifecycle.instances == 1 && runtime.openWindowCount == 1, "the open window comes forward")
+
+        runtime.closeWindow(identity: try #require(runtime.openWindows.first?.identity))
+        #expect(Lifecycle.log.suffix(3) == ["1 resign", "1 background", "1 disconnect"])
+        #expect(hosted.activationState == .unattached && UIApplication.shared.connectedScenes.count == 1)
+    }
+
+    /// An unnamed value group's activations bring the window for the same value forward, as
+    /// SwiftUI's own `openWindow(value:)` and restoration do.
+    @Test func valueActivationsOfAnUnnamedGroupReuseTheirWindow() throws {
+        UIKitScene.shared.removeAllWindows()
+        let runtime = Runtime()
+        runtime.installWindows([])
+        runtime.mount(Text("Main"))
+        _SwiftUISceneWindow.install(for: runtime)
+        defer { UIKitScene.shared.removeAllWindows() }
+        for value in ["x", "x", "y"] {
+            let request = try #require(UISceneSessionActivationRequest(hostingDelegateClass: Lifecycle.self, value: value))
+            UIApplication.shared.activateSceneSession(for: request)
+        }
+        #expect(runtime.openWindowCount == 2)
+        while let window = runtime.openWindows.first { runtime.closeWindow(identity: window.identity) }
+        #expect(UIKitScene.shared.hostedScenes.isEmpty)
     }
 
     @Test func uikitRequestsForANewSceneFailOnTheOneSceneHost() {

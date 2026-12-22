@@ -62,6 +62,7 @@ public final class UIKitScene: HostedScene {
     public func removeAllWindows() {
         for window in windows { window.rootViewController?.viewIfLoaded?.removeFromSuperview() }
         windows.removeAll()
+        hostedScenes.removeAll()
         delegateWindow = nil
         firstResponder = nil
         timers.removeAll()
@@ -236,6 +237,8 @@ public final class UIKitScene: HostedScene {
     /// The one window scene (uk-scenes), its delegate once connected, and the class to connect.
     public private(set) lazy var windowScene = UIWindowScene(session: UISceneSession())
     public internal(set) var sceneDelegate: (any UISceneDelegate)?
+    /// Scenes another framework shows and their delegates (`connectHostedScene`).
+    public internal(set) var hostedScenes: [(scene: UIWindowScene, delegate: any UISceneDelegate)] = []
     public var sceneDelegateType: (any UISceneDelegate.Type)?
     /// The window a scene delegate without a stored `window` keeps (the protocol's default).
     public var sceneDelegateWindow: UIWindow?

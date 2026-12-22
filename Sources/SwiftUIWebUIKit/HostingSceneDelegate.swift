@@ -18,32 +18,42 @@ extension UISceneSessionActivationRequest {
     /// A request for the first scene of the delegate's `rootScene`.
     @MainActor public init?<D: UIHostingSceneDelegate>(hostingDelegateClass: D.Type) {
         guard let scene = Self._hostingScene(D.self, id: nil, valueType: nil) else { return nil }
-        self.init(activating: scene, value: nil)
+        self.init(activating: scene, value: nil, delegate: D.self)
     }
 
     /// A request for the delegate's scene with `id`.
     @MainActor public init?<D: UIHostingSceneDelegate>(hostingDelegateClass: D.Type, id: String) {
         guard let scene = Self._hostingScene(D.self, id: id, valueType: nil) else { return nil }
-        self.init(activating: scene, value: nil)
+        self.init(activating: scene, value: nil, delegate: D.self)
     }
 
     /// A request for the delegate's scene with `id` that presents `value`.
     @MainActor public init?<H: UIHostingSceneDelegate, D: Codable & Hashable>(hostingDelegateClass: H.Type, id: String, value: D) {
         guard let scene = Self._hostingScene(H.self, id: id, valueType: D.self) else { return nil }
-        self.init(activating: scene, value: value)
+        self.init(activating: scene, value: value, delegate: H.self)
     }
 
     /// A request for the delegate's first scene that presents values of `value`'s type.
     @MainActor public init?<H: UIHostingSceneDelegate, D: Codable & Hashable>(hostingDelegateClass: H.Type, value: D) {
         guard let scene = Self._hostingScene(H.self, id: nil, valueType: D.self) else { return nil }
-        self.init(activating: scene, value: value)
+        self.init(activating: scene, value: value, delegate: H.self)
     }
 
-    @MainActor private init(activating scene: _WindowDescriptor, value: AnyHashable?) {
+    /// Activating opens the scene's window; a window opened for it gets a new instance of the
+    /// delegate class and a window scene of its own, which connects to the delegate and
+    /// disconnects when the window closes. A window already open for the scene and value
+    /// comes forward with the delegate it has.
+    @MainActor private init<D: UIHostingSceneDelegate>(activating scene: _WindowDescriptor, value: AnyHashable?, delegate: D.Type) {
         self.init(role: .windowApplication)
         _activation = _SceneActivation {
             guard let runtime = _hostingRuntime() else { return false }
-            return runtime.openWindow(scene, value: value)
+            let windowScene = UIWindowScene(session: UISceneSession(persistentIdentifier: _nextHostedSessionIdentifier(), role: .windowApplication))
+            let opened = runtime.openWindow(scene, value: value, onClose: { UIKitScene.shared.disconnectHostedScene(windowScene) })
+            guard let opened else { return false }
+            if opened.isNew, let instance = UIKitScene._makeSceneDelegate(D.self) {
+                UIKitScene.shared.connectHostedScene(windowScene, delegate: instance)
+            }
+            return true
         }
     }
 
@@ -63,3 +73,10 @@ extension UISceneSessionActivationRequest {
 @MainActor func _hostingRuntime() -> Runtime? {
     UIKitScene.shared.windows.lazy.compactMap { ($0 as? _SwiftUISceneWindow)?.runtime }.first
 }
+
+/// A new persistent identifier for a hosted scene's session.
+@MainActor private func _nextHostedSessionIdentifier() -> String {
+    _hostedSessionCount += 1
+    return "hosted-scene-\(_hostedSessionCount)"
+}
+@MainActor private var _hostedSessionCount = 0
