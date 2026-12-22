@@ -1,5 +1,5 @@
 // The C resolver calls that packages reach through Apple's Foundation (which re-exports
-// Darwin) and the wasm SDK's libc leaves out: `gethostbyname` and `inet_ntoa`. RevenueCat
+// Darwin) and the wasm SDK's libc leaves out: `gethostbyname`, and `inet_ntoa` before Swift 6.4's SDK. RevenueCat
 // resolves its API host this way to tell a blocked request from a network failure. A page
 // can't resolve names itself (the browser resolves them as it fetches), so a lookup finds
 // nothing, the answer a resolver gives for an unknown name, and the caller carries on as
@@ -40,6 +40,9 @@ public func memcpy(_ destination: UnsafeMutableRawPointer!, _ source: UnsafeRawP
     return destination
 }
 
+// From Swift 6.4 the wasm SDK's libc (wasi-sdk 31) declares inet_ntoa itself, and a second one
+// here makes every call ambiguous.
+#if !compiler(>=6.4)
 /// The text `inet_ntoa` answers: one buffer, overwritten by each call, as C's is.
 nonisolated(unsafe) private let _inetNtoaBuffer = UnsafeMutablePointer<CChar>.allocate(capacity: 16)
 
@@ -52,4 +55,5 @@ public func inet_ntoa(_ address: in_addr) -> UnsafeMutablePointer<CChar>! {
     for (i, byte) in bytes.enumerated() { _inetNtoaBuffer[i] = byte }
     return _inetNtoaBuffer
 }
+#endif
 #endif
