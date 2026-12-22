@@ -189,4 +189,31 @@ import UIKit
         #expect(c.frame.minX == 20 && c.frame.width == 30)
         scene.removeAllWindows()
     }
+
+    /// A format in the default direction runs leading to trailing: once the superview is
+    /// forced right to left, its views lay out from the right edge.
+    @Test func theDefaultDirectionFollowsAForcedRightToLeft() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 300, height: 300), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        let controller = UIViewController()
+        window.rootViewController = controller
+        let root = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        controller.view.addSubview(root)
+        let a = UIView(), b = UIView()
+        for view in [a, b] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
+        let views: [String: Any] = ["a": a, "b": b]
+        NSLayoutConstraint.activate(NSLayoutConstraint.constraints(withVisualFormat: "H:|-10-[a(50)]-8-[b(40)]", options: [], metrics: nil, views: views)
+            + NSLayoutConstraint.constraints(withVisualFormat: "V:|[a(10)]-[b(10)]", options: [], metrics: nil, views: views))
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 300, height: 300))
+        #expect(a.frame.minX == 10 && b.frame.minX == 68)
+        root.semanticContentAttribute = .forceRightToLeft
+        scene.layout(in: CGSize(width: 300, height: 300))
+        #expect(a.frame.minX == 240 && b.frame.minX == 192)
+        // Left and right stay physical.
+        #expect(a.frame.width == 50 && b.frame.width == 40)
+        scene.removeAllWindows()
+    }
 }

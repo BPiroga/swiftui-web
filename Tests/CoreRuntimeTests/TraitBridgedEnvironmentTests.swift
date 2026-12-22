@@ -28,10 +28,17 @@ extension EnvironmentValues {
     }
 }
 
+/// The level a test drives through the environment.
+@Observable
+private final class LevelModel {
+    var level = 2
+}
+
 @Suite @MainActor struct TraitBridgedEnvironmentTests {
     /// The levels the readers saw, by name, outside observation.
     final class Seen {
         var levels: [String: Int] = [:]
+        var updates: [Int] = []
         func record(_ name: String, _ level: Int) { levels[name] = level }
     }
 
@@ -117,6 +124,43 @@ extension EnvironmentValues {
         #expect(values.level == 0)
         values.level = 3
         #expect(values.level == 3)
+    }
+
+    /// A representable whose update records the bridged trait its view has then.
+    struct UpdateRecorder: UIViewRepresentable {
+        let seen: Seen
+        func makeUIView(context: Context) -> UIView { UIView() }
+        func updateUIView(_ uiView: UIView, context: Context) {
+            seen.updates.append(uiView.traitCollection[LevelTrait.self])
+        }
+    }
+
+    struct Driven: View {
+        let model: LevelModel
+        let seen: Seen
+        var body: some View {
+            UpdateRecorder(seen: seen).frame(width: 40, height: 20).environment(\.level, model.level)
+        }
+    }
+
+    /// The update runs with the traits of the environment it is given, as in UIKit: a value
+    /// set before the update is the trait the view has inside `updateUIView`.
+    @Test func theUpdateSeesTheEnvironmentsTraitAlready() {
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = RecordedTextEngine(entries: [:])
+        let seen = Seen(), model = LevelModel()
+        runtime.mount(Driven(model: model, seen: seen))
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        model.level = 4
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        model.level = 6
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        #expect(seen.updates.first == 2)
+        #expect(seen.updates.last == 6)
+        #expect(seen.updates.contains(4))
+        #expect(!seen.updates.contains(0))
     }
 
     /// `.repeatCount(3, autoreverses: false)` plays three cycles before the completion; a

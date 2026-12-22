@@ -106,12 +106,10 @@ public struct UITraitCollection: Hashable, Sendable {
 
     public init() {}
 
-    /// A collection made for one trait, as UIKit's single-trait initialisers make it: the
-    /// accessibility traits left unspecified, so merging it (`traitsFrom`) keeps another
-    /// collection's contrast and legibility weight.
+    /// A collection made for one trait, as UIKit's single-trait initialisers make it: every
+    /// other trait unspecified, so merging it (`traitsFrom`) keeps another collection's values.
     private init(onlyOneTrait: Void) {
-        accessibilityContrast = .unspecified
-        legibilityWeight = .unspecified
+        self.init(allUnspecified: ())
     }
 
     public init(preferredContentSizeCategory: UIContentSizeCategory) {
@@ -154,12 +152,16 @@ public struct UITraitCollection: Hashable, Sendable {
         self.legibilityWeight = legibilityWeight
     }
 
+    /// The traits of `traits` merged in order, each specified value replacing the one before; a
+    /// trait none of them specifies stays unspecified, as in UIKit.
     public init(traitsFrom traits: [UITraitCollection]) {
-        var result = UITraitCollection()
+        var result = UITraitCollection(allUnspecified: ())
         for t in traits {
             if t.userInterfaceStyle != .unspecified { result.userInterfaceStyle = t.userInterfaceStyle }
             if t.horizontalSizeClass != .unspecified { result.horizontalSizeClass = t.horizontalSizeClass }
             if t.verticalSizeClass != .unspecified { result.verticalSizeClass = t.verticalSizeClass }
+            if t.userInterfaceIdiom != .unspecified { result.userInterfaceIdiom = t.userInterfaceIdiom }
+            if t.displayScale > 0 { result.displayScale = t.displayScale }
             if t.layoutDirection != .unspecified { result.layoutDirection = t.layoutDirection }
             if t.preferredContentSizeCategory != .unspecified { result.preferredContentSizeCategory = t.preferredContentSizeCategory }
             if t.verticalBarEdge != .unspecified { result.verticalBarEdge = t.verticalBarEdge }
@@ -216,9 +218,12 @@ public struct UITraitCollection: Hashable, Sendable {
         [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self]
     }
 
-    /// Whether the appearance differs between two collections (`traitCollectionDidChange`).
+    /// Whether the appearance differs between two collections (`traitCollectionDidChange`): the
+    /// style, the contrast, or an app's own trait that declares `affectsColorAppearance`.
     public func hasDifferentColorAppearance(comparedTo other: UITraitCollection?) -> Bool {
-        userInterfaceStyle != other?.userInterfaceStyle || accessibilityContrast != other?.accessibilityContrast
+        guard let other else { return true }
+        if userInterfaceStyle != other.userInterfaceStyle || accessibilityContrast != other.accessibilityContrast { return true }
+        return customTraits.colorKeys.union(other.customTraits.colorKeys).contains { !customTraits.same($0, as: other.customTraits) }
     }
 
     /// Runs `body` with these traits current.
@@ -275,7 +280,7 @@ public struct UITraitOverrides: Hashable, Sendable {
     /// Takes the override of `trait` away, so the inherited value shows again.
     public mutating func remove<T: UITraitDefinition>(_ trait: T.Type) {
         if let storage = T._storage { if let key = storage.overrides { self[keyPath: key] = nil }; return }
-        customTraits.set(ObjectIdentifier(T.self), nil)
+        customTraits.set(ObjectIdentifier(T.self), nil, affectsColor: T.affectsColorAppearance)
     }
 }
 
@@ -336,7 +341,7 @@ struct _UITraitCollectionMutation: UIMutableTraits {
         get { T.value(in: traits) }
         set {
             if let storage = T._storage { traits[keyPath: storage.collection] = newValue; return }
-            traits.customTraits.set(ObjectIdentifier(T.self), newValue)
+            traits.customTraits.set(ObjectIdentifier(T.self), newValue, affectsColor: T.affectsColorAppearance)
         }
     }
 }
@@ -361,7 +366,7 @@ extension UITraitOverrides: UIMutableTraits {
         }
         set {
             if let storage = T._storage { if let key = storage.overrides { self[keyPath: key] = newValue }; return }
-            customTraits.set(ObjectIdentifier(T.self), newValue)
+            customTraits.set(ObjectIdentifier(T.self), newValue, affectsColor: T.affectsColorAppearance)
         }
     }
 }
@@ -375,25 +380,33 @@ public struct _UICustomTraitValues: Hashable, @unchecked Sendable {
     /// stamp is, however many collections it is passed down through.
     private var stamps: [ObjectIdentifier: UInt64] = [:]
     nonisolated(unsafe) private static var nextStamp: UInt64 = 0
+    /// The traits held here whose definitions declare `affectsColorAppearance`.
+    private(set) var colorKeys: Set<ObjectIdentifier> = []
 
-    mutating func set(_ key: ObjectIdentifier, _ value: Any?) {
+    mutating func set(_ key: ObjectIdentifier, _ value: Any?, affectsColor: Bool) {
         values[key] = value
         if value != nil {
             Self.nextStamp &+= 1
             stamps[key] = Self.nextStamp
+            if affectsColor { colorKeys.insert(key) }
         } else {
             stamps[key] = nil
+            colorKeys.remove(key)
         }
     }
 
     mutating func merge(_ other: _UICustomTraitValues) {
         for (key, value) in other.values { values[key] = value; stamps[key] = other.stamps[key] }
+        colorKeys.formUnion(other.colorKeys)
     }
 
     /// Takes `other`'s values for the traits not set here, each with the stamp it was set with,
     /// so passing the same values again changes nothing.
     mutating func fill(from other: _UICustomTraitValues) {
-        for (key, value) in other.values where values[key] == nil { values[key] = value; stamps[key] = other.stamps[key] }
+        for (key, value) in other.values where values[key] == nil {
+            values[key] = value; stamps[key] = other.stamps[key]
+            if other.colorKeys.contains(key) { colorKeys.insert(key) }
+        }
     }
 
     /// Whether `key`'s value is the same in both: by `==` when its type is Equatable, else by

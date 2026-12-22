@@ -180,6 +180,46 @@ import UIKit
         }
     }
 
+    /// A single-trait collection holds that trait alone, so merging it keeps the others; the
+    /// display scale and idiom merge like the rest, and a trait no collection specifies stays
+    /// unspecified.
+    @Test func mergingKeepsWhatTheLaterCollectionsLeaveUnspecified() {
+        var base = UITraitCollection()
+        base.userInterfaceStyle = .dark
+        base.horizontalSizeClass = .compact
+        base.displayScale = 3
+        let regular = UITraitCollection(verticalSizeClass: .regular)
+        #expect(regular.userInterfaceStyle == .unspecified && regular.horizontalSizeClass == .unspecified && regular.displayScale == 0)
+        let merged = UITraitCollection(traitsFrom: [base, regular])
+        #expect(merged.userInterfaceStyle == .dark && merged.horizontalSizeClass == .compact)
+        #expect(merged.displayScale == 3 && merged.verticalSizeClass == .regular)
+        let mutated = UITraitCollection { $0.verticalSizeClass = .compact }
+        let mergedMutation = UITraitCollection(traitsFrom: [base, mutated])
+        #expect(mergedMutation.userInterfaceStyle == .dark && mergedMutation.displayScale == 3 && mergedMutation.verticalSizeClass == .compact)
+        // A later specified value wins.
+        #expect(UITraitCollection(traitsFrom: [base, UITraitCollection(displayScale: 2)]).displayScale == 2)
+        // Nothing specified stays unspecified.
+        let style = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .dark)])
+        #expect(style.horizontalSizeClass == .unspecified && style.displayScale == 0)
+    }
+
+    /// An app's trait that declares `affectsColorAppearance` changes the colour appearance when
+    /// its value changes; one that doesn't, doesn't.
+    @Test func customTraitsThatAffectColorChangeTheAppearance() {
+        let seven = UITraitCollection { $0[ColorLevelTrait.self] = 7 }
+        let nine = UITraitCollection { $0[ColorLevelTrait.self] = 9 }
+        #expect(seven.hasDifferentColorAppearance(comparedTo: nine))
+        #expect(!seven.hasDifferentColorAppearance(comparedTo: UITraitCollection { $0[ColorLevelTrait.self] = 7 }))
+        let plainOne = UITraitCollection { $0[MutationLevelTrait.self] = 1 }
+        let plainTwo = UITraitCollection { $0[MutationLevelTrait.self] = 2 }
+        #expect(!plainOne.hasDifferentColorAppearance(comparedTo: plainTwo))
+        // Through overrides too.
+        let view = UIView()
+        let before = view.traitCollection
+        view.traitOverrides[ColorLevelTrait.self] = 4
+        #expect(view.traitCollection.hasDifferentColorAppearance(comparedTo: before))
+    }
+
     /// The overrides take UIKit's traits by name through `UIMutableTraits` as well.
     @Test func overridesTakeTraitsByName() {
         let view = UIView()
@@ -196,3 +236,7 @@ private enum MutationLevelTrait: UITraitDefinition {
     static let defaultValue = 0
 }
 
+private enum ColorLevelTrait: UITraitDefinition {
+    static let defaultValue = 0
+    static let affectsColorAppearance = true
+}
