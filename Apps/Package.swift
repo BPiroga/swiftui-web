@@ -205,9 +205,12 @@ let package = Package(
             // Its upstream tree with `os(iOS)` read as true (decision 0025): `ios-sources/pompaddo`,
             // which scripts/build-wasm.sh makes from `upstream/pompaddo` before every build.
             path: "ios-sources/pompaddo",
+            // The other targets' folders hold asset catalogs and string catalogs of the same names,
+            // which Swift 6.4's package manager would otherwise take as this target's resources too.
             exclude: ["PomPadDo.mobile/Info.plist", "PomPadDo.mobile/LaunchScreen.storyboard",
                       "PomPadDo.mobile/PomPadDo_mobile.entitlements", "PomPadDo.mobile/Preview Content",
-                      "Shared/Tests", "Shared/Localizable.xcstrings"],
+                      "Shared/Tests", "Shared/Localizable.xcstrings",
+                      "PomPadDo", "PomPadDo.watch Watch App", "PomPadDoWidgets", "PomPadDo.safari"],
             // The folder's Swift, not the folder: its asset catalog is a resource of its own.
             sources: ["PomPadDo.mobile/Activities", "PomPadDo.mobile/CustomViews", "PomPadDo.mobile/Settings",
                       "PomPadDo.mobile/MainTabsView.swift", "PomPadDo.mobile/MainView.swift",
