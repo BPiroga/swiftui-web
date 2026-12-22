@@ -326,9 +326,15 @@ open class PHPhotoLibrary: NSObject, @unchecked Sendable {
     private static func _commit(_ changeBlock: () -> Void) throws {
         _PhotoLibraryStore.pending = []
         _PhotoLibraryStore.deletions = []
+        _PhotoLibraryStore.pendingCollections = []
+        _PhotoLibraryStore.collectionDeletions = []
         changeBlock()
         let requests = _PhotoLibraryStore.pending
         _PhotoLibraryStore.pending = []
+        let albumRequests = _PhotoLibraryStore.pendingCollections
+        _PhotoLibraryStore.pendingCollections = []
+        let doomedAlbums = Set(_PhotoLibraryStore.collectionDeletions)
+        _PhotoLibraryStore.collectionDeletions = []
         // A block that only deletes has no change request to commit: its deletions apply here.
         let deletes = !_PhotoLibraryStore.deletions.isEmpty
         if deletes {
@@ -336,10 +342,15 @@ open class PHPhotoLibrary: NSObject, @unchecked Sendable {
             _PhotoLibraryStore.deletions = []
             _PhotoLibraryStore.saved.removeAll { doomed.contains($0.localIdentifier) }
         }
-        guard !requests.isEmpty || deletes else { return }
+        guard !requests.isEmpty || deletes || !albumRequests.isEmpty || !doomedAlbums.isEmpty else { return }
         for request in requests {
             try request._commit()
         }
+        // Albums after assets, so an album can take the placeholders of assets made in the block.
+        for request in albumRequests {
+            try request._commit()
+        }
+        _PhotoLibraryStore.albums.removeAll { doomedAlbums.contains($0.localIdentifier) }
         let change = PHChange()
         for observer in library.observers { observer.value?.photoLibraryDidChange(change) }
     }
@@ -636,6 +647,20 @@ package enum _PhotoLibraryStore {
     nonisolated(unsafe) package static var saved: [PHAsset] = []
     nonisolated(unsafe) static var pending: [PHAssetChangeRequest] = []
     nonisolated(unsafe) static var deletions: [String] = []
+    /// The albums the app made, and the change block's album requests and deletions.
+    nonisolated(unsafe) package static var albums: [PHAssetCollection] = []
+    nonisolated(unsafe) static var pendingCollections: [PHAssetCollectionChangeRequest] = []
+    nonisolated(unsafe) static var collectionDeletions: [String] = []
+    nonisolated(unsafe) private static var smartAlbums: [PHAssetCollectionSubtype: PHAssetCollection] = [:]
+
+    /// The smart album of the subtype, the same object on every fetch.
+    static func smartAlbum(_ subtype: PHAssetCollectionSubtype) -> PHAssetCollection {
+        if let album = smartAlbums[subtype] { return album }
+        let album = PHAssetCollection(localIdentifier: "SmartAlbum-\(subtype.rawValue)/L0/040", title: PHAssetCollection._smartTitles[subtype],
+                                      type: .smartAlbum, subtype: subtype)
+        smartAlbums[subtype] = album
+        return album
+    }
     /// Where a saved photo or video goes: the host's download, else the UIKit scene's saver.
     nonisolated(unsafe) package static var saveHandler: (@MainActor (HostFile) -> Void)?
 
