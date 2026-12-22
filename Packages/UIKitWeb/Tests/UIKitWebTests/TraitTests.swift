@@ -149,4 +149,50 @@ import UIKit
         #expect(UITraitCollection(accessibilityContrast: .high).hasDifferentColorAppearance(comparedTo: UITraitCollection()))
         #expect(!UITraitCollection(legibilityWeight: .bold).hasDifferentColorAppearance(comparedTo: UITraitCollection(legibilityWeight: .regular)))
     }
+
+    /// iOS 17's `UITraitCollection(mutations:)` holds only the traits it sets, so merging it
+    /// changes those alone; `modifyingTraits` changes a copy, UIKit's traits by name and an
+    /// app's own by type.
+    @Test func mutationsSetOnlyTheirTraits() {
+        let dark = UITraitCollection { traits in
+            traits.userInterfaceStyle = .dark
+            traits[MutationLevelTrait.self] = 3
+        }
+        #expect(dark.userInterfaceStyle == .dark && dark[MutationLevelTrait.self] == 3)
+        #expect(dark.horizontalSizeClass == .unspecified && dark.preferredContentSizeCategory == .unspecified)
+
+        var base = UITraitCollection()
+        base.horizontalSizeClass = .compact
+        let merged = UITraitCollection(traitsFrom: [base, dark])
+        #expect(merged.horizontalSizeClass == .compact && merged.userInterfaceStyle == .dark && merged[MutationLevelTrait.self] == 3)
+
+        let modified = base.modifyingTraits { traits in
+            traits.verticalSizeClass = .compact
+            traits.preferredContentSizeCategory = .accessibilityLarge
+            traits[MutationLevelTrait.self] += 1
+        }
+        #expect(modified.verticalSizeClass == .compact && modified.preferredContentSizeCategory == .accessibilityLarge)
+        #expect(modified.horizontalSizeClass == .compact && modified[MutationLevelTrait.self] == 1)
+        #expect(base.verticalSizeClass == .regular && base[MutationLevelTrait.self] == 0)
+        // Reading through the mutable traits gives the collection's values.
+        _ = base.modifyingTraits { traits in
+            #expect(traits.horizontalSizeClass == .compact && traits.layoutDirection == .leftToRight)
+        }
+    }
+
+    /// The overrides take UIKit's traits by name through `UIMutableTraits` as well.
+    @Test func overridesTakeTraitsByName() {
+        let view = UIView()
+        view.traitOverrides.layoutDirection = .rightToLeft
+        view.traitOverrides.legibilityWeight = .bold
+        #expect(view.traitOverrides.contains(UITraitLayoutDirection.self) && view.traitOverrides.contains(UITraitLegibilityWeight.self))
+        #expect(view.traitCollection.layoutDirection == .rightToLeft && view.traitCollection.legibilityWeight == .bold)
+        view.traitOverrides.remove(UITraitLayoutDirection.self)
+        #expect(!view.traitOverrides.contains(UITraitLayoutDirection.self))
+    }
 }
+
+private enum MutationLevelTrait: UITraitDefinition {
+    static let defaultValue = 0
+}
+

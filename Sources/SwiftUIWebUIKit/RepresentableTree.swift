@@ -64,6 +64,8 @@ final class RepresentableTree: _PlatformViewTree {
         traits.verticalSizeClass = environment.verticalSizeClass.map { $0 == .compact ? .compact : .regular }
         traits.accessibilityContrast = environment.colorSchemeContrast == .increased ? .high : .normal
         traits.legibilityWeight = environment.legibilityWeight == .bold ? .bold : .regular
+        // The app's own traits: those the UIKit host above passed in, and the bridged keys'.
+        environment._applyBridgedTraits(to: &traits)
         hosted.traitOverrides = traits
         // A controller dismissing with no presenter of UIKit's closes the presentation the
         // representable sits in (SwiftUI's sheet over an `SFSafariViewController`'s Done).

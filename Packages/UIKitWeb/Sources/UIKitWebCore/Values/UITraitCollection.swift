@@ -174,6 +174,35 @@ public struct UITraitCollection: Hashable, Sendable {
     /// above set it).
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value { T.value(in: self) }
 
+    /// A collection holding only the traits `mutations` sets (iOS 17): the rest unspecified, so
+    /// merging it (`traitsFrom`, `modifyingTraits`) changes those alone.
+    public init(mutations: (inout any UIMutableTraits) -> Void) {
+        var traits: any UIMutableTraits = _UITraitCollectionMutation(traits: UITraitCollection(allUnspecified: ()))
+        mutations(&traits)
+        self = (traits as! _UITraitCollectionMutation).traits
+    }
+
+    /// A copy of these traits with `mutations` applied.
+    public func modifyingTraits(_ mutations: (inout any UIMutableTraits) -> Void) -> UITraitCollection {
+        var traits: any UIMutableTraits = _UITraitCollectionMutation(traits: self)
+        mutations(&traits)
+        return (traits as! _UITraitCollectionMutation).traits
+    }
+
+    /// Every trait unspecified, as UIKit's empty collection.
+    private init(allUnspecified: Void) {
+        userInterfaceStyle = .unspecified
+        horizontalSizeClass = .unspecified
+        verticalSizeClass = .unspecified
+        userInterfaceIdiom = .unspecified
+        displayScale = 0
+        layoutDirection = .unspecified
+        preferredContentSizeCategory = .unspecified
+        verticalBarEdge = .unspecified
+        accessibilityContrast = .unspecified
+        legibilityWeight = .unspecified
+    }
+
     /// The current traits, as UIKit exposes them while resolving dynamic values.
     public static var current: UITraitCollection {
         get { _current }
@@ -257,6 +286,69 @@ public protocol UIMutableTraits {
     subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value { get set }
 }
 
+extension UIMutableTraits {
+    /// UIKit's traits by name, as `UIMutableTraits` offers them (`traits.userInterfaceStyle = .dark`
+    /// in `UITraitCollection(mutations:)` or `modifyingTraits`).
+    public var userInterfaceStyle: UIUserInterfaceStyle {
+        get { self[UITraitUserInterfaceStyle.self] }
+        set { self[UITraitUserInterfaceStyle.self] = newValue }
+    }
+    public var horizontalSizeClass: UIUserInterfaceSizeClass {
+        get { self[UITraitHorizontalSizeClass.self] }
+        set { self[UITraitHorizontalSizeClass.self] = newValue }
+    }
+    public var verticalSizeClass: UIUserInterfaceSizeClass {
+        get { self[UITraitVerticalSizeClass.self] }
+        set { self[UITraitVerticalSizeClass.self] = newValue }
+    }
+    public var userInterfaceIdiom: UIUserInterfaceIdiom {
+        get { self[UITraitUserInterfaceIdiom.self] }
+        set { self[UITraitUserInterfaceIdiom.self] = newValue }
+    }
+    public var displayScale: CGFloat {
+        get { self[UITraitDisplayScale.self] }
+        set { self[UITraitDisplayScale.self] = newValue }
+    }
+    public var layoutDirection: UITraitEnvironmentLayoutDirection {
+        get { self[UITraitLayoutDirection.self] }
+        set { self[UITraitLayoutDirection.self] = newValue }
+    }
+    public var preferredContentSizeCategory: UIContentSizeCategory {
+        get { self[UITraitPreferredContentSizeCategory.self] }
+        set { self[UITraitPreferredContentSizeCategory.self] = newValue }
+    }
+    public var accessibilityContrast: UIAccessibilityContrast {
+        get { self[UITraitAccessibilityContrast.self] }
+        set { self[UITraitAccessibilityContrast.self] = newValue }
+    }
+    public var legibilityWeight: UILegibilityWeight {
+        get { self[UITraitLegibilityWeight.self] }
+        set { self[UITraitLegibilityWeight.self] = newValue }
+    }
+}
+
+/// The traits `UITraitCollection(mutations:)` and `modifyingTraits` hand their closure: every
+/// trait, UIKit's and an app's own, set in the collection.
+struct _UITraitCollectionMutation: UIMutableTraits {
+    var traits: UITraitCollection
+
+    subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
+        get { T.value(in: traits) }
+        set {
+            if let storage = T._storage { traits[keyPath: storage.collection] = newValue; return }
+            traits.customTraits.set(ObjectIdentifier(T.self), newValue)
+        }
+    }
+}
+
+extension UITraitOverrides {
+    /// Takes the app's own traits set in `traits` as overrides too (a SwiftUI tree inside a
+    /// UIKit one passes them on to the UIKit views it hosts).
+    public mutating func _inheritCustomTraits(from traits: UITraitCollection) {
+        customTraits.fill(from: traits.customTraits)
+    }
+}
+
 extension UITraitOverrides: UIMutableTraits {
     /// The overridden value, else the trait's default; setting overrides it (UIKit's
     /// device idiom can't be overridden and keeps its value).
@@ -296,6 +388,12 @@ public struct _UICustomTraitValues: Hashable, @unchecked Sendable {
 
     mutating func merge(_ other: _UICustomTraitValues) {
         for (key, value) in other.values { values[key] = value; stamps[key] = other.stamps[key] }
+    }
+
+    /// Takes `other`'s values for the traits not set here, each with the stamp it was set with,
+    /// so passing the same values again changes nothing.
+    mutating func fill(from other: _UICustomTraitValues) {
+        for (key, value) in other.values where values[key] == nil { values[key] = value; stamps[key] = other.stamps[key] }
     }
 
     /// Whether `key`'s value is the same in both: by `==` when its type is Equatable, else by
@@ -345,7 +443,7 @@ public protocol UITraitDefinition {
 
 /// Where one of UIKit's traits lives in a collection and in overrides.
 public struct _UITraitStorage<Value> {
-    let collection: KeyPath<UITraitCollection, Value>
+    let collection: WritableKeyPath<UITraitCollection, Value>
     let overrides: WritableKeyPath<UITraitOverrides, Value?>?
 }
 

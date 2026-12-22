@@ -160,4 +160,33 @@ import UIKit
         #expect(NSLayoutConstraint.constraints(withVisualFormat: "H:[missing]", options: [], metrics: nil, views: views).isEmpty)
         #expect(NSLayoutConstraint.constraints(withVisualFormat: "H:|-[a", options: [], metrics: nil, views: views).isEmpty)
     }
+
+    /// Right to left, an `H:` format lays its views out from the right edge: the first view's
+    /// gap is from the superview's right, each next view sits left of the one before, and a
+    /// trailing `|` is the superview's left.
+    @Test func aRightToLeftFormatRunsFromTheRight() {
+        let scene = UIKitScene.shared
+        scene.removeAllWindows()
+        scene.configureScreen(size: CGSize(width: 320, height: 300), scale: 2)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+        let controller = UIViewController()
+        window.rootViewController = controller
+        let root = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 300))
+        controller.view.addSubview(root)
+        let a = UIView(), b = UIView(), c = UIView()
+        for view in [a, b, c] { view.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(view) }
+        let views: [String: Any] = ["a": a, "b": b, "c": c]
+        var constraints: [NSLayoutConstraint] = []
+        constraints += NSLayoutConstraint.constraints(withVisualFormat: "H:|-10-[a(50)]-8-[b(40)]", options: .directionRightToLeft, metrics: nil, views: views)
+        constraints += NSLayoutConstraint.constraints(withVisualFormat: "H:[c(30)]-20-|", options: .directionRightToLeft, metrics: nil, views: views)
+        constraints += NSLayoutConstraint.constraints(withVisualFormat: "V:|[a(10)]-[b(10)]-[c(10)]", options: [], metrics: nil, views: views)
+        #expect(constraints.allSatisfy { $0.constant >= 0 })
+        NSLayoutConstraint.activate(constraints)
+        window.makeKeyAndVisible()
+        scene.layout(in: CGSize(width: 320, height: 300))
+        #expect(a.frame.minX == 260 && a.frame.width == 50)
+        #expect(b.frame.minX == 212 && b.frame.width == 40)
+        #expect(c.frame.minX == 20 && c.frame.width == 30)
+        scene.removeAllWindows()
+    }
 }

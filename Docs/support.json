@@ -1656,9 +1656,9 @@
         },
         {
           "api": "UITraitBridgedEnvironmentKey",
-          "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value doesn't yet cross between a hosting controller's traits and its SwiftUI environment; the key's default value is what views see.",
-          "noFixture": "Nothing to draw: the protocol only has to compile"
+          "status": "full",
+          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value crosses the seam both ways (2026-12-22): content in a hosting controller reads the key from the controller's traits (an override above it changing at the next frame) until an `.environment` above it sets the key, and a value the environment sets becomes the trait of the UIKit views a representable hosts below it, as do the app's own traits the hosting controller passed in.",
+          "noFixture": "Nothing to draw: TraitBridgedEnvironmentTests holds both directions."
         }
       ]
     },
@@ -1676,9 +1676,9 @@
         },
         {
           "api": "Custom traits: UITraitDefinition, UIMutableTraits, UITraitCollection[trait], UITraitOverrides contains/remove, UIViewController.traitOverrides",
-          "status": "partial",
-          "notes": "An app's own trait (a type with its defaultValue) is set on a view's or view controller's traitOverrides by type, a controller's before its view loads, and read from any trait collection in the subtree by type, the nearest override winning; UIKit's own traits read and set by type too; registerForTraitChanges observers hear an app's trait change (by == for an Equatable value, on every set for any other, as swift-navigation's dismiss and push actions are); open: modifyingTraits / UITraitCollection(mutations:), traits bridged to SwiftUI's environment",
-          "noFixture": "Traits carry values, not pixels: NavigationBindingsTests holds the overrides, the subtree's reads and the observers."
+          "status": "full",
+          "notes": "An app's own trait (a type with its defaultValue) is set on a view's or view controller's traitOverrides by type, a controller's before its view loads, and read from any trait collection in the subtree by type, the nearest override winning; UIKit's own traits read and set by type too; registerForTraitChanges observers hear an app's trait change (by == for an Equatable value, on every set for any other, as swift-navigation's dismiss and push actions are); UITraitCollection(mutations:) holds only the traits it sets and modifyingTraits changes a copy, UIKit's traits set by name or by type and an app's own by type through UIMutableTraits (2026-12-22); traits bridge to SwiftUI's environment through UITraitBridgedEnvironmentKey",
+          "noFixture": "Traits carry values, not pixels: NavigationBindingsTests holds the overrides, the subtree's reads and the observers; TraitTests the mutations."
         },
         {
           "api": "UIVisualEffectView / UIBlurEffect / UIVibrancyEffect",
@@ -2205,8 +2205,8 @@
         },
         {
           "api": "Visual format language (constraints(withVisualFormat:options:metrics:views:))",
-          "status": "partial",
-          "notes": "The H: / V: formats with connections, sizes, priorities and metrics; open: the alignment options",
+          "status": "full",
+          "notes": "The H: / V: formats with connections, sizes, priorities and metrics, the alignment options across the format's views, and the direction options (left to right, and right to left laying an H: format out from the right edge, 2026-12-22)",
           "fixtures": [
             "uikit/autolayout/visualformat"
           ]
@@ -2319,8 +2319,8 @@
         },
         {
           "api": "UIView.animate(_:changes:completion:) with a SwiftUI Animation",
-          "status": "partial",
-          "notes": "iOS 18's form, declared with SwiftUI: the changes apply at once and play with the animation's curve (linear, a timing curve, a spring with its damping and velocity) over its duration after its delay, at its speed, repeating for ever and reversing when it asks; open: a counted repeat plays once",
+          "status": "full",
+          "notes": "iOS 18's form, declared with SwiftUI: the changes apply at once and play with the animation's curve (linear, a timing curve, a spring with its damping and velocity) over its duration after its delay, at its speed, repeating for ever or for its count (SwiftUI's legs of a reversing animation as Core Animation's round trips, 2026-12-22) and reversing when it asks",
           "noFixture": "Motion is not a still: UIViewSwiftUIAnimationTests holds the duration, delay and completion on the headless clock."
         }
       ]

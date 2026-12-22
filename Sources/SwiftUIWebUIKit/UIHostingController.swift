@@ -215,6 +215,12 @@ final class _UIHostingView<Content: View>: UIView {
         }
         let scheme: ColorScheme = traitCollection.userInterfaceStyle == .dark ? .dark : .light
         if runtime.hostColorScheme != scheme { runtime.hostColorScheme = scheme }
+        // The keys that bridge to UIKit traits read the host's traits (an app's own trait set
+        // with `traitOverrides` above the controller reaches the content's environment).
+        let traits = traitCollection
+        if runtime.rootEnvironment[_UIKitHostTraitsKey.self] != traits {
+            runtime.updateRootEnvironment { $0[_UIKitHostTraitsKey.self] = traits }
+        }
         // The view's safe area (a container's bars) is the content's, unless ignored.
         let insets = safeAreaRegions.contains(.container) ? safeAreaInsets : .zero
         runtime.safeAreaInsets = EdgeInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right)
@@ -222,6 +228,12 @@ final class _UIHostingView<Content: View>: UIView {
 
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
+    /// New traits (an override above changed) reach the content at the next layout.
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
         setNeedsLayout()
     }
 
