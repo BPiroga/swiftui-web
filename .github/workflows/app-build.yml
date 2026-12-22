@@ -17,7 +17,7 @@ on:
         type: string
         required: true
 env:
-  SWIFT_VERSION: 6.3.3
+  SWIFT_VERSION: "6.4.4"
   # On a push, the branch name after `claude/app-` (claude/app-pompaddo builds Pompaddo).
   PRODUCT: ${{ inputs.product }}
 jobs:

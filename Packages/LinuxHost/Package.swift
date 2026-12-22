@@ -3,7 +3,7 @@ import PackageDescription
 
 // The Linux host (pf-linux, decision 0018): a GTK4 window whose drawing area paints the scene
 // with the Cairo painter and feeds it pointer, wheel and key events. Its own package so the
-// substrate and the runtime build without GTK; CI builds it in the swift:6.3.3 container with
+// substrate and the runtime build without GTK; CI builds it in the swift:6.4.4 container with
 // the distribution's libgtk-4-dev and libcairo2-dev (`brew install gtk4 cairo` on a Mac).
 //
 //   swift run gtk-counter            the Counter example in a GTK window

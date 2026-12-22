@@ -15,7 +15,7 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  SWIFT_VERSION: "6.3.3"
+  SWIFT_VERSION: "6.4.4"
 jobs:
   pick:
     # Where the browser job runs. A pull request from a claude/ branch of this repository runs it
@@ -135,7 +135,7 @@ jobs:
         run: cd Tools/Host && /usr/bin/swift build
   linux:
     runs-on: ubuntu-24.04
-    container: swift:6.3.3
+    container: swift:6.4.4
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -162,14 +162,14 @@ jobs:
         run: cd Packages/WebKitHost && swift build
       - name: Install wasm SDK
         run: |
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
-            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - name: wasm build
-        run: swift build --swift-sdk swift-6.3.3-RELEASE_wasm --scratch-path .build/wasm --target SwiftUIWebCanvas
+        run: swift build --swift-sdk swift-6.4.4-RELEASE_wasm --scratch-path .build/wasm --target SwiftUIWebCanvas
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: wasm tests (swift-testing under Node via PackageToJS)
-        run: swift package --disable-sandbox --swift-sdk swift-6.3.3-RELEASE_wasm js test
+        run: swift package --disable-sandbox --swift-sdk swift-6.4.4-RELEASE_wasm js test
       - name: wasm size report
         run: du -h .build/wasm/wasm32-unknown-wasip1/debug/*.wasm 2>/dev/null || true
   browser:
@@ -205,8 +205,8 @@ jobs:
           # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
           swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
-            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
         # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
         # Xcode 27's macOS 27 SDK, so on the laptop the swiftly builds use an older macOS SDK, with
