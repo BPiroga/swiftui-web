@@ -11,6 +11,9 @@
 import WebCombine
 @_exported import struct WebCombine.Published
 @_exported import protocol WebCombine.ObservableObject
+// Foundation re-exports Combine on iOS, so a file that imports SwiftUI names `AnyCancellable`
+// (OldOS's Safari model keeps `[AnyCancellable]()`).
+@_exported import class WebCombine.AnyCancellable
 #else
 @_exported import WebCombine
 #endif
@@ -96,4 +99,8 @@ public typealias Published = WebCombine.Published
 public typealias StateObject = SwiftUIWebCore.StateObject
 public typealias ObservedObject = SwiftUIWebCore.ObservedObject
 public typealias EnvironmentObject = SwiftUIWebCore.EnvironmentObject
+#if canImport(Darwin)
+// Only where Apple's Foundation brings Combine's own `AnyCancellable`: elsewhere WebCombine's class
+// is the one name, as a second (this alias) keeps `[AnyCancellable]()` from reading as a type.
 public typealias AnyCancellable = WebCombine.AnyCancellable
+#endif
