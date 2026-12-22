@@ -2704,7 +2704,7 @@
         {
           "api": "SwiftData: @Model / @Attribute(.unique) / @Relationship(inverse:) / #Predicate / @ModelActor / @Query / ModelContainer / ModelContext / FetchDescriptor",
           "status": "partial",
-          "notes": "decision 0021, pf-swiftdata (2026-10-13): the macros (SwiftDataMacros), containers and contexts over an in-memory table of rows persisted as one JSON document per store through the host (localStorage in the browser); insert as an upsert by the unique attribute, inverses kept from either side, predicates as closures over the models, sort/limit/offset (a string key through a String.StandardComparator, .localizedStandard by default as on Apple platforms, .lexical on Linux), transactions and autosave, a model actor's own context synced to the main context and its @Query; a store of another schema version, corrupt bytes, missing storage or a refused write are explicit errors, never an in-memory stand-in. Not done: SQL, faulting, migration plans, CloudKit, undo, batch/enumerate APIs ModelContainer.erase() (iOS 18, Gem) empties the store from any isolation; models a context already fetched stay in memory.",
+          "notes": "decision 0021, pf-swiftdata (2026-10-13): the macros (SwiftDataMacros), containers and contexts over an in-memory table of rows persisted as one JSON document per store through the host (localStorage in the browser); insert as an upsert by the unique attribute, inverses kept from either side, predicates as closures over the models, sort/limit/offset (a string key through a String.StandardComparator, .localizedStandard by default as on Apple platforms, .lexical on Linux), transactions and autosave, a model actor's own context synced to the main context and its @Query; a store of another schema version, corrupt bytes, missing storage or a refused write are explicit errors, never an in-memory stand-in. Not done: SQL, faulting, migration plans, CloudKit, undo, batch/enumerate APIs ModelContainer.erase() (iOS 18, Gem) empties the store from any isolation; models a context already fetched stay in memory. 2026-12-22: #Unique constraints (one key path or several together) make an insert that matches a stored model update it, as @Attribute(.unique) does; #Index in either form and Schema.Index and Schema.Unique compile, the index changing nothing for a store held in memory (SwiftDataUniqueTests).",
           "noFixture": "No pixels: SwiftDataTests (the Countries models and repository flows) and the Launches reload probe in Chromium"
         },
         {
@@ -2840,7 +2840,7 @@
         {
           "api": "PlottableValue / Plottable (numbers, strings, dates, raw-representable enums)",
           "status": "full",
-          "notes": "Nominal bands in order of appearance, quantitative scales including zero with nice 1/2/2.5/5 steps over four intervals, temporal scales ticked by the span",
+          "notes": "Nominal bands in order of appearance, quantitative scales including zero with nice 1/2/2.5/5 steps over four intervals, temporal scales ticked by the span 2026-12-22: NumberBins and DateBins: a ChartBinRange is a RangeExpression (contains, relative(to:), ~=); only the last bin of a set includes its upper bound.",
           "fixtures": [
             "charts/bar"
           ]
@@ -2858,7 +2858,7 @@
         {
           "api": "chartXAxis / chartYAxis / AxisMarks / AxisGridLine / AxisTick / AxisValueLabel",
           "status": "partial",
-          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn",
+          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size.",
           "fixtures": [
             "charts/area",
             "charts/scales"

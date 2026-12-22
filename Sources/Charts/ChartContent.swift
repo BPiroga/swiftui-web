@@ -293,6 +293,9 @@ public enum MarkDimension: Hashable, Sendable {
 
     public init(floatLiteral value: Double) { self = .fixed(CGFloat(value)) }
     public init(integerLiteral value: Int) { self = .fixed(CGFloat(value)) }
+
+    public typealias FloatLiteralType = Double
+    public typealias IntegerLiteralType = Int
 }
 
 extension MarkDimension: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {}
@@ -574,6 +577,7 @@ extension ChartContent {
     public func accessibilityLabel(_ label: Text) -> some ChartContent { _modified { _ in } }
     public func accessibilityValue(_ value: Text) -> some ChartContent { _modified { _ in } }
     public func accessibilityHidden(_ hidden: Bool) -> some ChartContent { _modified { _ in } }
+    public func accessibilityIdentifier(_ identifier: String) -> some ChartContent { _modified { _ in } }
     public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some ChartContent { _modified { _ in } }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { _modified { _ in } }
     public func blur(radius: CGFloat) -> some ChartContent { _modified { _ in } }
