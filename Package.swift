@@ -428,7 +428,10 @@ let package = Package(
             name: "CoreRuntimeTests",
             dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
+            // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
+            // SwiftUICore, and under Swift 6.4's build system its extension members reached these
+            // files unimported (`animatableData` and `AttributeScopes.SwiftUIAttributes` were ambiguous).
+            swiftSettings: [.treatAllWarnings(as: .error), .enableUpcomingFeature("MemberImportVisibility"), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
         // A Swift 5 language mode type for the tests, as packages built in that mode (swift-perception)
