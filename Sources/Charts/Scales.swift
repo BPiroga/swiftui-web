@@ -262,3 +262,27 @@ extension View {
     public func chartSymbolSizeScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat { _chart { _ in } }
     public func chartSymbolSizeScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> CGFloat) -> some View where Domain.Element: Plottable { _chart { _ in } }
 }
+
+// MARK: - The z axis
+
+/// The z axis belongs to 3D charts (`Chart3D`), which draw in depth: on a 2D chart, as on
+/// Apple's, these change nothing, so they are accepted.
+extension View {
+    public func chartZAxis(_ visibility: Visibility) -> some View { self }
+
+    public func chartZAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View { self }
+
+    public func chartZAxisLabel(_ label: some StringProtocol, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
+        self
+    }
+
+    public func chartZScale<Domain: ScaleDomain, Range: PositionScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZSelection<P: Plottable>(value: Binding<P?>) -> some View { self }
+
+    public func chartZSelection<P: Plottable & Comparable>(range: Binding<ClosedRange<P>?>) -> some View { self }
+}
