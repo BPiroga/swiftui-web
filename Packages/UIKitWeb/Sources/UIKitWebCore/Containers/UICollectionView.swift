@@ -530,6 +530,9 @@ public protocol UICollectionViewDelegate: UIScrollViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath)
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath)
     func collectionView(_ collectionView: UICollectionView, targetIndexPathForMoveFromItemAt originalIndexPath: IndexPath, toProposedIndexPath proposedIndexPath: IndexPath) -> IndexPath
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool
+    func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath)
+    func collectionView(_ collectionView: UICollectionView, didUnhighlightItemAt indexPath: IndexPath)
 }
 
 extension UICollectionViewDelegate {
@@ -538,6 +541,9 @@ extension UICollectionViewDelegate {
     public func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {}
     public func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {}
     public func collectionView(_ collectionView: UICollectionView, targetIndexPathForMoveFromItemAt originalIndexPath: IndexPath, toProposedIndexPath proposedIndexPath: IndexPath) -> IndexPath { proposedIndexPath }
+    public func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool { true }
+    public func collectionView(_ collectionView: UICollectionView, didHighlightItemAt indexPath: IndexPath) {}
+    public func collectionView(_ collectionView: UICollectionView, didUnhighlightItemAt indexPath: IndexPath) {}
 }
 
 /// An object that manages an ordered collection of data items and presents them using
@@ -747,6 +753,55 @@ open class UICollectionView: UIScrollView {
         scrollRectToVisible(frame, animated: animated)
     }
 
+    // MARK: Highlighting
+
+    /// The item under a finger that is down, highlighted until the finger lifts, moves away or
+    /// the touch turns into a scroll; and where the finger went down.
+    private var highlightedItem: IndexPath?
+    private var highlightStart: CGPoint?
+
+    /// Highlights the item a touch goes down on, when the collection takes selections and the
+    /// delegate agrees (`shouldHighlightItemAt`).
+    override open func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        guard allowsSelection, let point = touches.first?.location(in: self), let path = indexPathForItem(at: point) else { return }
+        highlightItem(at: path)
+        highlightStart = point
+    }
+
+    /// A finger that moves 10 pt or more (a scroll beginning) takes the highlight off.
+    override open func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesMoved(touches, with: event)
+        guard let start = highlightStart, let point = touches.first?.location(in: self) else { return }
+        if abs(point.x - start.x) >= 10 || abs(point.y - start.y) >= 10 { unhighlightItem() }
+    }
+
+    override open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        unhighlightItem()
+    }
+
+    override open func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        unhighlightItem()
+    }
+
+    func highlightItem(at path: IndexPath) {
+        unhighlightItem()
+        guard let cell = visibleCellsByPath[path], collectionDelegate?.collectionView(self, shouldHighlightItemAt: path) ?? true else { return }
+        highlightedItem = path
+        cell.isHighlighted = true
+        collectionDelegate?.collectionView(self, didHighlightItemAt: path)
+    }
+
+    func unhighlightItem() {
+        highlightStart = nil
+        guard let path = highlightedItem else { return }
+        highlightedItem = nil
+        visibleCellsByPath[path]?.isHighlighted = false
+        collectionDelegate?.collectionView(self, didUnhighlightItemAt: path)
+    }
+
     private func handleTap(_ recognizer: UIGestureRecognizer) {
         guard recognizer.state == .ended, let path = indexPathForItem(at: recognizer.location(in: self)) else { return }
         // An outline parent's tap expands or collapses it rather than selecting it: anywhere
@@ -761,6 +816,9 @@ open class UICollectionView: UIScrollView {
             return
         }
         guard allowsSelection else { return }
+        // An item its delegate keeps from highlighting cannot be selected by touch, as in UIKit.
+        guard collectionDelegate?.collectionView(self, shouldHighlightItemAt: path) ?? true else { return }
+        unhighlightItem()
         if selected.contains(path), allowsMultipleSelection {
             deselectItem(at: path, animated: false)
             collectionDelegate?.collectionView(self, didDeselectItemAt: path)

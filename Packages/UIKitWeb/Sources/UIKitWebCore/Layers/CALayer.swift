@@ -623,20 +623,41 @@ open class CALayer: CALayerBase {
 open class CAShapeLayer: CALayer {
     /// The path in the layer's coordinates (a WebGraphics `Path`; `UIBezierPath.cgPath` gives one).
     open var path: Path? { didSet { setNeedsDisplay() } }
-    open var fillColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) { didSet { setNeedsDisplay() } }
-    open var strokeColor: CGColor? { didSet { setNeedsDisplay() } }
-    open var lineWidth: CGFloat = 1 { didSet { setNeedsDisplay() } }
+    open var fillColor: CGColor? = CGColor(red: 0, green: 0, blue: 0, alpha: 1) {
+        didSet { recordColor(.fillColor, oldValue, fillColor); setNeedsDisplay() }
+    }
+    open var strokeColor: CGColor? {
+        didSet { recordColor(.strokeColor, oldValue, strokeColor); setNeedsDisplay() }
+    }
+    open var lineWidth: CGFloat = 1 {
+        didSet { recordScalar(.lineWidth, oldValue, lineWidth); setNeedsDisplay() }
+    }
     open var lineCap: CGLineCap = .butt { didSet { setNeedsDisplay() } }
     open var lineJoin: CGLineJoin = .miter { didSet { setNeedsDisplay() } }
     open var lineDashPattern: [CGFloat]? { didSet { setNeedsDisplay() } }
     open var lineDashPhase: CGFloat = 0 { didSet { setNeedsDisplay() } }
     open var miterLimit: CGFloat = 10 { didSet { setNeedsDisplay() } }
-    open var strokeStart: CGFloat = 0 { didSet { setNeedsDisplay() } }
-    open var strokeEnd: CGFloat = 1 { didSet { setNeedsDisplay() } }
+    open var strokeStart: CGFloat = 0 {
+        didSet { recordScalar(.strokeStart, oldValue, strokeStart); setNeedsDisplay() }
+    }
+    open var strokeEnd: CGFloat = 1 {
+        didSet { recordScalar(.strokeEnd, oldValue, strokeEnd); setNeedsDisplay() }
+    }
     open var fillRule: CAShapeLayerFillRule = .nonZero { didSet { setNeedsDisplay() } }
 
     public required init() { super.init() }
     public override init(layer: Any) { super.init(layer: layer) }
+
+    /// A change joins the open animation block, or animates implicitly under the current
+    /// transaction as a standalone layer's does (Core Animation's default actions for these keys).
+    private func recordScalar(_ property: AnimatableProperty, _ old: CGFloat, _ new: CGFloat) {
+        if old != new { UIViewAnimationContext.record(self, property, from: .scalar(Double(old)), to: .scalar(Double(new))) }
+    }
+
+    private func recordColor(_ property: AnimatableProperty, _ old: CGColor?, _ new: CGColor?) {
+        let from = old.flatMap { RGBA(cgColor: $0) }, to = new.flatMap { RGBA(cgColor: $0) }
+        if from != to { UIViewAnimationContext.record(self, property, from: .color(from), to: .color(to)) }
+    }
 }
 
 public struct CAShapeLayerFillRule: Hashable, Sendable, RawRepresentable {

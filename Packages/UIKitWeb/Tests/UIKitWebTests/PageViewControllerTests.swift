@@ -89,8 +89,10 @@ import UIKit
         _ = scene.advanceFrame(elapsed: 1)
         scene.layout(in: CGSize(width: 320, height: 400))
         #expect((pager.viewControllers?.first as? Page)?.index == 2 && pager.scrollView.contentOffset == CGPoint(x: 340, y: 0))
+        // A programmatic change tells the delegate nothing, as in UIKit.
+        let reported = source.finished.count
         pager.setViewControllers([source.pages[0]], direction: .reverse, animated: false)
         scene.layout(in: CGSize(width: 320, height: 400))
-        #expect((pager.viewControllers?.first as? Page)?.index == 0 && source.finished.last?.previous == [2])
+        #expect((pager.viewControllers?.first as? Page)?.index == 0 && source.finished.count == reported)
     }
 }

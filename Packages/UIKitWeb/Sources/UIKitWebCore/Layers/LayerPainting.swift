@@ -200,17 +200,30 @@ extension CALayer {
 
 extension CAShapeLayer {
     /// Fills and strokes the path in the layer's coordinates (absolute through the context).
+    /// The stroke window, line width and colours paint as presented: a running animation's
+    /// values (a progress ring's `strokeEnd`), else the model's. The fill takes the whole path;
+    /// `strokeStart` and `strokeEnd` trim only the stroke, as in Core Animation.
     func paintShape(into list: inout DisplayList, context: PaintContext) {
-        guard var path else { return }
-        if strokeStart > 0 || strokeEnd < 1 { path = path.trimmedPath(from: strokeStart, to: strokeEnd) }
-        let shift = CGAffineTransform(translationX: context.origin.x, y: context.origin.y)
-        let absolute = path.applying(shift)
-        if let fillColor, let color = RGBA(cgColor: fillColor), color.alpha > 0 {
-            list.append(.fillPath(absolute, color, eoFill: fillRule == .evenOdd))
+        guard let path else { return }
+        let animating = !animatingGroups.isEmpty
+        func scalar(_ property: AnimatableProperty, _ model: CGFloat) -> CGFloat {
+            animating ? CGFloat(presented(property, model: .scalar(Double(model))).scalar) : model
         }
-        if let strokeColor, let color = RGBA(cgColor: strokeColor), color.alpha > 0, lineWidth > 0 {
-            list.append(.strokePath(absolute, style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit,
-                                                                 dash: lineDashPattern ?? [], dashPhase: lineDashPhase), color))
+        func color(_ property: AnimatableProperty, _ model: CGColor?) -> RGBA? {
+            let rgba = model.flatMap { RGBA(cgColor: $0) }
+            return animating ? presented(property, model: .color(rgba)).color : rgba
+        }
+        let strokeStart = min(1, max(0, scalar(.strokeStart, self.strokeStart)))
+        let strokeEnd = min(1, max(0, scalar(.strokeEnd, self.strokeEnd)))
+        let lineWidth = scalar(.lineWidth, self.lineWidth)
+        let shift = CGAffineTransform(translationX: context.origin.x, y: context.origin.y)
+        if let color = color(.fillColor, fillColor), color.alpha > 0 {
+            list.append(.fillPath(path.applying(shift), color, eoFill: fillRule == .evenOdd))
+        }
+        if let color = color(.strokeColor, strokeColor), color.alpha > 0, lineWidth > 0, strokeEnd > strokeStart {
+            let stroked = strokeStart > 0 || strokeEnd < 1 ? path.trimmedPath(from: strokeStart, to: strokeEnd) : path
+            list.append(.strokePath(stroked.applying(shift), style: StrokeStyle(lineWidth: lineWidth, lineCap: lineCap, lineJoin: lineJoin, miterLimit: miterLimit,
+                                                                               dash: lineDashPattern ?? [], dashPhase: lineDashPhase), color))
         }
     }
 }

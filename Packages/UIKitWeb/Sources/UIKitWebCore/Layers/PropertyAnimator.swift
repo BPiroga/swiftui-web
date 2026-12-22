@@ -252,6 +252,11 @@ extension CALayer {
         case .backgroundColor: return .color(backgroundColor.flatMap { RGBA(cgColor: $0) })
         case .borderColor: return .color(borderColor.flatMap { RGBA(cgColor: $0) })
         case .shadowOpacity: return .scalar(Double(shadowOpacity))
+        case .strokeStart: return .scalar(Double((self as? CAShapeLayer)?.strokeStart ?? 0))
+        case .strokeEnd: return .scalar(Double((self as? CAShapeLayer)?.strokeEnd ?? 1))
+        case .lineWidth: return .scalar(Double((self as? CAShapeLayer)?.lineWidth ?? 1))
+        case .fillColor: return .color((self as? CAShapeLayer)?.fillColor.flatMap { RGBA(cgColor: $0) })
+        case .strokeColor: return .color((self as? CAShapeLayer)?.strokeColor.flatMap { RGBA(cgColor: $0) })
         }
     }
 
@@ -267,6 +272,11 @@ extension CALayer {
         case .backgroundColor: backgroundColor = value.color.map { $0.cgColor }
         case .borderColor: borderColor = value.color.map { $0.cgColor }
         case .shadowOpacity: shadowOpacity = Float(value.scalar)
+        case .strokeStart: (self as? CAShapeLayer)?.strokeStart = CGFloat(value.scalar)
+        case .strokeEnd: (self as? CAShapeLayer)?.strokeEnd = CGFloat(value.scalar)
+        case .lineWidth: (self as? CAShapeLayer)?.lineWidth = CGFloat(value.scalar)
+        case .fillColor: (self as? CAShapeLayer)?.fillColor = value.color.map { $0.cgColor }
+        case .strokeColor: (self as? CAShapeLayer)?.strokeColor = value.color.map { $0.cgColor }
         }
     }
 }

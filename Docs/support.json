@@ -1729,7 +1729,7 @@
         {
           "api": "Traits and appearance (traitCollection, traitOverrides, overrideUserInterfaceStyle, UITraitCollection.current, dark appearance)",
           "status": "partial",
-          "notes": "The window's style, a hosted tree's overrides (style, size classes, layout direction, content size category), traitCollectionDidChange down the tree; open: overrideUserInterfaceStyle on a view, registerForTraitChanges",
+          "notes": "The window's style, a hosted tree's overrides (style, size classes, layout direction, content size category), traitCollectionDidChange down the tree, overrideUserInterfaceStyle on views and controllers, registerForTraitChanges with handlers and target-action (TraitTests)",
           "fixtures": [
             "uikit/dark/*",
             "ios/representable/traits",
@@ -1811,7 +1811,7 @@
         {
           "api": "UIActivityIndicatorView",
           "status": "approximate",
-          "notes": "A still of eight fading spokes at the medium and large sizes; it does not spin (Docs/todo.json uk-spinner)",
+          "notes": "Eight fading spokes at the medium and large sizes, turning while animating and hidden when stopped with hidesWhenStopped (ActivityIndicatorTests); the turning rate is not measured",
           "fixtures": [
             "uikit/controls/more"
           ]
@@ -1890,7 +1890,7 @@
         {
           "api": "TextKit 1: NSTextStorage / NSLayoutManager / NSTextContainer, UITextView's UITextInput",
           "status": "partial",
-          "notes": "A text view's textStorage, layoutManager and textContainer, and a stand-alone storage given a layout manager given a container of a size: glyphs are the UTF-16 units, lines come from the text engine with the text view's wrapping at the container's width less its padding, line fragment and used rectangles (the padding either side), glyph bounding rectangles, line fragment enumeration and the character under a point with its fraction; storage edits (batched by beginEditing/endEditing, heard by the storage's delegate) show in the view and the view's text fills the storage. UITextView is a UITextInput: positions are UTF-16 offsets, the caret (overridable), the first rectangle of a range, the closest position, insertText/deleteBackward/replace (2026-11-14); open: exclusion paths and the extra line fragment in the layout manager's answers, glyph drawing, TextKit 2",
+          "notes": "A text view's textStorage, layoutManager and textContainer, and a stand-alone storage given a layout manager given a container of a size: glyphs are the UTF-16 units, lines come from the text engine with the text view's wrapping at the container's width less its padding, line fragment and used rectangles (the padding either side), glyph bounding rectangles, line fragment enumeration and the character under a point with its fraction; storage edits (batched by beginEditing/endEditing, heard by the storage's delegate) show in the view and the view's text fills the storage. UITextView is a UITextInput: positions are UTF-16 offsets, the caret (overridable), the first rectangle of a range, the closest position, insertText/deleteBackward/replace (2026-11-14); the layout manager draws its glyphs and backgrounds (drawGlyphs, drawBackground); open: exclusion paths and the extra line fragment in the layout manager's answers, TextKit 2",
           "noFixture": "TextKitTests (a text view's glyph and line rectangles, wrapped lines, storage edits shown in the view, a stand-alone layout manager's hit testing, the text input)"
         },
         {
@@ -1998,7 +1998,7 @@
         {
           "api": "UITableView editing, swipe actions, reordering and batch updates",
           "status": "partial",
-          "notes": "setEditing with the delete and reorder controls, leading and trailing swipe actions, drag reordering, animated insertions and deletions with every RowAnimation kind (left, right, top, bottom, middle, none, fade, automatic); open: the tracking background while touched, swipe button widths and fonts",
+          "notes": "setEditing with the delete and reorder controls, leading and trailing swipe actions, drag reordering, animated insertions and deletions with every RowAnimation kind (left, right, top, bottom, middle, none, fade, automatic); a finger down on a row highlights it, asking shouldHighlightRowAt and telling didHighlightRowAt / didUnhighlightRowAt (a row kept from highlighting is not selected by touch, as in UIKit; collection views likewise with their item methods), swipe action images in white above the title (2026-12-22); open: the measured swipe button widths and fonts (17 pt titles, at least 74 wide, images fitted in 30 pt, approximate)",
           "fixtures": [
             "uikit/table/editing"
           ]
@@ -2106,7 +2106,7 @@
         {
           "api": "UIPageViewController",
           "status": "partial",
-          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll; open: the curl animation, two-page spreads, animated setViewControllers",
+          "notes": "The scroll style's three paging slots with the data source's neighbours loaded as a drag begins, settling on the next page with the delegate's callbacks, setViewControllers, the page indicator from presentationCount and presentationIndex (a tap pages), the page-curl style as a scroll, a programmatic setViewControllers telling the delegate nothing (as in UIKit, 2026-12-22); open: the curl animation, two-page spreads, animated setViewControllers",
           "fixtures": [
             "uikit/page/scroll",
             "uikit/page/curl"
@@ -2294,7 +2294,7 @@
         {
           "api": "Core Animation (CABasicAnimation, CAKeyframeAnimation, CAAnimationGroup, CATransaction, CADisplayLink, CACurrentMediaTime, layer implicit animations)",
           "status": "partial",
-          "notes": "Explicit animations on layer properties joined to the scene's implicit transaction (a layer animates implicitly only once committed, as in Core Animation), keyframes through every value with keyTimes and the discrete mode, additive animations over a moving model, groups playing their children in their own windows with their own curves, display links ticking on the scene's clock with timestamps and frame rate ranges; open: timing functions beyond the four curves and cubic points, removedOnCompletion semantics, cubic keyframe paths, rotation modes; CACurrentMediaTime() is a monotonic clock in seconds that starts at its first reading (only differences mean anything, as on Apple's platforms, 2026-10-31) `import QuartzCore` brings these, the layers and the 3D transform functions without the rest of UIKit, with Foundation and CoreGraphics, as on iOS (2026-12-08, SwiftUIExperiments' globe and blob animation).",
+          "notes": "Explicit animations on layer properties joined to the scene's implicit transaction (a layer animates implicitly only once committed, as in Core Animation), keyframes through every value with keyTimes and the discrete mode, additive animations over a moving model, groups playing their children in their own windows with their own curves, display links ticking on the scene's clock with timestamps and frame rate ranges, a shape layer's strokeStart, strokeEnd, lineWidth, fillColor and strokeColor animating explicitly and implicitly (the stroke trimmed, the fill whole), CASpringAnimation from mass, stiffness, damping and initialVelocity or iOS 17's perceptualDuration and bounce, with its settlingDuration (2026-12-22); open: timing functions beyond the four curves and cubic points, removedOnCompletion semantics, cubic keyframe paths, rotation modes; CACurrentMediaTime() is a monotonic clock in seconds that starts at its first reading (only differences mean anything, as on Apple's platforms, 2026-10-31) `import QuartzCore` brings these, the layers and the 3D transform functions without the rest of UIKit, with Foundation and CoreGraphics, as on iOS (2026-12-08, SwiftUIExperiments' globe and blob animation).",
           "noFixture": "Motion is not a still: AnimationTests and LayerAnimationRestTests hold the interpolation on the headless clock."
         },
         {
@@ -2314,7 +2314,7 @@
         {
           "api": "UIViewPropertyAnimator",
           "status": "partial",
-          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor; open: pausesOnCompletion, isManualHitTestingEnabled",
+          "notes": "Start, pause, scrub by fractionComplete (linearly when scrubsLinearly asks), reverse, continue with a timing (springs carry their initial velocity) and completion, blocks added with a delayFactor, pausesOnCompletion holding the animator active at the end; open: isManualHitTestingEnabled",
           "noFixture": "Motion is not a still: AnimationTests and LayerAnimationRestTests hold the animator's states on the headless clock."
         },
         {
@@ -2341,7 +2341,7 @@
         {
           "api": "UIPasteboard (general and named, strings / URLs / images / colours, items by type, change counts, item providers) and the responder edit actions (copy / cut / paste / delete / selectAll)",
           "status": "partial",
-          "notes": "The general pasteboard over the scene's store writes its text to the host's clipboard and shares it with a hosting SwiftUI runtime's pasteboard (a UIKit copy enables PasteButton, a copyable copy reads back); text views edit their selection through it, text fields their whole text; open: reading the system clipboard (the browser hands it only to paste events), changedNotification, detectPatterns, UIPasteControl",
+          "notes": "The general pasteboard over the scene's store writes its text to the host's clipboard and shares it with a hosting SwiftUI runtime's pasteboard (a UIKit copy enables PasteButton, a copyable copy reads back); text views edit their selection through it, text fields their whole text; changedNotification with the added and removed types (2026-12-22); open: reading the system clipboard (the browser hands it only to paste events), detectPatterns, UIPasteControl",
           "noFixture": "A pasteboard is not pixels: PasteboardTests in both packages hold the behaviour."
         },
         {
@@ -2365,7 +2365,7 @@
         {
           "api": "UIColor (system colours, dynamic providers, the label and background palettes) and the dark appearance",
           "status": "partial",
-          "notes": "The iOS 26 palette in both appearances resolved per trait collection, dynamic colours re-resolved on trait changes, dark twins of the views, controls, lists, bars and alerts; open: dark samples of the pickers' wheels and of presentations other than the alert",
+          "notes": "The iOS 26 palette in both appearances resolved per trait collection, dynamic colours re-resolved on trait changes, dark twins of the views, controls, lists, bars, alerts, the pickers' wheels, the date picker, sheets and popovers (Fixtures/Goldens/uikit/dark)",
           "fixtures": [
             "uikit/dark/*",
             "ios/representable/traits"

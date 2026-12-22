@@ -32,6 +32,8 @@ enum AnimatableValue {
 /// The layer properties that animate.
 enum AnimatableProperty: Hashable {
     case position, bounds, opacity, backgroundColor, transform, cornerRadius, borderWidth, shadowOpacity, borderColor
+    /// A shape layer's stroke window, line width and colours.
+    case strokeStart, strokeEnd, lineWidth, fillColor, strokeColor
 }
 
 /// The timing of an animation block.

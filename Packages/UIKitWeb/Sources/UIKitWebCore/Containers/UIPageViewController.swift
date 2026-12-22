@@ -132,7 +132,14 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
     }
 
     /// Shows `viewControllers` (one page; two only with a mid spine, which shows the first).
+    /// A programmatic change tells the delegate nothing, as in UIKit, where only gesture-driven
+    /// transitions (a drag, a tap on the page control) report `didFinishAnimating`.
     open func setViewControllers(_ viewControllers: [UIViewController]?, direction: NavigationDirection, animated: Bool, completion: ((Bool) -> Void)? = nil) {
+        showPages(viewControllers, notifiesDelegate: false)
+        completion?(true)
+    }
+
+    private func showPages(_ viewControllers: [UIViewController]?, notifiesDelegate: Bool) {
         let previous = self.viewControllers ?? []
         self.viewControllers = viewControllers
         if viewIfLoaded != nil {
@@ -141,8 +148,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
             viewIfLoaded?.setNeedsLayout()
         }
         updatePageControl()
-        if previous.first !== viewControllers?.first { delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: previous, transitionCompleted: true) }
-        completion?(true)
+        if notifiesDelegate, previous.first !== viewControllers?.first { delegate?.pageViewController(self, didFinishAnimating: true, previousViewControllers: previous, transitionCompleted: true) }
     }
 
     // MARK: Slots
@@ -212,7 +218,7 @@ open class UIPageViewController: UIViewController, UIScrollViewDelegate {
         let index = dataSource.presentationIndex(for: self)
         let target = pageControl.currentPage > index ? dataSource.pageViewController(self, viewControllerAfter: current) : pageControl.currentPage < index ? dataSource.pageViewController(self, viewControllerBefore: current) : nil
         guard let target else { return }
-        setViewControllers([target], direction: pageControl.currentPage > index ? .forward : .reverse, animated: true)
+        showPages([target], notifiesDelegate: true)
     }
 
     // MARK: Dragging between pages

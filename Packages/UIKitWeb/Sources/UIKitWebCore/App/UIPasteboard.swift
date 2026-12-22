@@ -28,6 +28,13 @@ open class UIPasteboard {
     public static let typeListImage = ["public.png", "public.jpeg", "public.image"]
     public static let typeListColor = ["com.apple.uikit.color"]
 
+    /// Posted when a pasteboard's items change (the pasteboard is the object), with the type
+    /// identifiers that appeared and went under the two user-info keys.
+    nonisolated public static let changedNotification = Notification.Name("UIPasteboardChangedNotification")
+    nonisolated public static let removedNotification = Notification.Name("UIPasteboardRemovedNotification")
+    nonisolated public static let changedTypesAddedUserInfoKey = "UIPasteboardChangedTypesAddedKey"
+    nonisolated public static let changedTypesRemovedUserInfoKey = "UIPasteboardChangedTypesRemovedKey"
+
     /// The general pasteboard, shared with the host's clipboard and a hosting SwiftUI runtime.
     public static let general = UIPasteboard(name: .general, isGeneral: true)
     private static var named: [Name: UIPasteboard] = [:]
@@ -261,8 +268,18 @@ open class UIPasteboard {
         didChange()
     }
 
+    /// The type identifiers the items held at the last change.
+    private var lastTypes: Set<String> = []
+
     private func didChange() {
         changeCount += 1
+        let types = Set(store.flatMap(\.keys))
+        let added = types.subtracting(lastTypes), removed = lastTypes.subtracting(types)
+        lastTypes = types
+        var info: [AnyHashable: Any] = [:]
+        if !added.isEmpty { info[Self.changedTypesAddedUserInfoKey] = added.sorted() }
+        if !removed.isEmpty { info[Self.changedTypesRemovedUserInfoKey] = removed.sorted() }
+        NotificationCenter.default.post(name: Self.changedNotification, object: self, userInfo: info.isEmpty ? nil : info)
         guard isGeneral else { return }
         // The general pasteboard's text reaches the host's clipboard and the hosting runtime.
         let text = first(Self.typeListString, as: String.self)

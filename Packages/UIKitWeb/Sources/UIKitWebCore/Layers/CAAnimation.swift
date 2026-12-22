@@ -137,6 +137,70 @@ open class CABasicAnimation: CAPropertyAnimation {
     }
 }
 
+/// A basic animation that eases with a damped spring: `mass`, `stiffness` and `damping` give
+/// the spring's damping ratio, `settlingDuration` how long it takes to come to rest, and the
+/// presented value follows that spring over the animation's `duration` (set it to
+/// `settlingDuration` for the spring's own length, as apps do). iOS 17's
+/// `init(perceptualDuration:bounce:)` sets the stiffness and damping from SwiftUI's terms.
+@preconcurrency @MainActor
+open class CASpringAnimation: CABasicAnimation {
+    open var mass: CGFloat = 1
+    open var stiffness: CGFloat = 100
+    open var damping: CGFloat = 10
+    open var initialVelocity: CGFloat = 0
+    open var allowsOverdamping = false
+
+    public override init(keyPath path: String?) { super.init(keyPath: path) }
+
+    /// A spring that settles in about `perceptualDuration` seconds, bouncing more as `bounce`
+    /// goes from 0 to 1 (negative values overdamp).
+    public convenience init(perceptualDuration: Double, bounce: Double) {
+        self.init(keyPath: nil)
+        let duration = max(0.001, perceptualDuration)
+        let ratio = bounce >= 0 ? 1 - bounce : 1 / (1 + bounce)
+        let omega = 2 * Double.pi / duration
+        mass = 1
+        stiffness = CGFloat(omega * omega)
+        damping = CGFloat(2 * ratio * omega)
+        allowsOverdamping = bounce < 0
+        self.duration = settlingDuration
+    }
+
+    /// The spring's damping ratio: 1 is critically damped, less bounces.
+    var dampingRatio: Double {
+        let critical = 2 * (Double(stiffness) * Double(mass)).squareRoot()
+        guard critical > 0 else { return 1 }
+        let ratio = Double(damping) / critical
+        return allowsOverdamping ? ratio : min(1, ratio)
+    }
+
+    /// The perceptual duration: one period of the undamped spring.
+    public var perceptualDuration: Double {
+        guard stiffness > 0, mass > 0 else { return 0 }
+        return 2 * Double.pi / (Double(stiffness) / Double(mass)).squareRoot()
+    }
+
+    /// The bounce in SwiftUI's terms (1 − the damping ratio, or the overdamped equivalent).
+    public var bounce: Double {
+        let ratio = dampingRatio
+        return ratio <= 1 ? 1 - ratio : 1 / ratio - 1
+    }
+
+    /// The time until the spring comes within a thousandth of its target.
+    open var settlingDuration: Double {
+        guard stiffness > 0, mass > 0 else { return 0 }
+        let omega = (Double(stiffness) / Double(mass)).squareRoot()
+        let zeta = max(0.01, dampingRatio)
+        // The envelope e^(−ζω t) (or the slow root's decay when overdamped) reaches 0.001.
+        let rate = zeta <= 1 ? zeta * omega : omega * (zeta - (zeta * zeta - 1).squareRoot())
+        return -_log(0.001) / max(0.0001, rate)
+    }
+
+    override var curve: AnimationCurve {
+        .spring(damping: dampingRatio, velocity: Double(initialVelocity) * max(0, duration))
+    }
+}
+
 /// An animation through a series of values at `keyTimes` (evenly spread without any),
 /// interpolated piecewise (`calculationMode` linear and cubic; discrete holds each value);
 /// `path` is stored.
@@ -184,7 +248,8 @@ open class CAAnimationGroup: CAAnimation {
 
 /// A layer property an animation names: `opacity`, `position`, `position.x` / `.y`, `bounds`,
 /// `bounds.size.width` / `.height`, `transform`, `transform.scale`, `transform.rotation` (`.z`),
-/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`.
+/// `cornerRadius`, `borderWidth`, `backgroundColor`, `borderColor`, `shadowOpacity`, and a shape
+/// layer's `strokeStart`, `strokeEnd`, `lineWidth`, `fillColor` and `strokeColor`.
 struct LayerKeyPath {
     enum Component { case whole, x, y, width, height, scale, rotation }
     let property: AnimatableProperty
@@ -207,24 +272,17 @@ struct LayerKeyPath {
         case "backgroundColor": property = .backgroundColor; component = .whole
         case "borderColor": property = .borderColor; component = .whole
         case "shadowOpacity": property = .shadowOpacity; component = .whole
+        case "strokeStart": property = .strokeStart; component = .whole
+        case "strokeEnd": property = .strokeEnd; component = .whole
+        case "lineWidth": property = .lineWidth; component = .whole
+        case "fillColor": property = .fillColor; component = .whole
+        case "strokeColor": property = .strokeColor; component = .whole
         default: return nil
         }
     }
 
     /// The layer's model value of the property.
-    @MainActor func value(of layer: CALayer) -> AnimatableValue {
-        switch property {
-        case .opacity: return .scalar(Double(layer.opacity))
-        case .position: return .point(layer.position)
-        case .bounds: return .rect(layer.bounds)
-        case .transform: return .transform(layer.transform.affine)
-        case .cornerRadius: return .scalar(Double(layer.cornerRadius))
-        case .borderWidth: return .scalar(Double(layer.borderWidth))
-        case .backgroundColor: return .color(layer.backgroundColor.flatMap { RGBA(cgColor: $0) })
-        case .borderColor: return .color(layer.borderColor.flatMap { RGBA(cgColor: $0) })
-        case .shadowOpacity: return .scalar(Double(layer.shadowOpacity))
-        }
-    }
+    @MainActor func value(of layer: CALayer) -> AnimatableValue { layer.modelValue(property) }
 
     /// The value painting shows now (a running animation's, else the model's).
     @MainActor func current(of layer: CALayer) -> AnimatableValue {
@@ -246,7 +304,7 @@ struct LayerKeyPath {
         switch component {
         case .whole:
             switch property {
-            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity:
+            case .opacity, .cornerRadius, .borderWidth, .shadowOpacity, .strokeStart, .strokeEnd, .lineWidth:
                 return number.map { .scalar($0) }
             case .position:
                 return (any as? CGPoint).map { .point($0) }
@@ -255,7 +313,7 @@ struct LayerKeyPath {
             case .transform:
                 if let transform = any as? CATransform3D { return .transform(transform.affine) }
                 return (any as? CGAffineTransform).map { .transform($0) }
-            case .backgroundColor, .borderColor:
+            case .backgroundColor, .borderColor, .fillColor, .strokeColor:
                 return Self.color(any).map { .color($0) }
             }
         case .x: return number.map { .point(CGPoint(x: CGFloat($0), y: model.point.y)) }

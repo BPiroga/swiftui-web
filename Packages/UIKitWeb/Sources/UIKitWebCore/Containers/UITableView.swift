@@ -122,6 +122,9 @@ public protocol UITableViewDelegate: UIScrollViewDelegate {
     func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration?
     func tableView(_ tableView: UITableView, willBeginEditingRowAt indexPath: IndexPath)
     func tableView(_ tableView: UITableView, didEndEditingRowAt indexPath: IndexPath?)
+    func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool
+    func tableView(_ tableView: UITableView, didHighlightRowAt indexPath: IndexPath)
+    func tableView(_ tableView: UITableView, didUnhighlightRowAt indexPath: IndexPath)
 }
 
 extension UITableViewDelegate {
@@ -142,6 +145,9 @@ extension UITableViewDelegate {
     public func tableView(_ tableView: UITableView, leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? { nil }
     public func tableView(_ tableView: UITableView, willBeginEditingRowAt indexPath: IndexPath) {}
     public func tableView(_ tableView: UITableView, didEndEditingRowAt indexPath: IndexPath?) {}
+    public func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool { true }
+    public func tableView(_ tableView: UITableView, didHighlightRowAt indexPath: IndexPath) {}
+    public func tableView(_ tableView: UITableView, didUnhighlightRowAt indexPath: IndexPath) {}
 }
 
 /// A view that presents data using rows in a single column.
@@ -551,6 +557,56 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
         }
     }
 
+    // MARK: Highlighting
+
+    /// The row under a finger that is down, highlighted until the finger lifts, moves away or
+    /// the touch turns into a scroll; and where the finger went down.
+    private var highlightedRow: IndexPath?
+    private var highlightStart: CGPoint?
+
+    /// Highlights the row a touch goes down on: when the table takes selections now, the
+    /// delegate agrees (`shouldHighlightRowAt`) and no row's actions are open.
+    override open func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        guard swipedRow == nil, isEditing ? allowsSelectionDuringEditing : allowsSelection,
+              let point = touches.first?.location(in: self), let path = indexPathForRow(at: point) else { return }
+        highlightRow(at: path)
+        highlightStart = point
+    }
+
+    /// A finger that moves 10 pt or more (a scroll beginning) takes the highlight off.
+    override open func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesMoved(touches, with: event)
+        guard let start = highlightStart, let point = touches.first?.location(in: self) else { return }
+        if abs(point.x - start.x) >= 10 || abs(point.y - start.y) >= 10 { unhighlightRow() }
+    }
+
+    override open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        unhighlightRow()
+    }
+
+    override open func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        unhighlightRow()
+    }
+
+    func highlightRow(at path: IndexPath) {
+        unhighlightRow()
+        guard let cell = visibleCellsByPath[path], tableDelegate?.tableView(self, shouldHighlightRowAt: path) ?? true else { return }
+        highlightedRow = path
+        cell.setHighlighted(true, animated: false)
+        tableDelegate?.tableView(self, didHighlightRowAt: path)
+    }
+
+    func unhighlightRow() {
+        highlightStart = nil
+        guard let path = highlightedRow else { return }
+        highlightedRow = nil
+        visibleCellsByPath[path]?.setHighlighted(false, animated: false)
+        tableDelegate?.tableView(self, didUnhighlightRowAt: path)
+    }
+
     private func handleTap(_ recognizer: UIGestureRecognizer) {
         guard recognizer.state == .ended else { return }
         let point = recognizer.location(in: self)
@@ -562,6 +618,9 @@ open class UITableView: UIScrollView, UIGestureRecognizerDelegate {
             guard allowsSelectionDuringEditing else { return }
         }
         guard allowsSelection else { return }
+        // A row its delegate keeps from highlighting cannot be selected by touch, as in UIKit.
+        guard tableDelegate?.tableView(self, shouldHighlightRowAt: path) ?? true else { return }
+        unhighlightRow()
         if selected.contains(path), allowsMultipleSelection {
             deselectRow(at: path, animated: false)
             tableDelegate?.tableView(self, didDeselectRowAt: path)
