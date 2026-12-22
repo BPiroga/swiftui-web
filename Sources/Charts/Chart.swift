@@ -344,7 +344,7 @@ struct _ChartPainter {
             case .line, .area:
                 let members = ordered.filter { j in
                     let o = model.records[j]
-                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup)
+                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
                 for m in members { painted.insert(m); frames[m] = frame }
@@ -710,6 +710,12 @@ struct _ChartPainter {
         return frame.offsetBy(dx: r.offset.width, dy: r.offset.height)
     }
 
+    /// Whether an area runs across x (`AreaMark(xStart:xEnd:y:)`) rather than up from x. Bands of
+    /// the two orientations never join one path, so neither drops the other's records.
+    private static func isBandAcrossX(_ r: _MarkRecord) -> Bool {
+        r.kind == .area && r.x == nil && r.y != nil && (r.xStart != nil || r.xEnd != nil)
+    }
+
     /// A line or area through a series' records, in data order.
     private func paintPath(_ members: [Int], kind: _MarkKind, geometry: _ChartGeometry) -> CGRect? {
         let plot = geometry.plot
@@ -720,7 +726,7 @@ struct _ChartPainter {
         var lows: [CGPoint] = []
         // A band across x (`AreaMark(xStart:xEnd:y:)`): the edge runs down the y values, filled
         // back to each start (or to zero).
-        let acrossX = kind == .area && first.x == nil && first.y != nil && (first.xStart != nil || first.xEnd != nil)
+        let acrossX = Self.isBandAcrossX(first)
         for r in records where acrossX {
             guard let yv = r.y, let y = geometry.y(model, yv), let x = (r.xEnd ?? r.x).flatMap({ geometry.x(model, $0) }) else { continue }
             points.append(CGPoint(x: x + r.offset.width, y: y + r.offset.height))
