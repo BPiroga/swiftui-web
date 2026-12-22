@@ -30,7 +30,7 @@ extension EnvironmentValues {
 
 /// The level a test drives through the environment.
 @Observable
-private final class LevelModel {
+final class LevelModel {
     var level = 2
 }
 
