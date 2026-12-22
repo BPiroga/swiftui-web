@@ -283,7 +283,8 @@ public final class UIGraphicsRecordingContext {
 
     func clip(to path: Path, evenOdd: Bool) {
         if let bitmapMemory {
-            state.memoryClip = bitmapMemory.clipMask(path.applying(state.ctm), evenOdd: evenOdd, within: state.memoryClip)
+            state.memoryClip = bitmapMemory.clipMask(path.applying(state.ctm).flattenedPolygons(), evenOdd: evenOdd,
+                                                     within: state.memoryClip)
         }
         commands.append(.save)
         commands.append(.clipPath(path.applying(state.ctm), eoFill: evenOdd))
@@ -353,6 +354,10 @@ public final class UIGraphicsRecordingContext {
         guard !path.isEmpty else { return }
         let color = state.fill.multiplyingAlpha(by: Double(state.alpha * alpha))
         let absolute = path.applying(state.ctm)
+        if let bitmapMemory {
+            bitmapMemory.fill(absolute.flattenedPolygons(), evenOdd: evenOdd, color: color, clip: state.memoryClip)
+            return
+        }
         withBlend(absolute.boundingRect) { commands.append(.fillPath(absolute, color, eoFill: evenOdd)) }
     }
 
@@ -366,6 +371,12 @@ public final class UIGraphicsRecordingContext {
         scaled.dash = style.dash.map { $0 * magnitude }
         scaled.dashPhase = style.dashPhase * magnitude
         let absolute = path.applying(state.ctm)
+        if let bitmapMemory {
+            // The stroke's outline, filled by the nonzero rule (its own windings overlap).
+            bitmapMemory.fill(absolute.strokedPath(scaled).flattenedPolygons(), evenOdd: false, color: color,
+                              clip: state.memoryClip)
+            return
+        }
         let reach = scaled.lineWidth * max(1, scaled.miterLimit / 2)
         withBlend(absolute.boundingRect.insetBy(dx: -reach, dy: -reach)) { commands.append(.strokePath(absolute, style: scaled, color)) }
     }
