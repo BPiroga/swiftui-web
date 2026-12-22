@@ -200,6 +200,11 @@ public struct _PersistedProperty: @unchecked Sendable {
     public let related: ((any PersistentModel) -> [any PersistentModel])?
     /// Replaces a relationship's models without touching inverses (the context keeps those).
     public let setRelated: ((any PersistentModel, [any PersistentModel]) -> Void)?
+    /// The model's own key path to the property (`@Model` adds it): history's updated
+    /// attributes and a tombstone's subscript name properties by it.
+    public var _keyPath: AnyKeyPath?
+    /// The same key path as `_SendableKeyPath<Model>`, which history hands out.
+    var _sendableKeyPath: Any?
 
     public init(name: String, kind: Kind, isUnique: Bool = false, relatedEntity: String? = nil, inverse: String? = nil,
                 read: @escaping (any PersistentModel) -> _StoredValue,
@@ -209,6 +214,21 @@ public struct _PersistedProperty: @unchecked Sendable {
         self.name = name; self.kind = kind; self.isUnique = isUnique; self.relatedEntity = relatedEntity; self.inverse = inverse
         self.read = read; self.write = write; self.related = related; self.setRelated = setRelated
     }
+}
+
+extension _PersistedProperty {
+    /// The entry with the model's key path to the property (`@Model` writes one for each).
+    public func _attribute<M: PersistentModel>(_ model: M.Type, _ keyPath: PartialKeyPath<M> & Sendable) -> _PersistedProperty {
+        var entry = self
+        entry._keyPath = keyPath
+        entry._sendableKeyPath = _SendableKeyPath<M>(path: keyPath)
+        return entry
+    }
+}
+
+/// A model's key path to one of its properties, kept beside the property's entry.
+struct _SendableKeyPath<M: PersistentModel>: @unchecked Sendable {
+    let path: PartialKeyPath<M> & Sendable
 }
 
 /// The property table's entry for a property whose kind its spelling does not tell (`@Model`
@@ -587,6 +607,8 @@ extension SortDescriptor: Hashable {
 public final class ModelContext: @unchecked Sendable {
     public let container: ModelContainer
     public var autosaveEnabled = true
+    /// The name the context's saves record in the store's history (`HistoryTransaction.author`).
+    public var author: String?
     /// Models the context holds, by identifier, in insertion order.
     private var models: [PersistentIdentifier: any PersistentModel] = [:]
     private var order: [PersistentIdentifier] = []
@@ -798,6 +820,7 @@ public final class ModelContext: @unchecked Sendable {
             container.store.put(model)
         }
         try container.store.flush()   // a refused write leaves the changes pending
+        container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
         container.store.didSave(by: self)
@@ -902,6 +925,8 @@ public final class _ModelStore: @unchecked Sendable {
     /// Counts the store's writes; a context whose last sync saw this generation is current.
     private(set) var generation = 0
     private var counters: [String: Int] = [:]
+    /// What the saves changed (`HistoryTransaction`), kept while the container is open.
+    let historyState = _HistoryState()
     init(name: String, schema: Schema, inMemory: Bool) throws {
         self.name = name
         self.schema = schema
@@ -933,15 +958,24 @@ public final class _ModelStore: @unchecked Sendable {
     func put(_ model: any PersistentModel) {
         var values: [String: _StoredValue] = [:]
         for property in type(of: model)._persistedProperties { values[property.name] = property.read(model) }
-        if rows[model._storage.identifier] != values { rows[model._storage.identifier] = values; generation += 1 }
+        let previous = rows[model._storage.identifier]
+        if previous != values {
+            rows[model._storage.identifier] = values
+            generation += 1
+            recordChange(of: type(of: model), model._storage.identifier, from: previous, to: values)
+        }
     }
 
     func remove(_ identifier: PersistentIdentifier) {
-        if rows.removeValue(forKey: identifier) != nil { generation += 1 }
+        if let previous = rows.removeValue(forKey: identifier) {
+            generation += 1
+            if let type = schema.entity(named: identifier.entityName) { recordDelete(of: type, identifier, values: previous) }
+        }
     }
 
     func eraseAll() throws {
         rows.removeAll(); counters.removeAll()
+        clearHistory()
         generation += 1
         try flush()
     }
