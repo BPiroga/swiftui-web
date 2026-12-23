@@ -67,10 +67,12 @@ public struct ScrollViewProxy: Sendable {
     /// Scans all scroll views contained by the proxy, then those containing it, for the first
     /// with a child view with identifier `id`, and then scrolls to that view. Without an anchor the view is scrolled
     /// into view with the smallest possible offset change; with one, the anchor of the view is
-    /// aligned with the same anchor of the scroll view's visible area.
+    /// aligned with the same anchor of the scroll view's visible area. A call without an anchor
+    /// inside a transaction that sets `scrollTargetAnchor` uses that anchor.
     @MainActor
     public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) {
         guard let reader else { return }
+        let anchor = anchor ?? Transaction._current?.scrollTargetAnchor
         let key = AnyHashable(id)
         for target in reader.descendants(where: { $0 is _ScrollTarget }) {
             if (target as! _ScrollTarget).scrollTo(id: key, anchor: anchor) { return }

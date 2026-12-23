@@ -23,6 +23,28 @@ private struct AnchoredRows: View {
     }
 }
 
+@MainActor
+private final class ProxyHolder {
+    var proxy: ScrollViewProxy?
+}
+
+/// The same rows driven through a ScrollViewReader's proxy instead of a binding.
+private struct ReaderRows: View {
+    let holder: ProxyHolder
+    var body: some View {
+        ScrollViewReader { proxy in
+            let _ = { holder.proxy = proxy }()
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(0..<30, id: \.self) { index in
+                        Color.blue.frame(width: 100, height: 20)._probe("row\(index)").id(index)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Suite @MainActor struct ScrollTargetAnchorTests {
     private let size = CGSize(width: 300, height: 200)
 
@@ -41,5 +63,26 @@ private struct AnchoredRows: View {
         model.id = 27
         runtime.layout(in: size)
         #expect(runtime.probeFrames["row27"]?.minY == 140)
+    }
+
+    private func scrolled(_ scroll: (ScrollViewProxy) -> Void) -> CGRect? {
+        let holder = ProxyHolder()
+        let runtime = Runtime()
+        runtime.mount(ReaderRows(holder: holder))
+        runtime.layout(in: size)
+        guard let proxy = holder.proxy else { return nil }
+        scroll(proxy)
+        runtime.layout(in: size)
+        return runtime.probeFrames["row20"]
+    }
+
+    @Test func aTransactionAnchorAlignsAProxyScroll() {
+        // Unanchored, row 20 scrolls the least distance: its bottom meets the viewport's.
+        #expect(scrolled { $0.scrollTo(20) }?.minY == 180)
+        // The transaction's anchor aligns it to the top, like an explicit anchor does.
+        #expect(scrolled { proxy in withTransaction(\.scrollTargetAnchor, .top) { proxy.scrollTo(20) } }?.minY == 0)
+        #expect(scrolled { $0.scrollTo(20, anchor: .top) }?.minY == 0)
+        // An explicit anchor wins over the transaction's.
+        #expect(scrolled { proxy in withTransaction(\.scrollTargetAnchor, .top) { proxy.scrollTo(20, anchor: .bottom) } }?.minY == 180)
     }
 }
