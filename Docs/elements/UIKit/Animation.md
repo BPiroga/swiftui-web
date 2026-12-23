@@ -8,7 +8,9 @@
 
 `UIView.animate(withDuration:animations:)`, `animate(withDuration:delay:options:animations:completion:)`,
 `animate(withDuration:delay:usingSpringWithDamping:initialSpringVelocity:options:animations:completion:)`,
-`transition(with:duration:options:animations:completion:)` (the changes apply at once; the
+`transition(with:duration:options:animations:completion:)` and
+`transition(from:to:duration:options:completion:)` (a cross dissolve fades a picture of the
+view's old look out over the new one; the flips and curls apply the changes at once; the
 completion runs after the duration), `performWithoutAnimation`, `setAnimationsEnabled`,
 `areAnimationsEnabled`. The `curveEaseInOut` (default), `curveEaseIn`, `curveEaseOut` and
 `curveLinear` options; `repeat` (the group cycles until its layers' animations are removed),
@@ -33,7 +35,7 @@ end of the duration (ζ = damping, ω = 6.9 / ζ, the initial velocity as UIKit 
 Without `beginFromCurrentState` a new block on a running property starts from the model's
 value, as UIKit's does. Open: `layoutIfNeeded` inside a block animating Auto Layout changes
 (it does: the constraint pass sets frames inside the block), hit testing during an animation
-(the model's frame), the transition options' flips and cross-dissolves.
+(the model's frame), the transition options' flips and curls.
 
 ## Core Animation (2026-09-11)
 

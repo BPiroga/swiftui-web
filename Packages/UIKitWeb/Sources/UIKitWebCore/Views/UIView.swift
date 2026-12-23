@@ -912,8 +912,8 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         public static let curveEaseIn = AnimationOptions(rawValue: 1 << 16)
         public static let curveEaseOut = AnimationOptions(rawValue: 2 << 16)
         public static let curveLinear = AnimationOptions(rawValue: 3 << 16)
-        // The transitions `transition(with:duration:options:...)` takes; here each applies its
-        // changes at once (Kingfisher's image transitions name the flips).
+        // The transitions `transition(with:duration:options:...)` takes: the cross dissolve fades,
+        // the flips and curls apply their changes at once (Kingfisher's image transitions name the flips).
         public static let transitionNone = AnimationOptions(rawValue: 0 << 20)
         public static let transitionFlipFromLeft = AnimationOptions(rawValue: 1 << 20)
         public static let transitionFlipFromRight = AnimationOptions(rawValue: 2 << 20)
@@ -960,12 +960,72 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
         run(duration: duration, delay: delay, curve: .spring(damping: damping, velocity: Double(velocity)), options: options, animations: animations, completion: completion)
     }
 
-    /// A transition (cross dissolve, flips): the changes apply at once; `completion` runs when
-    /// the duration has passed.
+    /// A transition. A cross dissolve fades a picture of the view as it was out over the view as
+    /// the changes leave it; the flips and curls apply their changes at once. `completion` runs
+    /// when the duration has passed.
     open class func transition(with view: UIView, duration: Double, options: AnimationOptions = [], animations: (() -> Void)?, completion: ((Bool) -> Void)? = nil) {
+        let dissolve = crossDissolve(over: view, duration: duration, options: options)
         animations?()
-        if let completion {
+        if let dissolve {
+            // Laid inside the view, the picture stays above the subviews the changes added.
+            if dissolve.superview === view { view.bringSubviewToFront(dissolve) }
+            fadeOut(dissolve, duration: duration, options: options, completion: completion)
+        } else if let completion {
             if duration > 0 { UIKitScene.shared.schedule(after: duration) { completion(true) } } else { completion(true) }
+        }
+    }
+
+    /// Swaps `fromView` for `toView` in `fromView`'s superview (or, with
+    /// `.showHideTransitionViews`, hides one and shows the other), with the transition
+    /// `transition(with:)` gives the superview.
+    open class func transition(from fromView: UIView, to toView: UIView, duration: Double, options: AnimationOptions = [], completion: ((Bool) -> Void)? = nil) {
+        let swap = {
+            if options.contains(.showHideTransitionViews) {
+                fromView.isHidden = true
+                toView.isHidden = false
+            } else if let parent = fromView.superview {
+                if toView.superview !== parent { parent.insertSubview(toView, aboveSubview: fromView) }
+                fromView.removeFromSuperview()
+            }
+        }
+        guard let parent = fromView.superview ?? toView.superview else {
+            swap()
+            completion?(true)
+            return
+        }
+        transition(with: parent, duration: duration, options: options, animations: swap, completion: completion)
+    }
+
+    /// The transition kind `options` names (bits 20 to 22).
+    static func transitionKind(_ options: AnimationOptions) -> UInt { (options.rawValue >> 20) & 7 }
+
+    /// The picture a cross dissolve fades out: the view as it shows now, laid over it (above it in
+    /// its superview, so the changes' new subviews stay below), or nil when nothing dissolves.
+    private class func crossDissolve(over view: UIView, duration: Double, options: AnimationOptions) -> UIImageView? {
+        guard transitionKind(options) == transitionKind(.transitionCrossDissolve), duration > 0, areAnimationsEnabled,
+              !UIViewAnimationContext.disabled, view.bounds.width > 0, view.bounds.height > 0 else { return nil }
+        let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+        }
+        let overlay = UIImageView(image: picture)
+        overlay.isUserInteractionEnabled = false
+        if let parent = view.superview, view.transform.isIdentity {
+            overlay.frame = view.frame
+            parent.insertSubview(overlay, aboveSubview: view)
+        } else {
+            overlay.frame = view.bounds
+            view.addSubview(overlay)
+        }
+        return overlay
+    }
+
+    /// Fades the cross dissolve's picture out over `duration` with the options' curve, then takes
+    /// it away and runs `completion`.
+    private class func fadeOut(_ overlay: UIImageView, duration: Double, options: AnimationOptions, completion: ((Bool) -> Void)?) {
+        let curve = AnimationOptions(rawValue: options.rawValue & (3 << 16))
+        animate(withDuration: duration, delay: 0, options: curve, animations: { overlay.alpha = 0 }) { finished in
+            overlay.removeFromSuperview()
+            completion?(finished)
         }
     }
 

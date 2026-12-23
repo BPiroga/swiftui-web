@@ -2286,9 +2286,9 @@
       "framework": "UIKit",
       "entries": [
         {
-          "api": "UIView.animate (durations, delays, curves, springs, options, transition(with:), performWithoutAnimation)",
+          "api": "UIView.animate (durations, delays, curves, springs, options, transition(with:), transition(from:to:), performWithoutAnimation)",
           "status": "partial",
-          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); open: the transition options' flips and cross-dissolves; every AnimationOptions value UIKit names, the flips and curls among them, which transition(with:) applies at once as it does the cross dissolve (2026-11-24)",
+          "notes": "Frame, alpha, background and transform changes tween on the scene's clock with completions after the duration; a hosted tree's animations run on its host's clock; repeat, autoreverse and beginFromCurrentState honoured; animate(springDuration:bounce:initialSpringVelocity:delay:options:animations:completion:) springs with a damping ratio of 1 − bounce (swift-navigation, 2026-11-15); transition(with:) and transition(from:to:) cross-dissolve, fading a picture of the old look over the new (2026-12-23); every AnimationOptions value UIKit names; open: the flips and curls, which apply their changes at once",
           "noFixture": "Motion is not a still: AnimationTests and RepresentableTests hold the curves on the headless clock; the table batch-update goldens hold the end states."
         },
         {
