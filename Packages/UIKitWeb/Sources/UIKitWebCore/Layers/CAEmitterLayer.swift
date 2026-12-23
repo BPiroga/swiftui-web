@@ -300,8 +300,26 @@ open class CAEmitterLayer: CALayer {
             let alpha = Double(min(1, particle.color.a))
             if alpha < 1 { list.append(.beginGroup(opacity: alpha)) }
             list.append(.save)
-            list.append(.concat(CGAffineTransform(translationX: center.x, y: center.y).rotated(by: particle.angle)))
-            for command in image._commands(in: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)) { list.append(command) }
+            let transform = CGAffineTransform(translationX: center.x, y: center.y).rotated(by: particle.angle)
+            list.append(.concat(transform))
+            let local = CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+            let drawing = image._commands(in: local)
+            let tint = Self.tint(particle.color)
+            if let tint {
+                // Core Animation multiplies the image's colours by the particle's: the image, a
+                // multiply fill of the colour over it, shown through the image's own alpha.
+                let bounds = local.applying(transform)
+                list.append(.beginMask(bounds: bounds))
+                for command in drawing { list.append(command) }
+                list.append(.beginMasked)
+                for command in drawing { list.append(command) }
+                list.append(.beginBlend(.multiply, bounds: bounds))
+                list.append(.fillRect(local, tint))
+                list.append(.endGroup)
+                list.append(.endGroup)
+            } else {
+                for command in drawing { list.append(command) }
+            }
             list.append(.restore)
             if alpha < 1 { list.append(.endGroup) }
             #else
@@ -309,6 +327,16 @@ open class CAEmitterLayer: CALayer {
             #endif
         }
         if renderMode == .additive { list.append(.endGroup) }
+    }
+}
+
+extension CAEmitterLayer {
+    /// The colour a particle multiplies its image by, or nil for white (the image as it is).
+    static func tint(_ color: (r: Float, g: Float, b: Float, a: Float)) -> RGBA? {
+        func clamped(_ value: Float) -> Double { Double(min(1, max(0, value))) }
+        let r = clamped(color.r), g = clamped(color.g), b = clamped(color.b)
+        guard r < 1 || g < 1 || b < 1 else { return nil }
+        return RGBA(red: r, green: g, blue: b, alpha: 1)
     }
 }
 

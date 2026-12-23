@@ -2308,7 +2308,7 @@
         {
           "api": "CAEmitterLayer / CAEmitterCell",
           "status": "partial",
-          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); open: a particle's own emitterCells, the colour tint of the contents, emissionLatitude and the third dimension, cell timing (beginTime, duration)",
+          "notes": "Particles born at each cell's birth rate from the emitter's point, line, rectangle or circle (its outline or inside), moving at their velocity under the cell's acceleration, scaling, fading, recolouring and spinning at the cell's speeds until their lifetime ends, every value varied by its range from the layer's seed, the layer's multipliers applied; drawn as the cell's contents image at the particle's scale, angle and alpha on the scene's clock (2026-11-24); the contents tinted by the particle's colour, multiplied through the image's alpha (2026-12-23); open: a particle's own emitterCells, emissionLatitude and the third dimension, cell timing (beginTime, duration)",
           "noFixture": "Motion is not a still: ScrollGuidesEmitterTests holds the particles' births, paths and retirement on the headless clock."
         },
         {

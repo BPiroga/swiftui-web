@@ -189,4 +189,38 @@ import WebGraphics
             #expect(abs(distance - 50) < 0.01)
         }
     }
+
+    /// A particle's colour multiplies its image: white leaves it, any other colour tints it
+    /// through the image's own alpha.
+    @Test func particleColoursTintTheirImages() {
+        #expect(CAEmitterLayer.tint((r: 1, g: 1, b: 1, a: 0.5)) == nil)
+        #expect(CAEmitterLayer.tint((r: 1.2, g: 1, b: 1, a: 1)) == nil)
+        #expect(CAEmitterLayer.tint((r: 1, g: 0.5, b: -1, a: 1)) == RGBA(red: 1, green: 0.5, blue: 0, alpha: 1))
+        #if !canImport(CoreGraphics) || os(WASI)
+        func blends(_ colour: CGColor) -> Int {
+            let window = window()
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            let layer = CAEmitterLayer()
+            layer.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+            layer.emitterPosition = CGPoint(x: 50, y: 50)
+            let cell = CAEmitterCell()
+            cell.birthRate = 4
+            cell.lifetime = 10
+            cell.contents = image.cgImage
+            cell.color = colour
+            layer.emitterCells = [cell]
+            window.layer.addSublayer(layer)
+            layer.step(1)
+            UIKitScene.shared.layout(in: CGSize(width: 320, height: 480))
+            return UIKitScene.shared.render(scale: 2, background: false).commands.filter {
+                if case .beginBlend(.multiply, _) = $0 { return true } else { return false }
+            }.count
+        }
+        #expect(blends(CGColor(red: 1, green: 1, blue: 1, alpha: 1)) == 0)
+        #expect(blends(CGColor(red: 1, green: 0, blue: 0, alpha: 1)) == 4)
+        #endif
+    }
 }
