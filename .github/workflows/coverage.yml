@@ -3,7 +3,10 @@ name: Coverage
 # against SwiftUIWeb's, and the corpus of open-source apps built for wasm with every error
 # classified. The report is the job summary and the `coverage-report` artifact.
 on:
+  # Main only: a branch that changes these files would otherwise queue a laptop run on every
+  # push. Dispatch the workflow on a branch to try it there.
   push:
+    branches: [main]
     paths: ["Tools/Coverage/**", ".github/workflows/coverage.yml"]
   workflow_dispatch:
     inputs:

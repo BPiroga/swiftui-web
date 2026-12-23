@@ -30,25 +30,18 @@ on:
       - Apps/**
       - Playwright/2048-probe.mjs
       - .github/workflows/landing.yml
+  # A pull request builds the page only when it changes the page itself. The deploy job is not a
+  # required check, and each build holds the laptop's laptop-ci runner for about 20 minutes, so a
+  # change elsewhere (Sources, Packages, Apps) waits for main's push, whose deploy checks the
+  # budgets (Gallery, Progress) and publishes.
   pull_request:
     paths:
       - Examples/Landing/**
       - Examples/Gallery/**
       - Examples/Progress/**
-      - Fixtures/**
-      - Sources/**
-      - Packages/**
-      - Package.swift
-      - Package.resolved
-      - Docs/support.json
       - scripts/build-landing.sh
-      - scripts/build-wasm.sh
       - scripts/deploy-landing.sh
-      - scripts/gen-progress.py
-      - Docs/todo.json
       - scripts/assets.py
-      - Apps/**
-      - Playwright/2048-probe.mjs
       - .github/workflows/landing.yml
   workflow_dispatch:
 concurrency:

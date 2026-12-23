@@ -5,7 +5,10 @@
 # previous commit (what the last merge added). The bundles' brotli sizes go to the log too.
 name: Size compare
 on:
+  # Main only: a branch that changes these files would otherwise queue a laptop run on every
+  # push. Dispatch the workflow on a branch to try it there.
   push:
+    branches: [main]
     paths: ['Tools/Size/map-diff.py', '.github/workflows/size-compare.yml']
   workflow_dispatch:
     inputs:
