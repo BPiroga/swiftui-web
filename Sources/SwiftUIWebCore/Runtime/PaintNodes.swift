@@ -13,11 +13,18 @@ package final class ShapeNode<V: _ShapePainting>: LeafNode<V> {
     }
 }
 
+/// A modifier whose background or overlay views paint beside its content.
+@MainActor
+package protocol _LayerHosting: AnyObject {
+    /// The layer views among `node`'s painted children (`node` is the modifier or its proxy).
+    func layerNodes(under node: ViewNode) -> [ViewNode]
+}
+
 /// Background / overlay: a second subtree laid out against the content's size. When the content
 /// is a list, every element gets its own layer instance (`Group { A; B }.background(...)` draws
 /// two backgrounds), created when the element is first placed and dropped when it goes away.
 @MainActor
-package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: View>: UnaryLayoutModifierNode<Content, Modifier> {
+package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: View>: UnaryLayoutModifierNode<Content, Modifier>, _LayerHosting {
     private struct Slot {
         weak var target: ViewNode?
         let layer: TypedNode<Layer>
@@ -111,6 +118,12 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
         guard mode != .mask, !own.isEmpty else { return own }
         let layerNodes = layer(for: target).layoutChildren
         return mode == .background ? layerNodes + own : own + layerNodes
+    }
+
+    package func layerNodes(under node: ViewNode) -> [ViewNode] {
+        guard mode != .mask else { return [] }
+        if let proxy = node as? LayoutModifierProxy { return layer(for: proxy.target).layoutChildren }
+        return targets.flatMap { layer(for: $0).layoutChildren }
     }
 
     override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
