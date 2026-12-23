@@ -136,6 +136,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
                                    write: { model, value, _ in if let decoded = \(property.type)._fromStoredValue(value) { (model as! \(name))._\(property.name) = decoded } })
                 """)
             }
+            // The model's key path to the property: history names updated attributes by it.
+            entries[entries.count - 1] += "._attribute(\(name).self, \\\(name).\(property.name))"
         }
         // `_make`: a bare instance (no initializer runs), attributes written from the stored values.
         var makeBody = properties.filter { !$0.isRelationship && !$0.isInferred }.map { property in
