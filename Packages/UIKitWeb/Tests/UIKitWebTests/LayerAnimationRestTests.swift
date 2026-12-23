@@ -237,9 +237,10 @@ import UIKit
     }
 
     private func presentedPoint(_ layer: CALayer) -> CGPoint { layer.presented(.position, model: .point(layer.position)).point }
-    private func presentedTurn(_ layer: CALayer) -> Double {
+    /// The presented rotation as its cosine and sine (the transform's a and b).
+    private func presentedTurn(_ layer: CALayer) -> (cos: Double, sin: Double) {
         let t = layer.presented(.transform, model: .transform(layer.transform.affine)).transform
-        return atan2(Double(t.b), Double(t.a))
+        return (Double(t.a), Double(t.b))
     }
     private func near(_ a: CGPoint, _ b: CGPoint) -> Bool { abs(a.x - b.x) < 0.5 && abs(a.y - b.y) < 0.5 }
 
@@ -263,10 +264,10 @@ import UIKit
         layer.add(along, forKey: "along")
         _ = scene.advanceFrame(elapsed: 0.25)
         #expect(near(presentedPoint(layer), CGPoint(x: 50, y: 0)), "\(presentedPoint(layer))")
-        #expect(abs(presentedTurn(layer)) < 0.01)
+        #expect(abs(presentedTurn(layer).sin) < 0.01 && abs(presentedTurn(layer).cos - 1) < 0.01)
         _ = scene.advanceFrame(elapsed: 0.5)   // 0.75: half way down the second segment
         #expect(near(presentedPoint(layer), CGPoint(x: 100, y: 150)), "\(presentedPoint(layer))")
-        #expect(abs(presentedTurn(layer) - .pi / 2) < 0.01, "\(presentedTurn(layer))")
+        #expect(abs(presentedTurn(layer).sin - 1) < 0.01 && abs(presentedTurn(layer).cos) < 0.01, "\(presentedTurn(layer))")
         layer.removeAllAnimations()
 
         // Paced: 100 then 300 points, so half the time is 200 points in, 100 down the second.

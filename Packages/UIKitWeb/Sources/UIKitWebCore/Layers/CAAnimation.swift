@@ -227,13 +227,19 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             let step: Double
             switch (values[index - 1], values[index]) {
             case (.scalar(let a), .scalar(let b)): step = abs(b - a)
-            case (.point(let a), .point(let b)): step = Double(hypot(b.x - a.x, b.y - a.y))
+            case (.point(let a), .point(let b)): step = distance(a, b)
             default: return nil
             }
             lengths.append(lengths[index - 1] + step)
         }
         guard let total = lengths.last, total > 0 else { return nil }
         return lengths.map { $0 / total }
+    }
+
+    /// The straight-line distance between two points.
+    static func distance(_ a: CGPoint, _ b: CGPoint) -> Double {
+        let dx = Double(b.x - a.x), dy = Double(b.y - a.y)
+        return (dx * dx + dy * dy).squareRoot()
     }
 
     /// A sample along a keyframe path: when it is reached, where, and the path's direction there.
@@ -282,7 +288,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
         }
         guard !segments.isEmpty else { return nil }
         func length(_ points: [CGPoint]) -> Double {
-            zip(points, points.dropFirst()).reduce(0) { $0 + Double(hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y)) }
+            zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) }
         }
         let total = segments.reduce(0) { $0 + length($1) }
         // The time each segment starts and ends.
@@ -301,7 +307,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
             let segmentLength = length(segment)
             var walked = 0.0
             for (step, point) in segment.enumerated() {
-                if step > 0 { walked += Double(hypot(point.x - segment[step - 1].x, point.y - segment[step - 1].y)) }
+                if step > 0 { walked += distance(segment[step - 1], point) }
                 // A segment's start repeats the previous one's end at the same time, with the new
                 // direction, so a turn at a corner is sudden as Core Animation's is.
                 // Within a segment: by length when paced, else along the curve's parameter.
@@ -309,7 +315,7 @@ open class CAKeyframeAnimation: CAPropertyAnimation {
                 let ahead = step + 1 < segment.count ? segment[step + 1] : point
                 let behind = step > 0 ? segment[step - 1] : point
                 let direction = ahead != point ? (point, ahead) : (behind, point)
-                let angle = atan2(Double(direction.1.y - direction.0.y), Double(direction.1.x - direction.0.x))
+                let angle = Double(_atan2(direction.1.y - direction.0.y, direction.1.x - direction.0.x))
                 samples.append(PathSample(time: t0 + (t1 - t0) * fraction, point: point, angle: angle))
             }
         }
