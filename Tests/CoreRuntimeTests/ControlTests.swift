@@ -117,6 +117,21 @@ import SwiftUIWebHeadless
         #expect(increments == 0)
     }
 
+    /// A stepper is adjustable: the host's increment and decrement (assistive technology, or
+    /// the arrow keys on the focused stepper) step it within its bounds.
+    @Test func stepperStepsThroughItsAdjustableAction() throws {
+        let box = _IntBox(4)
+        let r = runtime(Stepper("Count", value: Binding(get: { box.value }, set: { box.value = $0 }), in: 0...5))
+        let stepper = try #require(r.semanticsTree().first { $0.role == .stepper })
+        #expect(stepper.isAdjustable)
+        r.adjust(semanticsIdentifier: stepper.identifier, increment: true)
+        r.adjust(semanticsIdentifier: stepper.identifier, increment: true)
+        #expect(box.value == 5)
+        r.focus(semanticsIdentifier: stepper.identifier)
+        #expect(r.keyDown(KeyEvent(key: .downArrow)))
+        #expect(box.value == 4)
+    }
+
     /// sw-slider-stepper: a stepper steps on the press itself (NSStepper), reports its editing
     /// state, and held repeats after half a second, ten times a second, until released.
     @Test func stepperHoldRepeats() {
