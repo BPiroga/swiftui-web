@@ -166,7 +166,10 @@ open class UIView: UIResponder, UITraitEnvironment, UITraitChangeObservable {
     public var traitChangeObservers: [TraitChangeObserver] = []
     open var tag = 0
     open var accessibilityIdentifier: String?
-    open var semanticContentAttribute: UISemanticContentAttribute = .unspecified
+    /// A forced direction lays the view out again: its leading and trailing edges move.
+    open var semanticContentAttribute: UISemanticContentAttribute = .unspecified {
+        didSet { if semanticContentAttribute != oldValue { setNeedsLayout(); superview?.setNeedsLayout() } }
+    }
     open var preservesSuperviewLayoutMargins = false
     open var insetsLayoutMarginsFromSafeArea = true
     open var layoutMargins = UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8) { didSet { hasExplicitLayoutMargins = true; setNeedsLayout() } }

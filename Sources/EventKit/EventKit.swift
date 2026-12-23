@@ -129,7 +129,7 @@ public enum EKCalendarType: Int, Sendable {
 
 /// An account that holds calendars (iCloud, Exchange, the device). A page reaches none, so the
 /// store lists no sources; an app reads the source of a calendar it was given.
-public final class EKSource: @unchecked Sendable {
+public final class EKSource: EKObject, @unchecked Sendable {
     public let sourceIdentifier: String
     public let title: String
     public let sourceType: EKSourceType
@@ -138,13 +138,14 @@ public final class EKSource: @unchecked Sendable {
         self.title = title
         self.sourceType = sourceType
         sourceIdentifier = UUID().uuidString
+        super.init()
     }
     /// The source's calendars of a type: none a page can reach.
     public func calendars(for entityType: EKEntityType) -> Set<EKCalendar> { [] }
 }
 
 /// A calendar: a named collection of events.
-public final class EKCalendar: @unchecked Sendable, Hashable {
+public final class EKCalendar: EKObject, @unchecked Sendable {
     public var title: String
     public let calendarIdentifier: String
     /// The entity types the calendar holds, as a set: events, reminders or both.
@@ -165,15 +166,14 @@ public final class EKCalendar: @unchecked Sendable, Hashable {
         self.title = title
         allowedEntityType = entityType
         calendarIdentifier = UUID().uuidString
+        super.init()
     }
 
     /// A new calendar for entities of a type in `eventStore`, in no source until one is set.
     public convenience init(for entityType: EKEntityType, eventStore: EKEventStore) {
         self.init(title: "", entityType: entityType)
     }
-
-    public static func == (lhs: EKCalendar, rhs: EKCalendar) -> Bool { lhs === rhs }
-    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+    // Equal only to itself, and hashed by identity, as an object (EKObject's NSObject).
 }
 
 /// How often a recurring event repeats.

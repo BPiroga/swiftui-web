@@ -146,7 +146,9 @@ extension VectorizedChartContent {
         let label = value.label
         return _vectorized { element, record in
             record.seriesLabel = label
-            record.series = value.plottable(element).plotValue.label
+            let plotted = value.plottable(element).plotValue
+            record.series = plotted.seriesName
+            record.seriesValue = plotted
         }
     }
 
@@ -170,7 +172,7 @@ extension VectorizedChartContent {
 
     /// Dodges marks that share a band by their element's category.
     public func position(by value: PlottableProjection<DataElement, some Plottable>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some VectorizedChartContent<DataElement> {
-        _vectorized { element, record in record.dodge = value.plottable(element).plotValue.label }
+        _vectorized { element, record in record.dodge = value.plottable(element).plotValue.seriesName }
     }
 
     public func symbol(by value: PlottableProjection<DataElement, some Plottable>) -> some VectorizedChartContent<DataElement> {

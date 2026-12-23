@@ -27,6 +27,9 @@ package protocol _PlatformViewTree: AnyObject {
     /// Lays the tree out in `size`, with `safeAreaInsets` as the part of it under the host's
     /// bars and insets, in the host's `environment` (the traits the tree resolves against).
     func layout(size: CGSize, safeAreaInsets: EdgeInsets, environment: EnvironmentValues)
+    /// Gives the tree the traits of the host's `environment` before the representable's update
+    /// runs, so the update reads the traits of the environment it is given.
+    func applyTraits(environment: EnvironmentValues)
     /// The first and last text baselines of the content laid out in `size`, from its top.
     func baselines(in size: CGSize) -> (first: CGFloat, last: CGFloat)
     /// Paints the tree; `context.origin` is the tree's origin in absolute coordinates.
@@ -191,6 +194,7 @@ package final class _PlatformViewHostNode<V: View>: LeafNode<V>, _Interactive, _
     private func pushContent() {
         var transaction = Transaction()
         transaction.animation = runtime.effectiveUpdateAnimation(for: self)
+        tree.applyTraits(environment: environment)
         _trackingObservation(for: self) { updateContent(view, environment, transaction) }
         updatedGeneration = environment.generation
     }
