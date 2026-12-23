@@ -64,6 +64,26 @@ import Charts
         #expect(abs((circle.records[50].x.flatMap(\.number) ?? 1)) < 0.01)
     }
 
+    /// Labels as Text and as resources (#973).
+    @Test func labelsTakeTextAndResources() throws {
+        let x = Text("Time")
+        let y = Text("Distance")
+        let line = model(LinePlot(x: x, y: y, domain: 0...1) { $0 })
+        #expect(line.records.first?.xLabel == "Time" && line.records.first?.yLabel == "Distance")
+        let area = model(AreaPlot(x: x, yStart: Text("Low"), yEnd: Text("High"), domain: 0...1) { (yStart: 0, yEnd: $0) })
+        #expect(area.records.first?.yLabel == "Low")
+        let tx = LocalizedStringResource("t")
+        let resource = model(LinePlot(x: LocalizedStringResource("Time"), y: LocalizedStringResource("Distance"), t: tx, domain: 0...1) { (x: $0, y: $0) })
+        #expect(resource.records.count == 201)
+        _ = model(AreaPlot(x: x, y: y, domain: 0...1) { $0 })
+    }
+
+    /// A typed Float step for axis values (#945).
+    @Test func strideTakesAFloatStep() {
+        let step: Float = 2.5
+        _ = AxisMarks(values: .stride(by: step))
+    }
+
     @Test func twoCurvesStaySeparateLines() {
         let both = model {
             LinePlot(x: "x", y: "y", domain: 0...1) { $0 }

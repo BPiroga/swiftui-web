@@ -450,6 +450,15 @@ public struct FunctionLinePlotContent: VectorizedChartContent {
 /// An area drawn from a function: under a curve, or between two.
 public typealias FunctionAreaPlotContent = FunctionLinePlotContent
 
+/// A resource's string, as `Text(_:)` shows it.
+private func _label(_ resource: LocalizedStringResource) -> String {
+    #if os(WASI) || os(Linux)
+    resource.description
+    #else
+    String(localized: resource)
+    #endif
+}
+
 /// Samples of `function` across a domain, at `count` intervals.
 private func _samples(_ range: ClosedRange<Double>, _ count: Int, _ point: (Double) -> (x: Double, y: Double, yEnd: Double?)) -> [(x: Double, y: Double, yEnd: Double?)] {
     let steps = Swift.max(count, 1)
@@ -478,6 +487,15 @@ extension LinePlot where Content == FunctionLinePlotContent {
         self.init(x: x.key, y: y.key, domain: domain, function: function)
     }
 
+    public init(x: Text, y: Text, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: x.resolvedString, y: y.resolvedString, domain: domain, function: function)
+    }
+
+    @_disfavoredOverload
+    public init(x: LocalizedStringResource, y: LocalizedStringResource, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: _label(x), y: _label(y), domain: domain, function: function)
+    }
+
     /// The parametric curve (x, y) = f(t), for t across the domain.
     public init<S1: StringProtocol, S2: StringProtocol, S3: StringProtocol>(x: S1, y: S2, t: S3, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
         content = _functionRecord(.line, x: String(x), y: String(y), domain: domain) { range, count in
@@ -487,6 +505,15 @@ extension LinePlot where Content == FunctionLinePlotContent {
 
     public init(x: LocalizedStringKey, y: LocalizedStringKey, t: LocalizedStringKey, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
         self.init(x: x.key, y: y.key, t: t.key, domain: domain, function: function)
+    }
+
+    public init(x: Text, y: Text, t: Text, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
+        self.init(x: x.resolvedString, y: y.resolvedString, t: t.resolvedString, domain: domain, function: function)
+    }
+
+    @_disfavoredOverload
+    public init(x: LocalizedStringResource, y: LocalizedStringResource, t: LocalizedStringResource, domain: ClosedRange<Double>, function: @escaping (Double) -> (x: Double, y: Double)) {
+        self.init(x: _label(x), y: _label(y), t: _label(t), domain: domain, function: function)
     }
 }
 
@@ -502,6 +529,15 @@ extension AreaPlot where Content == FunctionAreaPlotContent {
         self.init(x: x.key, y: y.key, domain: domain, function: function)
     }
 
+    public init(x: Text, y: Text, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: x.resolvedString, y: y.resolvedString, domain: domain, function: function)
+    }
+
+    @_disfavoredOverload
+    public init(x: LocalizedStringResource, y: LocalizedStringResource, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> Double) {
+        self.init(x: _label(x), y: _label(y), domain: domain, function: function)
+    }
+
     /// The area between two curves, (yStart, yEnd) = f(x).
     public init<S1: StringProtocol, S2: StringProtocol, S3: StringProtocol>(x: S1, yStart: S2, yEnd: S3, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
         content = _functionRecord(.area, x: String(x), y: String(yStart), domain: domain) { range, count in
@@ -511,5 +547,14 @@ extension AreaPlot where Content == FunctionAreaPlotContent {
 
     public init(x: LocalizedStringKey, yStart: LocalizedStringKey, yEnd: LocalizedStringKey, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
         self.init(x: x.key, yStart: yStart.key, yEnd: yEnd.key, domain: domain, function: function)
+    }
+
+    public init(x: Text, yStart: Text, yEnd: Text, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
+        self.init(x: x.resolvedString, yStart: yStart.resolvedString, yEnd: yEnd.resolvedString, domain: domain, function: function)
+    }
+
+    @_disfavoredOverload
+    public init(x: LocalizedStringResource, yStart: LocalizedStringResource, yEnd: LocalizedStringResource, domain: ClosedRange<Double>? = nil, function: @escaping (Double) -> (yStart: Double, yEnd: Double)) {
+        self.init(x: _label(x), yStart: _label(yStart), yEnd: _label(yEnd), domain: domain, function: function)
     }
 }
