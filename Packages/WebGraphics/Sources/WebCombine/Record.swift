@@ -77,3 +77,69 @@ public struct Record<Output, Failure: Error>: Publisher {
         }
     }
 }
+
+// MARK: Coding
+
+private enum _CompletionKeys: String, CodingKey { case success, error }
+private enum _RecordingKeys: String, CodingKey { case output, completion }
+private enum _RecordKeys: String, CodingKey { case recording }
+
+extension Subscribers.Completion: Encodable where Failure: Encodable {
+    /// Writes whether the publisher finished and, for a failure, its error.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: _CompletionKeys.self)
+        switch self {
+        case .finished:
+            try container.encode(true, forKey: .success)
+        case .failure(let error):
+            try container.encode(false, forKey: .success)
+            try container.encode(error, forKey: .error)
+        }
+    }
+}
+
+extension Subscribers.Completion: Decodable where Failure: Decodable {
+    /// Reads a completion written by `encode(to:)`.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: _CompletionKeys.self)
+        if try container.decode(Bool.self, forKey: .success) {
+            self = .finished
+        } else {
+            self = .failure(try container.decode(Failure.self, forKey: .error))
+        }
+    }
+}
+
+extension Record.Recording: Encodable where Output: Encodable, Failure: Encodable {
+    /// Writes the recorded outputs and the completion.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: _RecordingKeys.self)
+        try container.encode(output, forKey: .output)
+        try container.encode(completion, forKey: .completion)
+    }
+}
+
+extension Record.Recording: Decodable where Output: Decodable, Failure: Decodable {
+    /// Reads a finished recording: its outputs and its completion.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: _RecordingKeys.self)
+        self.init(output: try container.decode([Output].self, forKey: .output),
+                  completion: try container.decode(Subscribers.Completion<Failure>.self, forKey: .completion))
+    }
+}
+
+extension Record: Encodable where Output: Encodable, Failure: Encodable {
+    /// Writes the recording the publisher replays.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: _RecordKeys.self)
+        try container.encode(recording, forKey: .recording)
+    }
+}
+
+extension Record: Decodable where Output: Decodable, Failure: Decodable {
+    /// Reads a record publisher written by `encode(to:)`.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: _RecordKeys.self)
+        self.init(recording: try container.decode(Recording.self, forKey: .recording))
+    }
+}

@@ -388,6 +388,24 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         c2.cancel()
     }
 
+    /// `Record`, its recording and completions encode and decode when their types do (#931).
+    @Test func recordEncodesAndDecodes() throws {
+        let record = Record<Int, RecordReplayError>(output: [1, 2], completion: .failure(.unavailable))
+        let decoded = try JSONDecoder().decode(Record<Int, RecordReplayError>.self, from: try JSONEncoder().encode(record))
+        #expect(decoded.recording.output == [1, 2])
+        var failure: RecordReplayError?
+        var replayed: [Int] = []
+        let c = decoded.sink(receiveCompletion: { if case .failure(let e) = $0 { failure = e } },
+                             receiveValue: { replayed.append($0) })
+        #expect(replayed == [1, 2] && failure == .unavailable)
+        c.cancel()
+
+        let finished = Record<String, Never>(output: ["a"], completion: .finished)
+        let back = try JSONDecoder().decode(Record<String, Never>.self, from: try JSONEncoder().encode(finished))
+        #expect(back.recording.output == ["a"])
+        if case .finished = back.recording.completion {} else { Issue.record("expected .finished") }
+    }
+
     @Test func errorsFuturesAndSharing() {
         var out: [Int] = []
         var ends: [String] = []
@@ -529,3 +547,5 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
 }
 
 struct NSErrorLike: Error { var code: Int }
+
+private enum RecordReplayError: String, Error, Codable { case unavailable }
