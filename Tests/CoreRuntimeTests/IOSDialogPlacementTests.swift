@@ -11,7 +11,6 @@ import SwiftUIWebHeadless
         var environment = EnvironmentValues()
         environment.platformProfile = .iOS
         let runtime = Runtime(environment: environment)
-        runtime.textEngine = RecordedTextEngine(entries: [:])
         let button = Button("Options") {}
         runtime.mount(ZStack(alignment: alignment) {
             Color.white
