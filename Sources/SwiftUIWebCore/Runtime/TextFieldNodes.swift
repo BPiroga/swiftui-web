@@ -367,7 +367,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     package func submit() {
         commitEdit()
         view.onCommit?()
-        environment.submitAction?.run()
+        if let search = view.searchSubmit { search.run(.search) } else { environment.submitHandlers.run(.text) }
     }
 
     package func focusChanged(_ focused: Bool) {

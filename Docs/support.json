@@ -1081,7 +1081,7 @@
         {
           "api": "onTapGesture",
           "status": "partial",
-          "notes": "Single tap via the pointer arena; count ignored; Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
+          "notes": "Single tap via the pointer arena; count: taps within 0.35 s and 10 pt of the first count toward it (double tap, GestureTests); Tier B (Chromium) within tolerance. The location-taking forms, onTapGesture(count:coordinateSpace:perform:) with a CoordinateSpace or a CoordinateSpaceProtocol and a (CGPoint) -> Void action, run a SpatialTapGesture of that count (pf-everyday 2026-11-28, IceCubes' zoomable media).",
           "fixtures": [
             "gesture/basic"
           ]
@@ -1145,7 +1145,7 @@
         {
           "api": "onSubmit(_:) / onSubmit(of:_:) / SubmitTriggers / submitScope(_:)",
           "status": "partial",
-          "notes": "Return in a text field runs the action; triggers ignored; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18)",
+          "notes": "Return in a text field runs the action; submitScope keeps a field's submit from the actions above it while blocking (2026-11-18). Every onSubmit up the hierarchy runs, innermost first, for its triggers: .text from text fields, .search from a searchable's field, whose Return runs the onSubmit(of: .search) around the searchable (2026-12-23, Mlem)",
           "fixtures": [
             "textfield/steps"
           ]

@@ -118,6 +118,27 @@ private struct Root: View {
         #expect(runtime.probeFrames["suggest-Apple"] == nil)
     }
 
+    /// Return in the search field runs the `onSubmit(of: .search)` around the searchable (where
+    /// apps put it, as Mlem's search does), and not the `.text` actions, which are for text
+    /// fields; both forms run when they share a modifier.
+    @Test func returnInTheSearchFieldRunsTheSearchSubmitActions() {
+        let model = SearchModel()
+        final class Log { var events: [String] = [] }
+        let log = Log()
+        let view = NavigationStack {
+            List { Text("Row") }
+                .searchable(text: Binding(get: { model.query }, set: { model.query = $0 }), prompt: "Find fruit")
+                .onSubmit(of: .search) { log.events.append("search \(model.query)") }
+                .onSubmit { log.events.append("text") }
+                .onSubmit(of: [.text, .search]) { log.events.append("both") }
+        }
+        let runtime = runtime(view)
+        let field = try! #require(self.field(runtime))
+        runtime.textField(field.identifier, didChange: "kiwi")
+        runtime.textFieldDidSubmit(field.identifier)
+        #expect(log.events == ["search kiwi", "both"])
+    }
+
     /// A stack inside a stack's screen (PomPadDo's split view detail is a `NavigationStack` of
     /// its own) shows the field; the outer stack takes no band for it, so there is one field.
     @Test func aNestedStackShowsTheOnlyField() {

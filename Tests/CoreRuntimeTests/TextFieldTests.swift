@@ -77,6 +77,27 @@ import SwiftUIWebHeadless
         #expect(empty.probeFrames["field"]?.size == CGSize(width: 85.5, height: 24))
     }
 
+    /// Every `onSubmit` up the hierarchy runs, innermost first, as SwiftUI's do; `.search`
+    /// actions wait for a searchable's field; `submitScope` keeps the field's submit from the
+    /// actions above the scope, while the one below it still runs.
+    @Test func submitRunsEveryActionAboveTheFieldForItsTrigger() {
+        final class Log { var events: [String] = [] }
+        let log = Log()
+        let field = TextField("Name", text: .constant(""))
+            .onSubmit { log.events.append("inner") }
+            .onSubmit(of: .search) { log.events.append("search") }
+        let r = runtime(VStack { field }.onSubmit { log.events.append("outer") })
+        let node = try! #require(r.semanticsTree().first { $0.role == .textField })
+        r.textFieldDidSubmit(node.identifier)
+        #expect(log.events == ["inner", "outer"])
+        log.events = []
+        let scoped = runtime(VStack { TextField("Name", text: .constant("")).onSubmit { log.events.append("inner") }.submitScope() }
+            .onSubmit { log.events.append("outer") })
+        let scopedNode = try! #require(scoped.semanticsTree().first { $0.role == .textField })
+        scoped.textFieldDidSubmit(scopedNode.identifier)
+        #expect(log.events == ["inner"])
+    }
+
     @Test func hostEntryPoints() {
         let box = _TextBox("")
         let submitted = _TextBox("")

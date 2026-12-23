@@ -17,6 +17,8 @@ package struct SearchSource {
     var keepsBar: Bool
     /// `searchSelection(_:)`: the field's selection binding.
     var selection: Binding<TextSelection?>? = nil
+    /// The `onSubmit` actions around the searchable, which the field's Return runs for `.search`.
+    var submitHandlers = _SubmitHandlers()
 
     @MainActor package var presented: Bool { isPresented() }
     @MainActor package var tokenCount: Int { tokens?.count() ?? 0 }
@@ -25,6 +27,7 @@ package struct SearchSource {
     @MainActor package func textField(_ placeholder: String) -> TextField<Text> {
         let field = TextField(placeholder, text: text)
         field.selection = selection
+        field.searchSubmit = submitHandlers
         return field
     }
 }
@@ -82,7 +85,7 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
                      isPresented: { [weak self] in self?.isPresented ?? false },
                      setPresented: { [weak self] in self?.setPresented($0) },
                      keepsBar: environment._searchPresentationToolbarBehavior == .avoidHidingContent,
-                     selection: environment._searchSelection)
+                     selection: environment._searchSelection, submitHandlers: environment.submitHandlers)
     }
 
     override package func update(view: ModifiedContent<Content, _SearchableModifier>, environment: EnvironmentValues, force: Bool) {
