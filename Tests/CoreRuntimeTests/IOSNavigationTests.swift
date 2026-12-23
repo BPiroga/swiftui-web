@@ -145,6 +145,29 @@ import SwiftUIWebHeadless
         #expect(abs((r.probeFrames["root"]?.minY ?? 0) - (116.5 + (363.5 - 24.5 - 12 - 24.5) / 2)) < 1e-9)
     }
 
+    /// `navigationSubtitle`: an inline bar draws it under the title in the secondary colour,
+    /// the two centred as one block; a large-title bar doesn't show it yet.
+    @Test func anInlineBarDrawsTheSubtitleUnderTheTitle() throws {
+        func y(_ command: String) -> Double? {
+            guard let range = command.range(of: " at ") else { return nil }
+            let coordinates = command[range.upperBound...].split(separator: " ").first?.split(separator: ",") ?? []
+            return coordinates.count == 2 ? Double(coordinates[1]) : nil
+        }
+        let inline = commands(runtime(NavigationStack {
+            Text("Body").navigationTitle("Detail").navigationSubtitle("3 unread").navigationBarTitleDisplayMode(.inline)
+        }))
+        let title = try #require(inline.first { $0.hasPrefix("drawText(\"Detail\"") })
+        let subtitle = try #require(inline.first { $0.hasPrefix("drawText(\"3 unread\"") })
+        let titleY = try #require(y(title)), subtitleY = try #require(y(subtitle))
+        #expect(subtitleY > titleY)
+        // Without a subtitle the title sits lower, centred alone.
+        let alone = commands(runtime(NavigationStack { Text("Body").navigationTitle("Detail").navigationBarTitleDisplayMode(.inline) }))
+        let aloneY = try #require(alone.first { $0.hasPrefix("drawText(\"Detail\"") }.flatMap(y))
+        #expect(titleY < aloneY)
+        let large = commands(runtime(NavigationStack { Text("Body").navigationTitle("Detail").navigationSubtitle("3 unread") }))
+        #expect(!large.contains { $0.hasPrefix("drawText(\"3 unread\"") })
+    }
+
     @Test func hidingTheBackButtonOnAnUntitledScreenRemovesTheBar() {
         let box = _IOSPathBox()
         let r = runtime(stack(box) { _ in

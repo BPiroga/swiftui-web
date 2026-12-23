@@ -1186,7 +1186,7 @@
         {
           "api": "navigationSubtitle / navigationBarBackButtonHidden",
           "status": "partial",
-          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle stored only",
+          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle shows under the title in the iOS inline bar (footnote, secondary, the two centred as one block; unmeasured); a large-title bar and macOS do not show it yet (2026-12-23, IOSNavigationTests)",
           "fixtures": [
             "ios/nav/push-noback"
           ]
