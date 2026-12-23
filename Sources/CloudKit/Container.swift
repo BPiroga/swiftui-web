@@ -7,7 +7,9 @@
 /// An app's iCloud container: its databases and the user's account status.
 open class CKContainer: @unchecked Sendable {
     /// The app's default container.
-    nonisolated(unsafe) private static var _default: CKContainer?
+    /// Made once, the first time it is asked for: a `static let` is initialized exactly once even
+    /// when tests on several threads ask for it together.
+    private static let _default = CKContainer(defaultIdentifier: Bundle.main.bundleIdentifier.map { "iCloud.\($0)" })
 
     /// The identifier of the container (`iCloud.` and the bundle identifier for the default one).
     public let containerIdentifier: String?
@@ -26,12 +28,7 @@ open class CKContainer: @unchecked Sendable {
     }
 
     /// The app's default container.
-    open class func `default`() -> CKContainer {
-        if let container = _default { return container }
-        let container = CKContainer(defaultIdentifier: Bundle.main.bundleIdentifier.map { "iCloud.\($0)" })
-        _default = container
-        return container
-    }
+    open class func `default`() -> CKContainer { _default }
 
     /// The database of a scope.
     open func database(with databaseScope: CKDatabase.Scope) -> CKDatabase {
