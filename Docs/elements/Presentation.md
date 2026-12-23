@@ -12,7 +12,7 @@ Apple docs: [sheet(isPresented:onDismiss:content:)](https://developer.apple.com/
 | `sheet(isPresented:onDismiss:content:)`, `sheet(item:onDismiss:content:)` | implemented (modal, dimmed backdrop) |
 | `popover(isPresented:attachmentAnchor:arrowEdge:content:)`, `popover(item:…)` | implemented: anchored to the view's bounds, a rect in them (`.rect(.rect(_:))`) or a point of them (`.point(UnitPoint)`, 2026-09-18); a press outside dismisses |
 | `alert(_:isPresented:actions:message:)` (Text, key and string titles, with and without a message) | implemented (buttons dismiss after their action) |
-| `confirmationDialog(_:isPresented:titleVisibility:actions:message:)` | implemented: an alert-style panel on macOS; on iOS a glass popover above its source, its actions stacked as capsules and the cancel button left out (`Docs/elements/iOS.md`, `ios/dialog/basic`) |
+| `confirmationDialog(_:isPresented:titleVisibility:actions:message:)` | implemented: an alert-style panel on macOS; on iOS a glass popover above its source with an arrow at it (below when there is no room above, kept inside the window; centred on a source that fills the window), its actions stacked as capsules and the cancel button left out (`Docs/elements/iOS.md`, `ios/dialog/basic`, `ios/dialog/source`, `ios/dialog/top-trailing`, `ios/dialog/bottom-leading`) |
 | `@Environment(\.dismiss)`, `DismissAction` | implemented: dismisses the presentation the view is in, else pops the enclosing `NavigationStack` |
 | Pop-up `Picker` menu | implemented (`Docs/elements/Picker.md`): a menu below the button with the selected row checked |
 | `fullScreenCover`, `Menu`, `contextMenu`, `fileImporter`, `presentationMode`, keyboard dismissal (Escape) | implemented 2026-09-04 (`Docs/elements/Keyboard.md`) |

@@ -159,6 +159,11 @@ extension PlatformMetricsTable {
         t.alertPlainButtonColorIsAccent = false
         t.dialogsArePopovers = true
         t.dialogCentredOnSource = true
+        // iOS 27 (ios/dialog/source): the arrow's tip touches the source, 13 from the panel; its base is 31 wide.
+        t.dialogSourceGap = 0
+        t.dialogArrowHeight = 13
+        t.dialogArrowWidth = 31
+        t.dialogEdgeMargin = 9.5
         t.dialogWidth = 241
         t.dialogCornerRadius = 32.5
         t.dialogInsets = EdgeInsets(top: 25, leading: 16.5, bottom: 16, trailing: 16.5)

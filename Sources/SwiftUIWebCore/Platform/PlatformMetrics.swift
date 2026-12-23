@@ -313,6 +313,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dialogArrowHeight: CGFloat = 13
     package var dialogArrowWidth: CGFloat = 24                    // approximate: the base of the arrow at the panel's edge
     package var dialogSourceGap: CGFloat = 1.25                   // from the arrow's tip to the source's edge
+    package var dialogEdgeMargin: CGFloat = 0                     // iOS 27: the panel's distance from the window's sides (ios/dialog/top-trailing)
     package var dialogCentredOnSource = false                     // iOS 27: the panel is centred on its source (no arrow), clamped to the window
     package var dialogGlassFill: RGBA = RGBA(r: 245, g: 246, b: 246)    // iOS: the material over white, no dim
     package var dialogButtonFillAlpha = 16.0 / 255                // (230) over the panel's 245

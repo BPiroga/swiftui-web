@@ -145,6 +145,20 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   dim, a soft shadow; the same 17 pt bold title and 15 pt secondary message 31.5 in (25 from the
   top, 10.5 apart), the actions 21 below stacked as 208 pt 48 pt capsules 8 apart (black 12 %),
   16 from the bottom; the cancel button is not shown (a tap outside dismisses). Tier C 1.7 %.
+  That golden attaches the dialog to a view filling the window. Attached to a button
+  (`ios/dialog/source`, `top-trailing`, `bottom-leading`, iOS 27, 2026-12-23) the panel sits
+  above the source with an arrow down at it: the arrow's tip touches the source's edge, the
+  panel's edge is 13 from it on half points (a button at y 321.25: the 294 pt panel at 14.5
+  to 308.5), the arrow's base about 31 wide with curved shoulders and a rounded tip. With no
+  room above (a button at the top) the panel goes below, arrow up (panel from 37.5 under a
+  24.5 pt button). The panel stays 9.5 inside the window's sides (x 124.5 to 365.5 for a
+  button at the trailing edge, 9.5 to 250.5 at the leading one) while the arrow stays on the
+  source's centre; the corner beside the arrow shrinks to the room its base leaves (about 11
+  for 32.5). A source with room on neither side has the panel centred on it, as above.
+  Tier C 1.55 to 1.73 %. Not reproduced: the rim line, the shadow under the arrow, the glass's
+  refraction of the source, and the source's lighter tint while the dialog is up. Not
+  measured: how close to the window's top the panel may come before it goes below (the
+  runtime uses the 9.5 of the sides).
 - **Full-screen cover** (`ios/sheet/fullscreen`, 2026-10-11): `fullScreenCover` fills the
   window with its content over the system background — no card, no inset, no dim. Tier C 0.75 %.
 - **Multiple selection in edit mode** (`ios/list/multiselect`, 2026-10-11): every row's content
@@ -173,8 +187,7 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
 
 The materials' blur is approximated by their colour and the shadows by rings. Not measured:
 a sheet offering both detents and dragging between them, the tab pill's selection animation,
-a tap on a date pill (iOS opens a calendar popover), a dialog whose source sits at the window's
-edge (the panel is clamped 16 inside). The blur inside the navigation bar's glass is
+a tap on a date pill (iOS opens a calendar popover). The blur inside the navigation bar's glass is
 approximated by the tint alone. Dark-appearance switch and slider tracks are painted with the
 light alphas in white. The iOS 26 sheets, tab bars, date pills and the single selection keep
 their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection come from iOS 27.

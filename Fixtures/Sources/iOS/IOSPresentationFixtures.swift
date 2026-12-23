@@ -240,6 +240,36 @@ public enum IOSPresentationFixtures {
         .probe("stack")
     }.platform(.iOS).capturesWindow()
 
+    /// The dialog attached to a button: a popover with an arrow at the button, from the middle
+    /// of the window, from its top trailing corner and from its bottom leading corner (the
+    /// panel is kept inside the window).
+    public static let dialogSource = edgeDialog("ios/dialog/source", .center)
+    public static let dialogTopTrailing = edgeDialog("ios/dialog/top-trailing", .topTrailing)
+    public static let dialogBottomLeading = edgeDialog("ios/dialog/bottom-leading", .bottomLeading)
+
+    private static func edgeDialog(_ name: String, _ alignment: Alignment) -> Fixture {
+        Fixture(
+            name, size: phone,
+            model: { IOSPresentationModel() },
+            steps: [FixtureStep("present") { $0.dialog = true }]
+        ) { model in
+            ZStack(alignment: alignment) {
+                Color.white.ignoresSafeArea()
+                Button("Options…") { model.dialog = true }
+                    .probe("button")
+                    .confirmationDialog("Item options", isPresented: Binding(get: { model.dialog }, set: { model.dialog = $0 }), titleVisibility: .visible) {
+                        Button("Copy") {}
+                        Button("Duplicate") {}
+                        Button("Delete", role: .destructive) {}
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Choose what to do with the item.")
+                    }
+            }
+            .probe("stack")
+        }.platform(.iOS).capturesWindow()
+    }
+
     /// The tab bar: three tabs with symbols, the first selected. No step selects another: a
     /// programmatic selection change leaves iOS 26's pill raised as glass for seconds, so
     /// `ios/tabs/second` starts on the second tab instead.
@@ -322,7 +352,7 @@ public enum IOSPresentationFixtures {
     }.platform(.iOS)
 
     public static var all: [Fixture] {
-        var fixtures = [sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, tabs, tabsSecond, tabsBadges, tabsPage, datePicker, listSelection, multipleSelection]
+        var fixtures = [sheet, sheetNav, sheetNavTitled, sheetMedium, alert, alertStacked, fullScreenCover, dialog, dialogSource, dialogTopTrailing, dialogBottomLeading, tabs, tabsSecond, tabsBadges, tabsPage, datePicker, listSelection, multipleSelection]
         #if canImport(UIKit)
         fixtures.append(sheetRepresentable)
         #endif

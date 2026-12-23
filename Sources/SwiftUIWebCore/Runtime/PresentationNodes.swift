@@ -264,6 +264,23 @@ package final class PresentationNode: ViewNode {
             let source = anchor?.frameInRoot ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
             let x = min(max(0, (source.midX - size.width / 2).rounded(.down)), max(0, window.width - size.width))
             if m.dialogCentredOnSource {
+                // iOS 27 (ios/dialog/source, top-trailing, bottom-leading): above the source with
+                // an arrow down at it, else below with an arrow up, the panel on half points and
+                // 9.5 inside the window's sides; a source that leaves room on neither side (one
+                // filling the window, ios/dialog/basic) has the panel centred on it, no arrow.
+                func half(_ value: CGFloat) -> CGFloat { (value * 2).rounded() / 2 }
+                let edge = m.dialogEdgeMargin, reach = m.dialogArrowHeight + m.dialogSourceGap
+                let arrowX = min(max(edge, half(source.midX - size.width / 2)), max(edge, window.width - size.width - edge))
+                let above = half(source.minY - reach - size.height), below = half(source.maxY + reach)
+                if above >= edge || below + size.height <= window.height - edge {
+                    let isAbove = above >= edge
+                    panel = CGRect(x: arrowX, y: isAbove ? above : below, width: size.width, height: size.height)
+                    arrow = isAbove ? (.bottom, CGPoint(x: source.midX, y: panel.maxY + m.dialogArrowHeight))
+                                    : (.top, CGPoint(x: source.midX, y: panel.minY - m.dialogArrowHeight))
+                    contentFrame = panel
+                    target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: runtime.root)
+                    return
+                }
                 let margin = PlatformMetrics.sheetMargin
                 let y = min(max(margin, (source.midY - size.height / 2).rounded()), max(margin, window.height - size.height - margin))
                 panel = CGRect(x: x, y: y, width: size.width, height: size.height)
@@ -499,8 +516,34 @@ package final class PresentationNode: ViewNode {
             for (spread, alpha) in [(3.0, 0.03), (8.0, 0.02), (16.0, 0.012), (28.0, 0.008)] {
                 list.append(.fillRRect(rect.insetBy(dx: -spread, dy: -spread).offsetBy(dx: 0, dy: spread / 4), cornerRadius: radius + spread, black(alpha)))
             }
-            list.append(.fillRRect(rect, cornerRadius: radius, fill))
-            if let arrow {
+            if let arrow, dialog, m.dialogCentredOnSource {
+                // iOS 27: a rounded arrow whose shoulders curve into the panel's edge; a corner
+                // beside the arrow shrinks to the room the arrow's base leaves it.
+                let h = m.dialogArrowHeight, w = m.dialogArrowWidth / 2
+                let tip = CGPoint(x: context.origin.x + arrow.tip.x, y: context.origin.y + arrow.tip.y)
+                let down = arrow.edge == .bottom
+                let leading = min(radius, max(0, tip.x - w - rect.minX)), trailing = min(radius, max(0, rect.maxX - tip.x - w))
+                let radii = RectangleCornerRadii(topLeading: down ? radius : leading, bottomLeading: down ? leading : radius,
+                                                 bottomTrailing: down ? trailing : radius, topTrailing: down ? radius : trailing)
+                list.append(.fillPath(Path(roundedRect: rect, cornerRadii: radii, style: .circular), fill))
+                // `depth` runs from the panel's edge (0) to the tip (h).
+                let base = down ? rect.maxY : rect.minY, sign: CGFloat = down ? 1 : -1
+                func point(_ dx: CGFloat, _ depth: CGFloat) -> CGPoint { CGPoint(x: tip.x + dx, y: base + sign * depth) }
+                var path = Path()
+                path.move(to: point(-w, -0.5))
+                path.addLine(to: point(-w, 0))
+                path.addQuadCurve(to: point(-w + 5.5, 2.5), control: point(-w + 3, 0))
+                path.addLine(to: point(-1.5, h - 1.5))
+                path.addQuadCurve(to: point(1.5, h - 1.5), control: point(0, h))
+                path.addLine(to: point(w - 5.5, 2.5))
+                path.addQuadCurve(to: point(w, 0), control: point(w - 3, 0))
+                path.addLine(to: point(w, -0.5))
+                path.closeSubpath()
+                list.append(.fillPath(path, fill))
+            } else {
+                list.append(.fillRRect(rect, cornerRadius: radius, fill))
+            }
+            if let arrow, !(dialog && m.dialogCentredOnSource) {
                 let h = m.dialogArrowHeight, w = m.dialogArrowWidth / 2
                 let tip = CGPoint(x: context.origin.x + arrow.tip.x, y: context.origin.y + arrow.tip.y)
                 var path = Path()
