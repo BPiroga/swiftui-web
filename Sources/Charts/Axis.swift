@@ -379,6 +379,9 @@ package struct _ChartConfiguration {
     /// (nil: Swift Charts' default, it does).
     package var xIncludesZero: Bool?
     package var yIncludesZero: Bool?
+    /// `.automatic(dataType:modifyInferredDomain:)`: the function that changes each inferred domain.
+    package var xModifyInferred: (([_PlotValue]) -> [_PlotValue])?
+    package var yModifyInferred: (([_PlotValue]) -> [_PlotValue])?
     /// `chartForegroundStyleScale`: colours by series value, or the palette in order.
     package var foregroundStyles: [(String, AnyShapeStyle)]?
     package var foregroundPalette: [AnyShapeStyle]?
