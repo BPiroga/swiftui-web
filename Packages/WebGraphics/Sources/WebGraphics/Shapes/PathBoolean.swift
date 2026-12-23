@@ -127,6 +127,41 @@ extension Path {
         return PathBoolean.path(chaining: kept)
     }
 
+    /// The same filled area with no edge crossing another: every edge is split where the path
+    /// crosses itself, the pieces with the filled side on both sides (or neither) are dropped, and
+    /// the rest are chained into loops with the filled side on their left. A bowtie becomes its two
+    /// triangles; under the non-zero rule a loop drawn twice keeps only its outline.
+    public func resolvingSelfIntersections(eoFill: Bool) -> Path {
+        let polygons = flattenedPolygons().filter { $0.count >= 3 }
+        guard !polygons.isEmpty else { return self }
+        let all = polygons.flatMap { $0 }
+        let xs = all.map(\.x), ys = all.map(\.y)
+        let span = Swift.max((xs.max()! - xs.min()!), (ys.max()! - ys.min()!), 1)
+        let step = span * 1e-5
+        let fragments = PathBoolean.fragments(of: polygons, cutBy: polygons)
+        // No edge was split: nothing crosses, so the path (its curves too) stays as it is.
+        let edges = polygons.reduce(0) { total, polygon in
+            total + polygon.indices.filter { i in
+                let a = polygon[i], b = polygon[(i + 1) % polygon.count]
+                return abs(a.x - b.x) > 1e-9 || abs(a.y - b.y) > 1e-9
+            }.count
+        }
+        if fragments.count <= edges { return self }
+        var kept: [PathBoolean.Fragment] = []
+        for fragment in fragments {
+            let dx = fragment.end.x - fragment.start.x, dy = fragment.end.y - fragment.start.y
+            let length = (dx * dx + dy * dy).squareRoot()
+            guard length > 1e-9 else { continue }
+            let m = fragment.midpoint
+            let normal = CGPoint(x: -dy / length * step, y: dx / length * step)
+            let left = PathBoolean.contains(polygons, CGPoint(x: m.x + normal.x, y: m.y + normal.y), evenOdd: eoFill)
+            let right = PathBoolean.contains(polygons, CGPoint(x: m.x - normal.x, y: m.y - normal.y), evenOdd: eoFill)
+            guard left != right else { continue }
+            kept.append(left ? fragment : fragment.reversed)
+        }
+        return PathBoolean.path(chaining: kept)
+    }
+
     /// The parts of this path's outline inside (or outside) `other`, as open lines.
     public func lineClipped(by other: Path, keepInside: Bool, otherEOFill: Bool = false) -> Path {
         let b = other.flattenedPolygons()

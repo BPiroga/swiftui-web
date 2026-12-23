@@ -84,6 +84,36 @@ private struct RoundedFieldStyle: TextFieldStyle {
         #expect(seen.lines == 1 && seen.marked == [false, true] && seen.widths.allSatisfy { $0 > 0 }, "\(seen.marked) \(seen.widths)")
     }
 
+    @Test func aSliceDrawsOnlyItsGlyphs() {
+        @MainActor final class Seen { var glyphs = 0; var first: [Int] = []; var firstWidth: CGFloat = 0; var runWidth: CGFloat = 0 }
+        let seen = Seen()
+        // Draws the first glyph's slice of each run, or an empty slice (#909).
+        struct Slicing: TextRenderer {
+            let seen: Seen
+            let empty: Bool
+            func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+                for run in layout.flatMap(\.self) {
+                    seen.glyphs = run.count
+                    let slice = Text.Layout.RunSlice(run: run, indices: empty ? 0..<0 : 0..<1)
+                    seen.first = slice.characterIndices.map { run.characterIndices.firstIndex(of: $0) ?? -1 }
+                    seen.firstWidth = slice.typographicBounds.width
+                    seen.runWidth = run.typographicBounds.width
+                    context.draw(slice)
+                }
+            }
+        }
+        let first = commands(Text("ABC").textRenderer(Slicing(seen: seen, empty: false)))
+        #expect(seen.glyphs == 3 && seen.first == [0], "\(seen.glyphs) \(seen.first)")
+        #expect(abs(seen.firstWidth * 3 - seen.runWidth) < 0.01, "\(seen.firstWidth) \(seen.runWidth)")
+        // The run's glyphs draw under a clip to the first one's share.
+        let clip = first.firstIndex { $0.hasPrefix("clipPath(") } ?? .max
+        let text = first.firstIndex { $0.hasPrefix("drawText(\"ABC") } ?? -1
+        #expect(clip < text, "\(first)")
+        let none = commands(Text("ABC").textRenderer(Slicing(seen: seen, empty: true)))
+        #expect(seen.first.isEmpty)
+        #expect(!none.contains { $0.hasPrefix("drawText(") }, "\(none)")
+    }
+
     @Test func theContextsTransformMovesTheRuns() {
         let moved = commands(Text("abc").textRenderer(ShiftingRenderer()))
         #expect(moved.contains { $0.hasPrefix("concat(1, 0, 0, 1, 10, 0)") }, "\(moved)")

@@ -127,8 +127,11 @@ extension Path {
             }
         }
         if !current.isEmpty { subpaths.append(current) }
-        guard var result = subpaths.first else { return self }
-        for subpath in subpaths.dropFirst() {
+        // Each subpath first loses its own crossings (a bowtie becomes two triangles), which the
+        // combining below never cuts: it splits one path's edges only where the other's cross them.
+        let resolved = subpaths.map { $0.resolvingSelfIntersections(eoFill: eoFill) }
+        guard var result = resolved.first else { return self }
+        for subpath in resolved.dropFirst() {
             result = eoFill ? result.symmetricDifference(subpath) : result.union(subpath)
         }
         return result

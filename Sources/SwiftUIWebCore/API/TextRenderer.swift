@@ -123,7 +123,7 @@ extension Text {
             public subscript(index: Int) -> Run { runs[index] }
         }
 
-        /// A run of glyphs in one style: as a collection, the one slice of the whole run.
+        /// A run of glyphs in one style: as a collection, a slice for each of its glyphs.
         public struct Run: RandomAccessCollection, Equatable {
             public typealias Index = Int
             public typealias Element = RunSlice
@@ -138,8 +138,10 @@ extension Text {
             public var layoutDirection: LayoutDirection { .leftToRight }
             /// The indices of the characters the run shows, in order.
             public var characterIndices: [CharacterIndex] { characterRange.map(CharacterIndex.init) }
+            /// One glyph for each character the run shows (one for a run that shows none, such as an
+            /// inline image), so slicing a run picks out its characters.
             public var startIndex: Int { 0 }
-            public var endIndex: Int { 1 }
+            public var endIndex: Int { Swift.max(characterRange.count, 1) }
             public subscript(index: Int) -> RunSlice { RunSlice(run: self, indices: index..<index + 1) }
             /// The run's custom attribute of the type, if its text has one.
             public subscript<T: TextAttribute>(_ type: T.Type) -> T? {
@@ -217,8 +219,19 @@ extension GraphicsContext {
         _appendRecorded(run.commands, from: run.base, bounds: run.typographicBounds.rect)
     }
 
+    /// Draws only a slice's glyphs: the run clipped to the slice's share of its width (taller than
+    /// the run, so ascenders, descenders and decorations stay whole). An empty slice draws nothing.
     @MainActor public func draw(_ slice: Text.Layout.RunSlice, options: Text.Layout.DrawingOptions = .init()) {
-        draw(slice.run, options: options)
+        guard !slice.indices.isEmpty else { return }
+        if slice.indices.lowerBound <= slice.run.startIndex && slice.indices.upperBound >= slice.run.endIndex {
+            draw(slice.run, options: options)
+            return
+        }
+        let bounds = slice.typographicBounds.rect
+        guard bounds.width > 0 else { return }
+        var clipped = self
+        clipped.clip(to: Path(bounds.insetBy(dx: 0, dy: -bounds.height)))
+        clipped.draw(slice.run, options: options)
     }
 
     @MainActor public func draw(_ line: Text.Layout.Line, options: Text.Layout.DrawingOptions = .init()) {
