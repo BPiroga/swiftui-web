@@ -65,9 +65,9 @@ def imageset(name, points, draw, scales=(1, 2), template=False, folder="", appea
     contents(directory, doc)
 
 
-def colorset(name, components, dark=None):
+def colorset(name, components, dark=None, space="srgb"):
     def entry(c, appearance=None):
-        e = {"color": {"color-space": "srgb", "components": {"alpha": c[3], "blue": c[2], "green": c[1], "red": c[0]}}, "idiom": "universal"}
+        e = {"color": {"color-space": space, "components": {"alpha": c[3], "blue": c[2], "green": c[1], "red": c[0]}}, "idiom": "universal"}
         if appearance: e["appearances"] = [{"appearance": "luminosity", "value": appearance}]
         return e
     colors = [entry(components)] + ([entry(dark, "dark")] if dark else [])
@@ -180,6 +180,10 @@ contents(directory, {"images": [{"filename": "sliced.png", "idiom": "universal",
 colorset("Accent", ("0.000", "0.533", "1.000", "1.000"))
 colorset("Panel", ("0xF2", "0xF2", "0xF7", "1.000"), dark=("0x1C", "0x1C", "0x1E", "1.000"))
 colorset("Warm", ("255", "141", "40", "0.500"))
+# Colour spaces other than sRGB: inside sRGB's gamut, outside it, and linear.
+colorset("Lagoon", ("0.300", "0.600", "0.800", "1.000"), space="display-p3")
+colorset("Neon", ("1.000", "0.200", "0.100", "1.000"), space="display-p3")
+colorset("Haze", ("0.300", "0.600", "0.800", "1.000"), space="extended-linear-srgb")
 
 contents(catalog, {"info": INFO})
 print(f"wrote {catalog.relative_to(root)}")

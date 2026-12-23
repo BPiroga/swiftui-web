@@ -1,0 +1,99 @@
+{
+  "fixture" : "color\/spaces",
+  "frames" : {
+    "gradient" : {
+      "height" : 40,
+      "width" : 60,
+      "x" : 324,
+      "y" : 70
+    },
+    "gradientS" : {
+      "height" : 40,
+      "width" : 60,
+      "x" : 256,
+      "y" : 70
+    },
+    "haze" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 112,
+      "y" : 70
+    },
+    "lagoon" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 16,
+      "y" : 70
+    },
+    "linear" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 324,
+      "y" : 20
+    },
+    "neon" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 64,
+      "y" : 70
+    },
+    "p3" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 36,
+      "y" : 20
+    },
+    "p3Blue" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 180,
+      "y" : 20
+    },
+    "p3Gray" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 228,
+      "y" : 20
+    },
+    "p3Green" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 132,
+      "y" : 20
+    },
+    "p3Half" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 276,
+      "y" : 20
+    },
+    "p3Red" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 84,
+      "y" : 20
+    },
+    "shading" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 160,
+      "y" : 70
+    },
+    "shadings" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 208,
+      "y" : 70
+    },
+    "stack" : {
+      "height" : 90,
+      "width" : 368,
+      "x" : 16,
+      "y" : 20
+    }
+  },
+  "size" : {
+    "height" : 130,
+    "width" : 400
+  }
+}

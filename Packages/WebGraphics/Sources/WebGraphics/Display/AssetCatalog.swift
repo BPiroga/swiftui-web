@@ -91,7 +91,8 @@ public struct ColorVariant: Hashable, Sendable {
         self.alpha = alpha
     }
 
-    public var rgba: RGBA { RGBA(red: red, green: green, blue: blue, alpha: alpha) }
+    /// The colour in sRGB: Display P3 and linear components are converted (ColorSpaces.swift).
+    public var rgba: RGBA { RGBA(catalogColorSpace: colorSpace, red: red, green: green, blue: blue, alpha: alpha) }
 }
 
 /// A font file the app bundles (`Font.custom`): its names, where its file sits under the asset

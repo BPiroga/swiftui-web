@@ -45,6 +45,43 @@ import SwiftUIWebHeadless
         #expect(Color(.sRGB, red: 0.2, green: 0.4, blue: 0.6).resolve(in: environment) == RGBA(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
     }
 
+    /// `color/spaces`: Display P3 components convert to sRGB and are cut to its gamut.
+    @Test func displayP3ConvertsToSRGB() {
+        let environment = EnvironmentValues()
+        let mid = Color(.displayP3, red: 0.3, green: 0.6, blue: 0.8).resolve(in: environment) as RGBA
+        #expect(abs(mid.red - 0.1434) < 0.0005 && abs(mid.green - 0.6087) < 0.0005 && abs(mid.blue - 0.8190) < 0.0005, "\(mid)")
+        #expect(Color(.displayP3, red: 1, green: 0, blue: 0).resolve(in: environment) == RGBA(red: 1, green: 0, blue: 0, alpha: 1))
+        #expect(Color(.displayP3, red: 0, green: 1, blue: 0, opacity: 0.5).resolve(in: environment) == RGBA(red: 0, green: 1, blue: 0, alpha: 0.5))
+        let gray = Color(.displayP3, white: 0.5).resolve(in: environment) as RGBA
+        // SwiftUI's matrix has four decimals: a P3 gray of 0.5 is 0.5000, 0.5000, 0.4999 (128, 127, 127 painted).
+        #expect(abs(gray.red - 0.5) < 0.001 && abs(gray.green - 0.5) < 0.001 && abs(gray.blue - 0.5) < 0.001)
+        #expect(gray.green < 0.5 && gray.blue < gray.green && gray.red > 0.5)
+        // A resolved value keeps the extended components.
+        let red = Color.Resolved(colorSpace: .displayP3, red: 1, green: 0, blue: 0)
+        #expect(abs(red.red - 1.0931) < 0.0005 && abs(red.green + 0.2266) < 0.0005 && abs(red.blue + 0.1504) < 0.0005, "\(red)")
+        #expect(abs(red.linearRed - 1.2249) < 0.0005 && abs(red.linearGreen + 0.0420) < 0.0005)
+        // The canvas shading's own colour-space form reads P3 components as linear ones (measured).
+        guard case .color(let shading) = GraphicsContext.Shading.color(.displayP3, red: 0.8, green: 0.5, blue: 0.2).kind else { Issue.record("not a colour"); return }
+        #expect(shading == Color(.sRGBLinear, red: 0.8, green: 0.5, blue: 0.2))
+    }
+
+    /// A colour set's colour space as AppKit reads it (Docs/elements/Image.md).
+    @Test func colourSetsConvertTheirColourSpace() {
+        func bytes(_ space: String, _ r: Double, _ g: Double, _ b: Double) -> [Int] {
+            let c = ColorVariant(colorSpace: space, red: r, green: g, blue: b).rgba
+            return [Int((c.red * 255).rounded()), Int((c.green * 255).rounded()), Int((c.blue * 255).rounded())]
+        }
+        #expect(bytes("display-p3", 0.3, 0.6, 0.8) == [37, 155, 209])
+        #expect(bytes("display-p3", 1, 0, 0) == [255, 0, 0])
+        #expect(bytes("extended-linear-srgb", 0.3, 0.6, 0.8) == [149, 203, 231])
+        #expect(bytes("srgb", 0.3, 0.6, 0.8) == [77, 153, 204])
+        #expect(bytes("extended-srgb", 1.2, -0.1, 0.5) == [255, 0, 128])
+        #expect(bytes("gray-gamma-22", 0.4, 0.4, 0.4) == [102, 102, 102])
+        let catalog = AssetCatalog(colors: ["Lagoon": [ColorVariant(colorSpace: "display-p3", red: 0.3, green: 0.6, blue: 0.8)]])
+        #expect(catalog.color(named: "Lagoon", scheme: .light).map { Int(($0.red * 255).rounded()) } == 37)
+        #expect(catalog.color(named: "Missing", scheme: .light) == nil)
+    }
+
     @Test func zIndexOrdersSiblingsAndHitTesting() {
         let commands = render(ZStack {
             Color.red.frame(width: 40, height: 40).zIndex(1)

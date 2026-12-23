@@ -16,6 +16,45 @@
         }
       ]
     },
+    "Haze": {
+      "variants": [
+        {
+          "alpha": 1.0,
+          "appearance": "any",
+          "blue": 0.8,
+          "colorSpace": "extended-linear-srgb",
+          "green": 0.6,
+          "idiom": "universal",
+          "red": 0.3
+        }
+      ]
+    },
+    "Lagoon": {
+      "variants": [
+        {
+          "alpha": 1.0,
+          "appearance": "any",
+          "blue": 0.8,
+          "colorSpace": "display-p3",
+          "green": 0.6,
+          "idiom": "universal",
+          "red": 0.3
+        }
+      ]
+    },
+    "Neon": {
+      "variants": [
+        {
+          "alpha": 1.0,
+          "appearance": "any",
+          "blue": 0.1,
+          "colorSpace": "display-p3",
+          "green": 0.2,
+          "idiom": "universal",
+          "red": 1.0
+        }
+      ]
+    },
     "Panel": {
       "variants": [
         {
@@ -52,6 +91,7 @@
       ]
     }
   },
+  "data": {},
   "fonts": {
     "Abel-Regular": {
       "ascender": 2006,

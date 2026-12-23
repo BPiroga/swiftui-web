@@ -33,7 +33,7 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `symbolRenderingMode(_:)` on views and images, `SymbolRenderingMode`, `foregroundStyle(_:_:)` and `(_:_:_:)` | accepted: the single-layer stand-ins draw with the first foreground colour under every mode (measured 2026-10-11: `.hierarchical` draws a symbol's secondary layer at 50 %, `.palette` the layers in the given colours, `.multicolor` the symbol's own; the stand-ins have one layer) |
 | `symbolEffect` | missing |
 | `View.aspectRatio(_ ratio: CGFloat?, contentMode:)`, `aspectRatio(_ size: CGSize, contentMode:)`, `scaledToFit()`, `scaledToFill()`, `ContentMode` | implemented |
-| `Color(_ name: String, bundle: Bundle? = nil)` | implemented from colour sets (sRGB and extended sRGB; Display P3 components are used as sRGB and flagged approximate) |
+| `Color(_ name: String, bundle: Bundle? = nil)` | implemented from colour sets in every colour space Xcode offers, converted to sRGB (see below) |
 | `ColorScheme`, `EnvironmentValues.colorScheme` | added (default `.light`); selects dark image and colour variants, nothing else reads it yet |
 
 ## Catalog rules (from Apple's format reference; consistent on both sides, not verified against actool)
@@ -169,7 +169,18 @@ ignores an undeclared `.xcassets` and copies a declared one verbatim, so either 
   through SwiftUI's rasteriser).
 - A redacted catalog image is its frame in the placeholder ink: black at 13.7 % (`image/corners`
   `placeholder`, the same ink as text's; measured).
-- Display P3 components stay used as sRGB (`display-gamut` is recorded, nothing reads it).
+- A colour set's `color-space`, measured with a catalog compiled by `actool` and read through
+  `Color(_:bundle:)` (macOS 27.0.1, 2026-12-23; the fixtures' sets `Lagoon`, `Neon` and `Haze` in
+  `color/spaces`): `display-p3` components are converted to sRGB (0.3, 0.6, 0.8 resolves to
+  0.1434, 0.6087, 0.8190 and paints 37, 155, 209) and a colour outside sRGB's gamut paints
+  with each component cut to it (P3 red is 255, 0, 0); `extended-linear-srgb` components go
+  through the sRGB transfer function (0.3, 0.6, 0.8 paints 149, 203, 231); `srgb` and
+  `extended-srgb` are used as written (1.2, -0.1, 0.5 paints 255, 0, 128); `gray-gamma-22`
+  and `extended-gray` use their `white` for all three components (0.4 paints 102). A name
+  the catalog lacks resolves to clear (0, 0, 0, 0). Here the sets are converted the same
+  way when read (`RGBA(catalogColorSpace:)`); `display-gamut` is recorded and nothing reads
+  it, and a resolved colour is kept inside sRGB (SwiftUI's `resolve(in:)` reports the
+  extended components).
 
 ## Not yet covered
 

@@ -102,10 +102,12 @@ public enum FixtureAssets {
                         if text.contains(".") { return CGFloat(Double(text) ?? 0) }
                         return CGFloat(Double(text) ?? 0) / 255
                     }
+                    // A gray colour space has one component, white, for all three.
+                    let white = component("white", default: 0)
                     variants.append(ColorVariant(idiom: entry["idiom"] as? String ?? "universal", appearance: appearance(entry),
                                                  colorSpace: color["color-space"] as? String ?? "srgb",
-                                                 components: [component("red", default: 0), component("green", default: 0),
-                                                              component("blue", default: 0), component("alpha", default: 1)]))
+                                                 components: [component("red", default: white), component("green", default: white),
+                                                              component("blue", default: white), component("alpha", default: 1)]))
                 }
                 colors[name] = variants
             case "":
@@ -214,7 +216,9 @@ public enum FixtureAssets {
             return .clear
         }
         let c = variant.components
-        let space: Color.RGBColorSpace = variant.colorSpace == "display-p3" ? .displayP3 : variant.colorSpace == "extended-srgb" ? .sRGBLinear : .sRGB
+        // As AppKit reads a colour set (measured, Docs/elements/Image.md): `extended-srgb` and the
+        // grays are sRGB as written, `extended-linear-srgb` is linear.
+        let space: Color.RGBColorSpace = variant.colorSpace == "display-p3" ? .displayP3 : variant.colorSpace.hasSuffix("linear-srgb") ? .sRGBLinear : .sRGB
         return Color(space, red: c[0], green: c[1], blue: c[2], opacity: c[3])
     }
 }

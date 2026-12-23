@@ -23,13 +23,18 @@ extension Color {
             self.opacity = opacity
         }
 
-        /// Components in `colorSpace`: linear sRGB is encoded; Display P3 is taken as sRGB, as
-        /// `Color(_:red:green:blue:opacity:)` takes it.
+        /// Components in `colorSpace`: linear sRGB is encoded, and Display P3 becomes extended
+        /// sRGB, past 0...1 outside sRGB's gamut (P3 red is 1.0931, -0.2266, -0.1504), as
+        /// SwiftUI's does.
         public init(colorSpace: RGBColorSpace = .sRGB, red: Float, green: Float, blue: Float, opacity: Float = 1) {
-            if colorSpace == .sRGBLinear {
-                self.init(red: Self.encoded(red), green: Self.encoded(green), blue: Self.encoded(blue), opacity: opacity)
-            } else {
+            switch colorSpace {
+            case .sRGB:
                 self.init(red: red, green: green, blue: blue, opacity: opacity)
+            case .sRGBLinear:
+                self.init(red: Self.encoded(red), green: Self.encoded(green), blue: Self.encoded(blue), opacity: opacity)
+            case .displayP3:
+                let c = RGBA.extendedSRGB(displayP3: Double(red), Double(green), Double(blue))
+                self.init(red: Float(c.red), green: Float(c.green), blue: Float(c.blue), opacity: opacity)
             }
         }
 

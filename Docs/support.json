@@ -859,9 +859,10 @@
         {
           "api": "Color(_:bundle:) from asset catalog colour sets",
           "status": "partial",
-          "notes": "sRGB components in float, hex and integer spellings; the light or dark variant per environment.colorScheme. Display P3 components are used as sRGB. A missing name is clear (assumed)",
+          "notes": "Components in float, hex and integer spellings; the light or dark variant per environment.colorScheme. Every colour space Xcode offers is read as measured from a catalog compiled by actool (macOS 27.0.1, 2026-12-23): Display P3 converted to sRGB and cut to its gamut, extended linear sRGB encoded, sRGB and extended sRGB as written, the grays from their white; a missing name is clear, as measured (color/spaces, Docs/elements/Image.md). A resolved colour stays inside sRGB (SwiftUI reports extended components), and display-gamut variants are not chosen between",
           "fixtures": [
             "color/named",
+            "color/spaces",
             "dark/system-colors"
           ]
         },

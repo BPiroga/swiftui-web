@@ -105,11 +105,19 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
     }
 
     /// Creates a constant color from red, green, and blue component values in a colour space.
-    /// Linear components are converted to sRGB; Display P3 components are used as sRGB
-    /// (Docs/elements/Paint.md).
+    /// Linear and Display P3 components are converted to sRGB, and a colour outside sRGB's
+    /// gamut is cut to it, as SwiftUI paints it on a standard-range surface: P3 red is sRGB
+    /// red (Docs/elements/Effects.md).
     public init(_ colorSpace: RGBColorSpace, red: Double, green: Double, blue: Double, opacity: Double = 1) {
-        let convert = colorSpace == .sRGBLinear ? Self.sRGBComponent(fromLinear:) : { $0 }
-        self.init(storage: .rgba(red: convert(red), green: convert(green), blue: convert(blue), opacity: opacity))
+        switch colorSpace {
+        case .sRGB:
+            self.init(storage: .rgba(red: red, green: green, blue: blue, opacity: opacity))
+        case .sRGBLinear:
+            self.init(storage: .rgba(red: Self.sRGBComponent(fromLinear: red), green: Self.sRGBComponent(fromLinear: green), blue: Self.sRGBComponent(fromLinear: blue), opacity: opacity))
+        case .displayP3:
+            let c = RGBA(displayP3Red: red, green: green, blue: blue)
+            self.init(storage: .rgba(red: c.red, green: c.green, blue: c.blue, opacity: opacity))
+        }
     }
 
     /// Creates a constant grayscale color in a colour space.

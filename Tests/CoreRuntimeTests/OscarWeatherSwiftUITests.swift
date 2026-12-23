@@ -84,7 +84,8 @@ private struct CityIntent: WidgetConfigurationIntent {
         guard case .color(let grey) = GraphicsContext.Shading.color(white: 0.5, opacity: 0.8).kind else { Issue.record("not a colour"); return }
         #expect(grey == Color(.sRGB, white: 0.5, opacity: 0.8))
         guard case .color(let red) = GraphicsContext.Shading.color(.displayP3, red: 1, green: 0, blue: 0).kind else { Issue.record("not a colour"); return }
-        #expect(red == Color(.displayP3, red: 1, green: 0, blue: 0))
+        // The shading's own colour-space form reads Display P3 components as linear ones (color/spaces).
+        #expect(red == Color(.sRGBLinear, red: 1, green: 0, blue: 0))
     }
 
     @Test func bareKeyframesRunOneAfterAnother() {

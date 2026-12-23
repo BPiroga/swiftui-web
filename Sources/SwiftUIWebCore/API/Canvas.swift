@@ -132,11 +132,14 @@ public struct GraphicsContext {
         public static var foreground: Shading { Shading(kind: .foreground) }
         public static var backgroundStyle: Shading { Shading(kind: .background) }
         public static func color(_ colorSpace: Color.RGBColorSpace = .sRGB, red: Double, green: Double, blue: Double, opacity: Double = 1) -> Shading {
-            Shading(kind: .color(Color(colorSpace, red: red, green: green, blue: blue, opacity: opacity)))
+            // Measured on macOS 27.0.1 (color/spaces): this form reads Display P3 components as
+            // linear sRGB ones; `.color(Color(.displayP3, ...))` converts them as a view does.
+            Shading(kind: .color(Color(colorSpace == .displayP3 ? .sRGBLinear : colorSpace, red: red, green: green, blue: blue, opacity: opacity)))
         }
         /// A grey of `white` (0 black, 1 white).
         public static func color(_ colorSpace: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading {
-            Shading(kind: .color(Color(colorSpace, white: white, opacity: opacity)))
+            // A Display P3 white reads as a linear one too (0.5 paints 188).
+            Shading(kind: .color(Color(colorSpace == .displayP3 ? .sRGBLinear : colorSpace, white: white, opacity: opacity)))
         }
         public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = GradientOptions()) -> Shading {
             Shading(kind: .linear(gradient, start: startPoint, end: endPoint))

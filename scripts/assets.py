@@ -235,8 +235,10 @@ class Catalog:
             variant = {"idiom": entry.get("idiom", "universal"), "appearance": luminosity,
                        "colorSpace": color.get("color-space", "srgb")}
             try:
+                # A gray colour space has one component, white, for all three.
+                white = components.get("white", "0")
                 for key in ("red", "green", "blue", "alpha"):
-                    variant[key] = component(components.get(key, "1.0" if key == "alpha" else "0"))
+                    variant[key] = component(components.get(key, "1.0" if key == "alpha" else white))
             except ValueError as error:
                 warn(f"{name}: bad component ({error})"); continue
             if contrast: variant["contrast"] = contrast
