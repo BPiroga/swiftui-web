@@ -80,6 +80,9 @@ package final class _GraphicsRecorder {
     package weak var node: ViewNode?
     /// The `symbols` views, by their tags (`resolveSymbol`).
     package var symbols: [(id: AnyHashable, node: ViewNode)] = []
+    /// The union of the bounds of the operations recorded since a `drawLayer` began (the box
+    /// its layer is composited over; a text's ink is not in the list's own extent).
+    package var extent = CGRect.null
 
     package init(environment: EnvironmentValues, textEngine: any TextEngine, scale: CGFloat) {
         self.environment = environment
@@ -101,6 +104,9 @@ public struct GraphicsContext {
     package var layerMasks: [[DisplayCommand]] = []
     /// Clips accumulated on this context, in the canvas's space.
     package var clips: [(Path, Bool)] = []
+    /// The bounding rectangle of the clips of the context a `drawLayer` layer was made from:
+    /// the layer reports it, and the clips themselves apply once, to the finished layer.
+    package var inheritedClipBounds: CGRect? = nil
     /// Filters applied to each operation that follows (`addFilter`), in order.
     package var filters: [Filter] = []
     /// The environment of the canvas view.
@@ -216,7 +222,7 @@ public struct GraphicsContext {
 
     /// The bounding rectangle of the intersection of all current clip shapes.
     public var clipBoundingRect: CGRect {
-        var result: CGRect? = nil
+        var result: CGRect? = inheritedClipBounds
         for (path, _) in clips { result = result.map { $0.intersection(path.boundingRect) } ?? path.boundingRect }
         return result ?? CGRect(x: -CGFloat.infinity, y: -CGFloat.infinity, width: CGFloat.infinity, height: CGFloat.infinity)
     }
@@ -227,6 +233,7 @@ public struct GraphicsContext {
     /// filters and blend mode as effect groups over `bounds` (each operation on its own, as
     /// SwiftUI applies them).
     @MainActor private func withState(bounds: CGRect = .zero, _ body: (inout DisplayList) -> Void) {
+        if !bounds.isEmpty { recorder.extent = recorder.extent.union(bounds) }
         let needsGroup = opacity < 1
         let needsClip = !clips.isEmpty
         if needsGroup { recorder.list.append(.beginGroup(opacity: opacity)) }
@@ -381,11 +388,50 @@ public struct GraphicsContext {
         return ResolvedText(runs: runs, colors: colors, engine: recorder.textEngine, options: environment.textLayoutOptions)
     }
 
-    /// Draws a nested layer with a copy of the context (the layer's drawing goes through this
-    /// context's opacity and clip).
+    /// Draws a layer: `content` draws into a context of its own that starts with this context's
+    /// transform, full opacity, the normal blend mode and no filters, and what it drew is then
+    /// composited here as one picture through this context's opacity, clips, layer masks,
+    /// filters and blend mode. Two overlapping fills in a half-transparent layer are one flat
+    /// shape, and a layer has one shadow (measured, `canvas/draw-layer`). What `content` drew
+    /// before throwing is still drawn, as SwiftUI draws it.
     public func drawLayer(content: (inout GraphicsContext) throws -> Void) rethrows {
         var layer = self
-        try content(&layer)
+        guard opacity < 1 || blendMode != .normal || !filters.isEmpty || !clips.isEmpty || !layerMasks.isEmpty else {
+            // Nothing to apply to the layer as a whole: its drawing goes straight in.
+            try content(&layer)
+            return
+        }
+        // The layer keeps the bounding rectangle of the clips (`clipBoundingRect` reads the same
+        // inside); the clips themselves cut the finished layer.
+        if !clips.isEmpty { layer.inheritedClipBounds = clipBoundingRect }
+        layer.opacity = 1
+        layer.blendMode = .normal
+        layer.filters = []
+        layer.clips = []
+        layer.layerMasks = []
+        let (mark, outer): (Int, CGRect) = _runOnMainActor(recorder) { recorder in
+            let outer = recorder.extent
+            recorder.extent = .null
+            return (recorder.list.commands.count, outer)
+        }
+        do {
+            try content(&layer)
+        } catch {
+            _runOnMainActor(self) { $0.composite(layerFrom: mark, outerExtent: outer) }
+            throw error
+        }
+        _runOnMainActor(self) { $0.composite(layerFrom: mark, outerExtent: outer) }
+    }
+
+    /// Takes the commands recorded since `mark` out of the list and records them again as one
+    /// operation of this context.
+    @MainActor private func composite(layerFrom mark: Int, outerExtent: CGRect) {
+        let extent = recorder.extent.union(recorder.list.paintedExtent(from: mark))
+        let recorded = Array(recorder.list.commands[mark...])
+        recorder.list.commands.removeSubrange(mark...)
+        recorder.extent = outerExtent
+        guard !recorded.isEmpty, opacity > 0 else { return }
+        withState(bounds: extent.isNull ? .zero : extent) { $0.commands += recorded }
     }
 
     // MARK: Images

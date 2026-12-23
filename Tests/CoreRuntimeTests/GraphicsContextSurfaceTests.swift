@@ -98,6 +98,91 @@ import SwiftUIWebHeadless
         #expect(painted.filter { $0.hasPrefix("fillPath(") && $0.hasSuffix("#000000") }.count == 1, "\(painted)")
     }
 
+    /// A layer is composited once (`canvas/draw-layer`): its two fills sit in one opacity group,
+    /// where the same fills drawn straight into the context get a group each.
+    @Test func aLayerTakesTheContextsOpacityOnce() {
+        let circle = Path(ellipseIn: CGRect(x: 0, y: 0, width: 40, height: 40))
+        let layered = commands { context, _ in
+            context.opacity = 0.5
+            context.drawLayer { layer in
+                layer.fill(circle, with: .color(red))
+                layer.fill(circle.offsetBy(dx: 20, dy: 0), with: .color(red))
+            }
+        }
+        #expect(layered.filter { $0 == "beginGroup(opacity: 0.5)" }.count == 1, "\(layered)")
+        #expect(layered.filter { $0.hasPrefix("fillPath(") }.count == 2, "\(layered)")
+        let direct = commands { context, _ in
+            context.opacity = 0.5
+            context.fill(circle, with: .color(red))
+            context.fill(circle.offsetBy(dx: 20, dy: 0), with: .color(red))
+        }
+        #expect(direct.filter { $0 == "beginGroup(opacity: 0.5)" }.count == 2, "\(direct)")
+    }
+
+    @Test func aLayerTakesFiltersBlendModeClipsAndMasksOnce() {
+        let painted = commands { context, _ in
+            context.blendMode = .multiply
+            context.addFilter(.blur(radius: 2))
+            context.clip(to: Path(CGRect(x: 0, y: 0, width: 50, height: 50)))
+            context.clipToLayer { $0.fill(Path(CGRect(x: 0, y: 0, width: 30, height: 30)), with: .color(.black)) }
+            context.drawLayer { layer in
+                layer.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(red))
+                layer.fill(Path(CGRect(x: 30, y: 30, width: 10, height: 10)), with: .color(red))
+            }
+        }
+        #expect(painted.filter { $0.hasPrefix("beginBlend(multiply") }.count == 1, "\(painted)")
+        #expect(painted.filter { $0.hasPrefix("beginFilter(") }.count == 1, "\(painted)")
+        #expect(painted.filter { $0.hasPrefix("clipPath(") }.count == 1, "\(painted)")
+        // The mask covers both fills: the layer's box is the union of what it drew.
+        #expect(painted.contains { $0 == "beginMask(0, 0, 40, 40)" }, "\(painted)")
+        #expect(painted.filter { $0.hasSuffix("#FF0000") }.count == 2, "\(painted)")
+    }
+
+    /// Measured in `canvas/draw-layer`: a layer starts at full opacity with the normal blend mode,
+    /// the context's transform and the context's clip bounding rectangle; what is set inside
+    /// stays inside.
+    @Test func aLayerStartsFreshAndLeavesTheContextAlone() {
+        var inside: (opacity: Double, blend: GraphicsContext.BlendMode, transform: CGAffineTransform, clip: CGRect)?
+        var after: (opacity: Double, clip: CGRect)?
+        let painted = commands { context, _ in
+            context.opacity = 0.5
+            context.blendMode = .multiply
+            context.translateBy(x: 10, y: 20)
+            context.clip(to: Path(CGRect(x: 0, y: 0, width: 60, height: 40)))
+            context.drawLayer { layer in
+                inside = (layer.opacity, layer.blendMode, layer.transform, layer.clipBoundingRect)
+                layer.opacity = 0.25
+                layer.clip(to: Path(CGRect(x: 0, y: 0, width: 5, height: 5)))
+                layer.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(red))
+            }
+            after = (context.opacity, context.clipBoundingRect)
+        }
+        #expect(inside?.opacity == 1 && inside?.blend == .normal)
+        #expect(inside?.transform == CGAffineTransform(translationX: 10, y: 20))
+        #expect(inside?.clip == after?.clip && after?.opacity == 0.5)
+        #expect(painted.contains { $0 == "beginGroup(opacity: 0.25)" } && painted.contains { $0 == "beginGroup(opacity: 0.5)" }, "\(painted)")
+    }
+
+    @Test func aPlainLayerAddsNoGroupsAndAThrowingLayerKeepsItsDrawing() {
+        var caught = false
+        let painted = commands { context, _ in
+            context.drawLayer { $0.fill(Path(CGRect(x: 0, y: 0, width: 10, height: 10)), with: .color(red)) }
+            var faded = context
+            faded.opacity = 0.5
+            do {
+                try faded.drawLayer { layer in
+                    layer.fill(Path(CGRect(x: 20, y: 0, width: 10, height: 10)), with: .color(Color(red: 0, green: 0, blue: 1)))
+                    throw LayerFailed()
+                }
+            } catch { caught = error is LayerFailed }
+            // An empty layer draws nothing, group or otherwise.
+            faded.drawLayer { _ in }
+        }
+        #expect(caught)
+        #expect(painted.filter { $0.hasPrefix("beginGroup") }.count == 1, "\(painted)")
+        #expect(painted.contains { $0.hasSuffix("#0000FF") } && painted.contains { $0.hasSuffix("#FF0000") }, "\(painted)")
+    }
+
     private struct LayerFailed: Error {}
 
     @Test func aLayerThatThrowsLeavesNothingBehind() {

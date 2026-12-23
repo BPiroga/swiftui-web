@@ -79,5 +79,140 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images]
+    private struct LayerStopped: Error {}
+
+    /// `drawLayer`: what the closure draws is one layer, composited into the context with the
+    /// context's opacity, filters, blend mode and clips applied once to the whole of it.
+    public static let drawLayer = Fixture("canvas/draw-layer", size: CGSize(width: 320, height: 240)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int) -> CGRect { CGRect(x: 10 + CGFloat(column) * 78, y: 10 + CGFloat(row) * 58, width: 60, height: 40) }
+            func left(_ rect: CGRect) -> Path { Path(ellipseIn: CGRect(x: rect.minX, y: rect.minY, width: 40, height: 40)) }
+            func right(_ rect: CGRect) -> Path { Path(ellipseIn: CGRect(x: rect.minX + 20, y: rect.minY, width: 40, height: 40)) }
+            // Row 0: half opacity over a layer and over each fill, a blur and a shadow over a layer.
+            var faded = context
+            faded.opacity = 0.5
+            faded.drawLayer { layer in
+                layer.fill(left(cell(0, 0)), with: .color(.red))
+                layer.fill(right(cell(0, 0)), with: .color(.red))
+            }
+            faded.fill(left(cell(1, 0)), with: .color(.red))
+            faded.fill(right(cell(1, 0)), with: .color(.red))
+            var blurred = context
+            blurred.addFilter(.blur(radius: 3))
+            blurred.drawLayer { layer in
+                layer.fill(Path(CGRect(x: cell(2, 0).minX + 5, y: cell(2, 0).minY + 5, width: 25, height: 30)), with: .color(.blue))
+                layer.fill(Path(CGRect(x: cell(2, 0).minX + 30, y: cell(2, 0).minY + 5, width: 25, height: 30)), with: .color(.yellow))
+            }
+            var shadowed = context
+            shadowed.addFilter(.shadow(color: .black, radius: 2, x: 6, y: 6))
+            shadowed.drawLayer { layer in
+                layer.fill(Path(CGRect(x: cell(3, 0).minX, y: cell(3, 0).minY, width: 30, height: 20)), with: .color(.green))
+                layer.fill(Path(CGRect(x: cell(3, 0).minX + 15, y: cell(3, 0).minY + 10, width: 30, height: 20)), with: .color(.orange))
+            }
+            // Row 1: a blend mode, a clip and a layer mask over a layer, and the state a layer starts with.
+            context.fill(Path(cell(0, 1)), with: .color(.yellow))
+            var multiplied = context
+            multiplied.blendMode = .multiply
+            multiplied.drawLayer { layer in
+                layer.fill(left(cell(0, 1)), with: .color(.cyan))
+                layer.fill(right(cell(0, 1)), with: .color(.pink))
+            }
+            var clipped = context
+            clipped.clip(to: Path(ellipseIn: cell(1, 1)))
+            clipped.drawLayer { layer in
+                layer.fill(Path(cell(1, 1)), with: .color(.purple))
+                layer.fill(Path(cell(1, 1).insetBy(dx: 20, dy: 0)), with: .color(.white))
+            }
+            var masked = context
+            masked.clipToLayer(opacity: 0.5) { $0.fill(Path(ellipseIn: cell(2, 1)), with: .color(.black)) }
+            masked.drawLayer { layer in
+                layer.fill(left(cell(2, 1)), with: .color(.blue))
+                layer.fill(right(cell(2, 1)), with: .color(.blue))
+            }
+            var state = context
+            state.opacity = 0.5
+            state.blendMode = .multiply
+            state.translateBy(x: cell(3, 1).minX, y: cell(3, 1).minY)
+            state.clip(to: Path(CGRect(x: 0, y: 0, width: 60, height: 40)))
+            state.addFilter(.brightness(0))
+            let outer = state
+            state.drawLayer { layer in
+                func mark(_ index: Int, _ same: Bool) {
+                    layer.fill(Path(CGRect(x: CGFloat(index % 3) * 20 + 2, y: CGFloat(index / 3) * 20 + 2, width: 16, height: 16)), with: .color(same ? .green : .red))
+                }
+                mark(0, layer.opacity == 1)
+                mark(1, layer.blendMode == .normal)
+                mark(2, layer.transform == outer.transform)
+                mark(3, layer.clipBoundingRect == outer.clipBoundingRect)
+                mark(4, layer.clipBoundingRect.width > 1000)
+                mark(5, layer.opacity == 0.5)
+            }
+            // Row 2: opacity set inside a faded layer, a rotated context's layer, layers in layers,
+            // and a filter added inside a layer that ends with it.
+            var twice = context
+            twice.opacity = 0.5
+            twice.drawLayer { layer in
+                layer.fill(left(cell(0, 2)), with: .color(.red))
+                layer.opacity = 0.5
+                layer.fill(right(cell(0, 2)), with: .color(.red))
+            }
+            var turned = context
+            turned.translateBy(x: cell(1, 2).midX, y: cell(1, 2).midY)
+            turned.rotate(by: .degrees(20))
+            turned.opacity = 0.5
+            turned.drawLayer { layer in
+                layer.fill(Path(CGRect(x: -20, y: -12, width: 30, height: 24)), with: .color(.orange))
+                layer.translateBy(x: 10, y: 0)
+                layer.fill(Path(CGRect(x: -10, y: -12, width: 30, height: 24)), with: .color(.orange))
+            }
+            var nested = context
+            nested.opacity = 0.5
+            nested.drawLayer { layer in
+                layer.fill(left(cell(2, 2)), with: .color(.green))
+                layer.opacity = 0.5
+                layer.drawLayer { inner in
+                    inner.fill(right(cell(2, 2)), with: .color(.blue))
+                    inner.fill(Path(cell(2, 2).insetBy(dx: 10, dy: 15)), with: .color(.blue))
+                }
+            }
+            var scoped = context
+            scoped.drawLayer { layer in
+                layer.addFilter(.blur(radius: 3))
+                layer.fill(Path(CGRect(x: cell(3, 2).minX + 5, y: cell(3, 2).minY + 8, width: 22, height: 24)), with: .color(.purple))
+            }
+            scoped.fill(Path(CGRect(x: cell(3, 2).minX + 33, y: cell(3, 2).minY + 8, width: 22, height: 24)), with: .color(.purple))
+            // Row 3: a blur over two shapes in one layer, a colour filter over a layer, a stroke
+            // in a faded layer, an empty layer, and a layer whose closure throws after drawing.
+            var merged = context
+            merged.addFilter(.blur(radius: 4))
+            merged.drawLayer { layer in
+                layer.fill(Path(ellipseIn: CGRect(x: cell(0, 3).minX + 4, y: cell(0, 3).minY + 8, width: 24, height: 24)), with: .color(.black))
+                layer.fill(Path(ellipseIn: CGRect(x: cell(0, 3).minX + 32, y: cell(0, 3).minY + 8, width: 24, height: 24)), with: .color(.black))
+            }
+            var grey = context
+            grey.addFilter(.grayscale(1))
+            grey.opacity = 0.5
+            grey.drawLayer { layer in
+                layer.fill(left(cell(1, 3)), with: .color(.red))
+                layer.fill(right(cell(1, 3)), with: .color(.blue))
+            }
+            var outlined = context
+            outlined.opacity = 0.5
+            outlined.drawLayer { layer in
+                layer.fill(Path(cell(2, 3).insetBy(dx: 6, dy: 6)), with: .color(.blue))
+                layer.stroke(Path(cell(2, 3).insetBy(dx: 6, dy: 6)), with: .color(.blue), lineWidth: 8)
+            }
+            var empty = context
+            empty.opacity = 0.5
+            empty.drawLayer { _ in }
+            empty.fill(Path(CGRect(x: cell(3, 3).minX, y: cell(3, 3).minY, width: 28, height: 40)), with: .color(.gray))
+            try? context.drawLayer { layer in
+                layer.fill(Path(CGRect(x: cell(3, 3).minX + 32, y: cell(3, 3).minY, width: 28, height: 40)), with: .color(.red))
+                throw LayerStopped()
+            }
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, drawLayer]
 }

@@ -11,7 +11,8 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `GraphicsContext.fill(_:with:style:)`, `stroke(_:with:lineWidth:)`, `stroke(_:with:style:)` | implemented |
 | `draw(Text, at:anchor:)`, `draw(Text, in:)`, `resolve(Text)`, `ResolvedText.measure(in:)`/`firstBaseline(in:)` | implemented (text uses the environment's font and colour; `draw(in:)` wraps at the rect's width from its top leading corner, as Apple does) |
 | `transform`, `translateBy`, `scaleBy`, `rotate(by:)`, `concatenate` | implemented (paths are transformed before recording; text rotation uses the display list's new `concat` op) |
-| `opacity`, `clip(to:style:options:)`, `clipBoundingRect`, `drawLayer` | implemented (`ClipOptions.inverse` ignored) |
+| `opacity`, `clip(to:style:options:)`, `clipBoundingRect` | implemented (`ClipOptions.inverse` ignored) |
+| `drawLayer(content:)` | implemented (2026-12-23, `canvas/draw-layer`): the closure's drawing is one layer, composited through the context's opacity, clips, layer masks, filters and blend mode once |
 | `blendMode` | implemented (2026-10-04): each operation composites in a `beginBlend` group over its bounds (`canvas/images`: yellow over cyan multiplied to green) |
 | `Shading.color`, `.foreground`, `.backgroundStyle`, `.linearGradient`, `.radialGradient`, `.conicGradient`, `.style(_:)` | implemented (gradients since 2026-09-04, `Docs/elements/Gradient.md`) |
 | `Shading.tiledImage(_:origin:sourceRect:scale:)` | implemented: a catalog image tiled from the origin at the scale across the path's bounds, clipped to the path (`sourceRect` ignored) |
@@ -63,6 +64,29 @@ Tier A: 2 fixtures exact. Tier B 2/2 in Chromium (≤ 0.11 %) and WebKit (≤ 0.
 with the failure the 0.5 pt narrower "Above" (the known hinting class), canvas pixels ≤ 0.08 %.
 `CanvasTests` cover canvas-space offsets and clipping, transforms, opacity, clips, rotated text
 and flexibility. wasm js tests pass.
+
+## Layers (macOS 27.0.1, `canvas/draw-layer`, 2026-12-23)
+
+Sixteen 60 × 40 cells rendered by SwiftUI 8, each a `drawLayer` under one piece of context state.
+
+| Property | Value | Probe |
+|---|---|---|
+| Opacity | applied to the finished layer: two overlapping red circles in a layer of a 0.5 context are alpha 128 everywhere, the overlap included; the same fills drawn straight into the context are 128 and 192 in the overlap | cells (0, 0) and (1, 0) |
+| Filters | applied to the finished layer: one blur over a blue and a yellow rect, one shadow under two overlapping rects (none of the upper rect on the lower), one greyscale | cells (2, 0), (3, 0), (0, 3), (1, 3) |
+| Blend mode | the layer's contents composite normally among themselves, and the layer is multiplied into the canvas | cell (0, 1) |
+| Clips and layer masks | cut the finished layer: an ellipse clip, and a `clipToLayer` mask at 0.5 (alpha 128 over the whole union of two circles) | cells (1, 1) and (2, 1) |
+| The layer's context | starts with `opacity` 1 and `blendMode` `.normal` whatever the outer context has, with the outer `transform`, and reports the outer `clipBoundingRect` | cell (3, 1): six marks, green for true |
+| State set inside | stays inside: an opacity set in the layer multiplies with the outer one (0.5 × 0.5 leaves alpha 64), a filter added in the layer applies to its later drawing only and is gone after it, and a layer in a layer composites the same way | cells (0, 2), (2, 2), (3, 2) |
+| Empty and throwing layers | an empty layer draws nothing; what a closure drew before it threw is drawn | cell (3, 3) |
+
+Here `drawLayer` records the closure's commands apart (a context with the transform kept and the
+rest reset), takes them out of the list and records them again as one operation over the union
+of their bounds, so the opacity group, the clips, the masks and the filter and blend groups each
+open once around the whole layer. A context with none of that state draws its layer straight in.
+The CoreGraphics painter now paints a mask's content in a transparency layer of its own, as the
+Canvas2D, WebGL and Cairo painters already composited it: drawn straight under the mask's clip,
+the two circles of cell (2, 1) were each halved and their overlap showed (0.65 % of the pixels).
+Tier A exact; Tier C 0.01 %; Tier B in Chromium 0.09 % (Canvas2D) and 0.07 % (WebGL).
 
 ## Not yet covered
 

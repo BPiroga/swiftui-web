@@ -26,6 +26,8 @@ public final class CoreGraphicsPainter {
         /// The mask draws into a bitmap; `beginMasked` turns it into a clip on the parent.
         case mask(parent: CGContext, device: CGRect)
         case masked
+        /// Masked content inside a transparency layer of its own.
+        case maskedLayer
     }
 
     public func paint(_ list: DisplayList, into root: CGContext) {
@@ -128,7 +130,11 @@ public final class CoreGraphicsPainter {
                 } else {
                     ctx.clip(to: .null)
                 }
-                groups.append(.masked)
+                // The content composites as one picture through the mask: drawn straight under
+                // the clip, two overlapping fills under a half mask would each be halved and
+                // show their overlap (`canvas/draw-layer`).
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                groups.append(.maskedLayer)
             case .beginBlend(let mode, _):
                 ctx.saveGState()
                 ctx.setBlendMode(Self.cgBlendMode(mode))
@@ -147,6 +153,9 @@ public final class CoreGraphicsPainter {
                     }
                     ctx = parent
                 case .masked:
+                    ctx.restoreGState()
+                case .maskedLayer:
+                    ctx.endTransparencyLayer()
                     ctx.restoreGState()
                 case .mask(let parent, let device):
                     // A mask without content: drop the bitmap (or the empty clip).
