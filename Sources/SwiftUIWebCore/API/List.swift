@@ -66,7 +66,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let rowsOnly = platform.isIOS && !profile.cards
         // iOS 26: sections with a `sectionIndexLabel` list their labels down the trailing edge.
         // The labels come from the content's views, so sections a lazy list hasn't made yet count.
-        let indexEntries = platform.isIOS && sectionIndexVisibility != .hidden ? _sectionIndexEntries(of: content, id: nil) : []
+        let indexEntries = platform.isIOS && sectionIndexVisibility != .hidden ? _sectionIndexEntriesOf(content, id: nil) : []
         ScrollView(.vertical) {
             _ListContent(content: content, selection: selection, profile: profile, pinsFirstHeader: pinnedHeader != nil,
                          sectionIndex: indexEntries.isEmpty ? nil : sectionIndex)
@@ -574,7 +574,7 @@ package struct _SectionIndexEntry {
 /// The `sectionIndexLabel`s in a list's content, in order, read from the views themselves:
 /// a labelled section, the sections a `ForEach` makes (each with its element's identity), and
 /// the parts of a builder's tuple.
-func _sectionIndexEntries(of content: Any, id: AnyHashable?) -> [_SectionIndexEntry] {
+func _sectionIndexEntriesOf(_ content: Any, id: AnyHashable?) -> [_SectionIndexEntry] {
     (content as? any _SectionIndexEntriesProviding)?._sectionIndexEntries(id: id) ?? []
 }
 
@@ -587,24 +587,24 @@ extension ModifiedContent: _SectionIndexEntriesProviding {
         if let label = modifier as? _LayoutValueModifier<SectionIndexLabelKey> {
             return label.value.map { [_SectionIndexEntry(label: $0.text.resolvedString, id: id)] } ?? []
         }
-        return _sectionIndexEntries(of: content, id: id)
+        return _sectionIndexEntriesOf(content, id: id)
     }
 }
 
 extension ForEach: _SectionIndexEntriesProviding {
     package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] {
-        data.flatMap { element in _sectionIndexEntries(of: content(element), id: AnyHashable(element[keyPath: idPath])) }
+        data.flatMap { element in _sectionIndexEntriesOf(content(element), id: AnyHashable(element[keyPath: idPath])) }
     }
 }
 
 extension TupleView: _SectionIndexEntriesProviding {
     package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] {
-        Mirror(reflecting: value).children.flatMap { _sectionIndexEntries(of: $0.value, id: id) }
+        Mirror(reflecting: value).children.flatMap { _sectionIndexEntriesOf($0.value, id: id) }
     }
 }
 
 extension Group: _SectionIndexEntriesProviding {
-    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] { _sectionIndexEntries(of: content, id: id) }
+    package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] { _sectionIndexEntriesOf(content, id: id) }
 }
 
 /// iOS 26's section index: the sections' labels down the list's trailing edge in the tint, each
