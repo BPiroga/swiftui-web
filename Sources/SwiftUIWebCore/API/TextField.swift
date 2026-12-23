@@ -267,6 +267,7 @@ public struct TextField<Label: View>: View {
         configuration.onEditingChanged = onEditingChanged
         configuration.onCommit = onCommit
         configuration.selection = selection
+        configuration.searchSubmit = searchSubmit
         configuration.isStyleConfiguration = true
         return configuration
     }
@@ -274,7 +275,7 @@ public struct TextField<Label: View>: View {
     @ViewBuilder private func _fieldBody(style: any TextFieldStyle) -> some View {
         let core = _TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure, style: style,
                                   axis: axis, commitsOnSubmit: commitsOnSubmit, onEditingChanged: onEditingChanged, onCommit: onCommit,
-                                  selection: selection)
+                                  selection: selection, searchSubmit: searchSubmit)
         switch formStyle {
         case nil:
             core
@@ -284,7 +285,8 @@ public struct TextField<Label: View>: View {
             _FormLabeledRow(label: labelsHidden ? nil : AnyView(_ControlLabel(label: label)),
                             content: AnyView(_TextFieldCore(text: text, placeholder: prompt?.resolvedString ?? _labelString, isSecure: isSecure,
                                                             style: PlainTextFieldStyle(), fitsText: true, axis: axis, commitsOnSubmit: commitsOnSubmit,
-                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection)),
+                                                            onEditingChanged: onEditingChanged, onCommit: onCommit, selection: selection,
+                                                            searchSubmit: searchSubmit)),
                             mode: .grouped)
         }
     }
@@ -596,10 +598,12 @@ public struct _TextFieldCore: View {
     package let onCommit: (() -> Void)?
     /// `TextField(text:selection:)`: follows the host's selection and sets it.
     package let selection: Binding<TextSelection?>?
+    /// A searchable's field: Return runs these `.search` actions (TextField.searchSubmit).
+    package let searchSubmit: _SubmitHandlers?
 
     package init(text: Binding<String>, placeholder: String, isSecure: Bool, style: any TextFieldStyle, fitsText: Bool = false,
                  axis: Axis? = nil, commitsOnSubmit: Bool = false, onEditingChanged: ((Bool) -> Void)? = nil, onCommit: (() -> Void)? = nil,
-                 selection: Binding<TextSelection?>? = nil) {
+                 selection: Binding<TextSelection?>? = nil, searchSubmit: _SubmitHandlers? = nil) {
         self.text = text
         self.placeholder = placeholder
         self.isSecure = isSecure
@@ -610,6 +614,7 @@ public struct _TextFieldCore: View {
         self.onEditingChanged = onEditingChanged
         self.onCommit = onCommit
         self.selection = selection
+        self.searchSubmit = searchSubmit
     }
 
     public typealias Body = Never
