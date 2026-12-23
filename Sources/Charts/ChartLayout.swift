@@ -100,8 +100,8 @@ package struct _ChartModel {
         self.records = Self.sampleFunctions(records, configured: configuration.xDomain)
         resolveSeries(configuration)
         stack()
-        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero, marks: configuration.xAxis.marks)
-        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero, marks: configuration.yAxis.marks)
+        x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero, modify: configuration.xModifyInferred, marks: configuration.xAxis.marks)
+        y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero, modify: configuration.yModifyInferred, marks: configuration.yAxis.marks)
         y.reversed = y.isNominal
     }
 
@@ -232,7 +232,7 @@ package struct _ChartModel {
         }
     }
 
-    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, marks: [AxisMarks]?) -> _Scale {
+    private static func makeScale(records: [_MarkRecord], axis: Axis, configured: _ScaleDomain?, includesZero wantsZero: Bool?, modify: (([_PlotValue]) -> [_PlotValue])? = nil, marks: [AxisMarks]?) -> _Scale {
         var scale = _Scale()
         var values: [_PlotValue] = []
         var unit: Calendar.Component?
@@ -268,6 +268,22 @@ package struct _ChartModel {
                 var lo = numbers.min() ?? 0, hi = numbers.max() ?? 1
                 if includesZero || numbers.isEmpty { lo = min(lo, 0); hi = max(hi, 0) }
                 scale.domain = lo...hi
+            }
+            // `.automatic(dataType:modifyInferredDomain:)`: the app's function changes the
+            // inferred domain, and the scale spans what it returns.
+            if let modify {
+                let inferred: [_PlotValue]
+                switch scale.kind {
+                case .nominal: inferred = scale.categories.map { .category($0) }
+                case .temporal: inferred = [scale.domain.lowerBound, scale.domain.upperBound].map { .date(Date(timeIntervalSinceReferenceDate: $0)) }
+                case .quantitative: inferred = [.number(scale.domain.lowerBound), .number(scale.domain.upperBound)]
+                }
+                switch _ScaleDomain(values: modify(inferred)) {
+                case .categories(let c)?: scale.kind = .nominal; scale.categories = c
+                case .numbers(let range)?: scale.kind = .quantitative; scale.domain = range
+                case .dates(let range)?: scale.kind = .temporal; scale.domain = range.lowerBound.timeIntervalSinceReferenceDate...range.upperBound.timeIntervalSinceReferenceDate
+                case nil: break
+                }
             }
         }
         if let m = marks?.first, case .values(let v) = m.values.kind { scale.customValues = v }
