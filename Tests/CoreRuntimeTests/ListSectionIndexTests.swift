@@ -83,6 +83,9 @@ import SwiftUIWebHeadless
         // C's rows start below the window; a press on its label brings them up.
         #expect((r.probeFrames["C0"]?.minY ?? .infinity) > size.height)
         let c = entryCenter(2, of: 3)
+        let hit = r.interactiveNode(at: c)
+        #expect(hit?.nodeDescription.contains("Tap") == true,
+                "hit \(String(describing: hit?.nodeDescription)) at \(String(describing: hit?.frameInRoot)); trailing interactive: \(r.interactiveNodes.filter { $0.frameInRoot.maxX > 340 }.map { "\($0.nodeDescription) \($0.frameInRoot)" })")
         r.pointerDown(at: c)
         r.pointerUp(at: c)
         r.layout(in: size)
