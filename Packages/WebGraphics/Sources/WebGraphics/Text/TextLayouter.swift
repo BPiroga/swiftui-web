@@ -352,11 +352,21 @@ public struct TextLayouter {
             let lineFonts = piece.runsShown.map { fonts.indices.contains($0) ? fonts[$0] : firstFont }
             let lineMetrics = lineFonts.map(metrics)
             let inlineHeight = piece.runsShown.compactMap { runs.indices.contains($0) ? runs[$0].inlineHeight : nil }.max() ?? 0
-            let lineHeight = max(lineMetrics.map(\.lineHeight).max() ?? 0, inlineHeight)
+            var lineHeight = max(lineMetrics.map(\.lineHeight).max() ?? 0, inlineHeight)
             let scaledStyle = lineFonts.contains { $0.sizeCategory != nil }
-            let unroundedHeight = scaledStyle ? max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight) : lineHeight
-            let baseline = lineMetrics.map(\.baseline).max() ?? 0
-            let pitch = lineMetrics.map { $0.pitch(lineSpacing: options.lineSpacing) }.max() ?? 0
+            var unroundedHeight = scaledStyle ? max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight) : lineHeight
+            var baseline = lineMetrics.map(\.baseline).max() ?? 0
+            var pitch = lineMetrics.map { $0.pitch(lineSpacing: options.lineSpacing) }.max() ?? 0
+            if options.lineHeightMultiple > 0 {
+                // The line takes the multiple of its natural height; the difference comes off
+                // (or goes onto) its top, so the baseline moves with it (Core Text's rule).
+                let natural = max(lineMetrics.map { $0.unroundedLineHeight > 0 ? $0.unroundedLineHeight : $0.lineHeight }.max() ?? 0, inlineHeight)
+                let scaled = natural * options.lineHeightMultiple
+                baseline += scaled - natural
+                pitch = scaled + options.lineSpacing
+                unroundedHeight = scaled
+                lineHeight = halfUp(scaled)
+            }
             let start = string.index(string.startIndex, offsetBy: piece.lo)
             let end = string.index(string.startIndex, offsetBy: piece.hi)
             lines.append(TextLayout.Line(range: start..<end, width: piece.width, inkWidth: piece.inkWidth,

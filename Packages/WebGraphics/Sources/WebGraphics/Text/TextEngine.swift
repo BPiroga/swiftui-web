@@ -39,6 +39,10 @@ public struct TextLayoutOptions: Hashable, Sendable {
     /// Whether a paragraph wrapping to exactly two lines moves its first line's last word down
     /// rather than leave one word alone (SwiftUI's text does; UIKit's text views do not).
     public var balancesTwoLines = true
+    /// The multiple of the natural line height each line takes (0: the natural height), as
+    /// Core Text's paragraph style applies it: the change comes off the top of the line, so the
+    /// baseline keeps its distance from the line's bottom (SwiftUI's `_lineHeightMultiple`).
+    public var lineHeightMultiple: CGFloat = 0
 
     /// The same options with the letter spacing taken out (the layouter measures it itself).
     public var withoutLetterSpacing: TextLayoutOptions {
@@ -195,6 +199,7 @@ public enum TextMetricsKey {
         if let limit = options.lineLimit { slot += ";l\(limit)" }
         if options.minimumLines > 0 { slot += ";r\(options.minimumLines)" }
         if options.lineSpacing != 0 { slot += ";s\(options.lineSpacing)" }
+        if options.lineHeightMultiple > 0 { slot += ";m\(options.lineHeightMultiple)" }
         switch options.truncationMode {
         case .tail: break
         case .head: slot += ";thead"

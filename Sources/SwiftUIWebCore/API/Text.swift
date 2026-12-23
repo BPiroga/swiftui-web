@@ -518,20 +518,20 @@ extension EnvironmentValues {
     }
 
     /// The multiple of the font's line height that text lines take (0, the default: the font's
-    /// own). Apple's underscored value (Mlem sets 0.8 on its name labels). Stored, not applied.
+    /// own). Apple's underscored value (Mlem sets 0.8 on its name labels); the layout takes the
+    /// difference off the top of each line, as Core Text does.
     public var _lineHeightMultiple: CGFloat {
         get { self[LineHeightMultipleKey.self] }
         set { self[LineHeightMultipleKey.self] = newValue }
     }
 
     /// Whether inter-character spacing should tighten to fit the text into the available space.
-    /// Stored, not applied.
     public var allowsTightening: Bool {
         get { self[AllowsTighteningKey.self] }
         set { self[AllowsTighteningKey.self] = newValue }
     }
 
-    /// The minimum permissible proportion to shrink the font size to fit the text. Stored, not applied.
+    /// The minimum permissible proportion to shrink the font size to fit the text.
     public var minimumScaleFactor: CGFloat {
         get { self[MinimumScaleFactorKey.self] }
         set { self[MinimumScaleFactorKey.self] = newValue }
@@ -562,8 +562,10 @@ extension EnvironmentValues {
     }
 
     package var textLayoutOptions: TextLayoutOptions {
-        TextLayoutOptions(lineLimit: lineLimit, truncationMode: truncationMode, lineSpacing: lineSpacing, minimumLines: minimumLines,
-                          kerning: _kerning, tracking: _tracking, textScale: _textScale, minimumScaleFactor: minimumScaleFactor, allowsTightening: allowsTightening)
+        var options = TextLayoutOptions(lineLimit: lineLimit, truncationMode: truncationMode, lineSpacing: lineSpacing, minimumLines: minimumLines,
+                                        kerning: _kerning, tracking: _tracking, textScale: _textScale, minimumScaleFactor: minimumScaleFactor, allowsTightening: allowsTightening)
+        options.lineHeightMultiple = max(0, _lineHeightMultiple)
+        return options
     }
 
     /// The text scale of this environment (`View.textScale`).
@@ -1116,13 +1118,20 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         // style's pitch exceeds its line: iOS body at xSmall is 20.5 on a 22.5 pitch, measured on
         // `ios/text/dynamic-xsmall`, whose paragraph keeps one line in 41.5).
         let metrics = environment.platformProfile.systemFontMetrics(for: font)
-        let first = metrics.lineHeight
-        let pitch = (metrics.linePitch > 0 ? metrics.linePitch : metrics.lineHeight) + layoutOptions.lineSpacing
+        var first = metrics.lineHeight
+        var pitch = (metrics.linePitch > 0 ? metrics.linePitch : metrics.lineHeight) + layoutOptions.lineSpacing
+        if layoutOptions.lineHeightMultiple > 0 {
+            // `_lineHeightMultiple`: each line is that multiple of the natural one (TextLayouter).
+            let scaled = (metrics.unroundedLineHeight > 0 ? metrics.unroundedLineHeight : metrics.lineHeight) * layoutOptions.lineHeightMultiple
+            first = (scaled * 2 - 1e-9).rounded(.up) / 2
+            pitch = scaled + layoutOptions.lineSpacing
+        }
         guard pitch > 0, first > 0 else { return natural }
         // A multi-line height is the unrounded line plus the pitches, rounded up to the half point,
         // as SwiftUI reports it (two lines of iOS body at xxxLarge are 67: 32.71 + 34.25 → 67, not
         // 33 + 34.25), so a text proposed its own two-line height keeps two lines.
-        let unrounded = font.sizeCategory != nil && metrics.unroundedLineHeight > 0 ? metrics.unroundedLineHeight : first
+        let unrounded = layoutOptions.lineHeightMultiple > 0 ? pitch - layoutOptions.lineSpacing
+            : font.sizeCategory != nil && metrics.unroundedLineHeight > 0 ? metrics.unroundedLineHeight : first
         func heightOf(_ count: Int) -> CGFloat { count == 1 ? first : ((unrounded + CGFloat(count - 1) * pitch) * 2 - 1e-9).rounded(.up) / 2 }
         let lines = 1 + Int(((natural.size.height - first) / pitch).rounded())
         var kept = 1

@@ -122,6 +122,36 @@ private let large = ResolvedFont(family: "system", size: 26, weight: .regular, i
         #expect(l.lines[1].baseline == 33)   // 13 + (16 + 4)
     }
 
+    /// `_lineHeightMultiple` (Mlem's name labels): each line is that multiple of its natural
+    /// height, the difference taken off its top, so the baseline moves by it; line spacing
+    /// still adds to the pitch.
+    @Test func lineHeightMultipleScalesEachLineFromTheTop() {
+        var tight = TextLayoutOptions()
+        tight.lineHeightMultiple = 0.75
+        let l = lay("Hello world", width: 100, options: tight)
+        #expect(l.size.height == 24)   // two 12 pt lines (16 × 0.75)
+        #expect(l.lines.map(\.baseline) == [9, 21])   // 13 − 4, then a 12 pt pitch below
+        let one = lay("Hello", width: nil, options: tight)
+        #expect(one.size == CGSize(width: 50, height: 12) && one.firstBaseline == 9)
+        var loose = TextLayoutOptions(lineSpacing: 4)
+        loose.lineHeightMultiple = 1.5
+        let spaced = lay("Hello world", width: 100, options: loose)
+        #expect(spaced.size.height == 52 && spaced.lines.map(\.baseline) == [21, 49])   // 24 + 4 + 24
+        // The multiple is part of a recording's key.
+        let body = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: .body)
+        #expect(TextMetricsKey.make(runs: [StyledRun("Hi", font: body)], options: tight, width: nil) == "style:body|;m0.75|Hi")
+    }
+
+    @Test @MainActor func lineHeightMultipleReachesTheLayoutOptions() {
+        let runtime = Runtime()
+        runtime.mount(Text("x").environment(\._lineHeightMultiple, 0.8))
+        runtime.layout(in: CGSize(width: 100, height: 100))
+        var node: ViewNode? = runtime.root
+        while let n = node, !(n is TextNode) { node = n.structuralChildren.first }
+        let text = try! #require(node as? TextNode)
+        #expect(text.environment.textLayoutOptions.lineHeightMultiple == 0.8)
+    }
+
     @Test func mixedFontsShareOneLineWithTheTallestMetrics() {
         let l = layouter().layout([StyledRun("Big ", font: large), StyledRun("small", font: small)], options: .default, width: nil)
         #expect(l.lines.count == 1 && l.size == CGSize(width: 90, height: 38) && l.firstBaseline == 29)
