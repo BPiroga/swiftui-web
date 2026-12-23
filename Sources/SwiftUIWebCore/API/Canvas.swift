@@ -242,14 +242,26 @@ public struct GraphicsContext {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
         }
-        var effects: [PendingEffect] = []
+        var stages: [EffectStage] = []
         var projection = CGAffineTransform.identity
         for filter in filters {
-            if case .transform(let matrix) = filter.kind { projection = projection.concatenating(matrix) } else { effects.append(filter.effect(in: environment)) }
+            switch filter.kind {
+            case .transform(let matrix): projection = projection.concatenating(matrix)
+            case .threshold(let min, let max, let color):
+                // The filter's colour where the alpha is in range: its own alpha is an opacity
+                // group around the cut.
+                let resolved = color.resolve(in: environment)
+                if resolved.alpha < 1 { stages.append(.effect(.opacity(resolved.alpha))) }
+                let low = Self.thresholdMatrix(resolved, over: min, inclusive: true)
+                if max < 1 {
+                    stages.append(.band(low: low, above: Self.thresholdMatrix(resolved, over: max, inclusive: false)))
+                } else {
+                    stages.append(.effect(.filter(.colorMatrix(low))))
+                }
+            default: stages.append(.effect(filter.effect(in: environment)))
+            }
         }
-        if let mode = blendMode._displayMode, mode != .normal { effects.append(.blend(mode)) }
-        var context = PaintContext(origin: .zero, scale: recorder.scale)
-        context.effects = effects
+        if let mode = blendMode._displayMode, mode != .normal { stages.append(.effect(.blend(mode))) }
         for mask in layerMasks {
             recorder.list.append(.beginMask(bounds: bounds))
             if mask.inverse {
@@ -268,9 +280,9 @@ public struct GraphicsContext {
             recorder.list.append(.beginMasked)
         }
         if projection == .identity {
-            context.withEffects(bounds, into: &recorder.list, body)
+            record(stages[...], bounds: bounds, into: &recorder.list, body)
         } else {
-            context.withEffects(bounds.applying(projection), into: &recorder.list) { list in
+            record(stages[...], bounds: bounds.applying(projection), into: &recorder.list) { list in
                 list.append(.save)
                 list.append(.concat(projection))
                 body(&list)
@@ -280,6 +292,88 @@ public struct GraphicsContext {
         for _ in layerMasks { recorder.list.append(.endGroup) }
         if needsClip { recorder.list.append(.restore) }
         if needsGroup { recorder.list.append(.endGroup) }
+    }
+
+    /// One step between an operation and the canvas, outermost first: an effect group, or an
+    /// alpha threshold with an upper bound, which needs the operation's drawing twice.
+    private enum EffectStage {
+        case effect(PendingEffect)
+        case band(low: ColorMatrix, above: ColorMatrix)
+    }
+
+    /// Records `body` inside the stages' groups and returns the box they cover (null when the
+    /// body drew nothing). Each group's box takes in what the groups inside it spread to: a
+    /// colour matrix around a blur filters the blur's whole halo, not only the drawing's own box
+    /// (a painter filters a group within its box and composites the rest as it is). A band is
+    /// the drawing cut at its lower alpha, masked by what is left of its box when the drawing
+    /// cut at its upper alpha is erased from it: ops every painter has.
+    @MainActor @discardableResult
+    private func record(_ stages: ArraySlice<EffectStage>, bounds: CGRect, into list: inout DisplayList, _ body: (inout DisplayList) -> Void) -> CGRect {
+        let split = stages.firstIndex { if case .band = $0 { return true } else { return false } } ?? stages.endIndex
+        let effects: [PendingEffect] = stages[..<split].compactMap { if case .effect(let effect) = $0 { return effect } else { return nil } }
+        var inner = DisplayList()
+        var box: CGRect
+        if split < stages.endIndex, case .band(let low, let above) = stages[split] {
+            var content = DisplayList()
+            let covered = record(stages[(split + 1)...], bounds: bounds, into: &content, body)
+            guard !content.commands.isEmpty, !covered.isNull else { return .null }
+            box = covered.insetBy(dx: -1, dy: -1)
+            inner.append(.beginMask(bounds: box))
+            inner.append(.fillRect(box, RGBA(r: 0, g: 0, b: 0)))
+            inner.append(.beginBlend(.destinationOut, bounds: box))
+            inner.append(.beginFilter(.colorMatrix(above), bounds: box))
+            inner.commands += content.commands
+            inner.append(.endGroup)
+            inner.append(.endGroup)
+            inner.append(.beginMasked)
+            inner.append(.beginFilter(.colorMatrix(low), bounds: box))
+            inner.commands += content.commands
+            inner.append(.endGroup)
+            inner.append(.endGroup)
+        } else {
+            // The body paints first so the groups can cover what it paints outside `bounds` (a
+            // stroke wider than its frame is filtered whole).
+            body(&inner)
+            guard !inner.commands.isEmpty else { return .null }
+            let painted = inner.paintedExtent()
+            box = painted.isNull ? bounds : bounds.union(painted)
+        }
+        guard !effects.isEmpty else {
+            list.commands += inner.commands
+            return box
+        }
+        var begins: [DisplayCommand] = []
+        for effect in effects.reversed() {
+            begins.append(effect.begin(bounds: box))
+            switch effect {
+            case .filter(.blur(let radius, let opaque)) where !opaque:
+                box = box.insetBy(dx: -(radius * 3).rounded(.up), dy: -(radius * 3).rounded(.up))
+            case .shadow(_, let radius, let offset):
+                let reach = (radius * 3).rounded(.up)
+                box = box.union(box.offsetBy(dx: offset.width, dy: offset.height).insetBy(dx: -reach, dy: -reach))
+            default: break
+            }
+        }
+        list.commands += begins.reversed()
+        list.commands += inner.commands
+        for _ in effects { list.append(.endGroup) }
+        return box
+    }
+
+    /// How steeply an alpha threshold turns on. SwiftUI's cut across a 60 pt fade from clear to
+    /// opaque is a single part-covered pixel at 2x (`canvas/alpha-threshold`), under 1/120 in
+    /// alpha; this ramp is two 8-bit alpha levels wide.
+    private static let thresholdSlope = 128.0
+
+    /// A colour matrix that paints `color` (opaque) where the alpha is over `edge` and nothing
+    /// under it. `inclusive` puts the ramp just below the edge, so an alpha equal to it passes
+    /// whole (a minimum); otherwise just above it, so an alpha equal to it does not (a maximum).
+    private static func thresholdMatrix(_ color: RGBA, over edge: Double, inclusive: Bool) -> ColorMatrix {
+        let slope = thresholdSlope
+        return ColorMatrix([0, 0, 0, 0, color.red,
+                            0, 0, 0, 0, color.green,
+                            0, 0, 0, 0, color.blue,
+                            0, 0, 0, slope, (inclusive ? 1 : 0) - slope * edge])
     }
 
     /// Appends commands recorded in another space, `base` mapping the context's untransformed
@@ -582,6 +676,8 @@ public struct GraphicsContext {
             case matrix(ColorMatrix)
             /// A projection's affine part, applied to each operation's drawing.
             case transform(CGAffineTransform)
+            /// The colour where the drawing's alpha lies in `min ... max`, nothing elsewhere.
+            case threshold(min: Double, max: Double, color: Color)
             case none
         }
         package let kind: Kind
@@ -591,7 +687,7 @@ public struct GraphicsContext {
             case .blur(let radius, let opaque): return .filter(.blur(radius: radius, opaque: opaque))
             case .shadow(let color, let radius, let offset): return .shadow(color.resolve(in: environment), radius: radius, offset: offset)
             case .matrix(let matrix): return .filter(.colorMatrix(matrix))
-            case .transform, .none: return .opacity(1)
+            case .transform, .threshold, .none: return .opacity(1)
             }
         }
 
@@ -625,8 +721,11 @@ public struct GraphicsContext {
         public static var luminanceToAlpha: Filter {
             Filter(kind: .matrix(ColorMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0])))
         }
-        /// Accepted without effect.
-        public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter { Filter(kind: .none) }
+        /// Paints `color` wherever the drawing's alpha is from `min` to `max` and nothing
+        /// elsewhere, whatever colours the drawing has (after a blur, the gooey look).
+        public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter {
+            Filter(kind: .threshold(min: min, max: max, color: color))
+        }
     }
 
     public struct BlurOptions: OptionSet, Sendable {

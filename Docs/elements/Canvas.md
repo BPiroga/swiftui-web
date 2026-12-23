@@ -18,7 +18,8 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `Shading.tiledImage(_:origin:sourceRect:scale:)` | implemented: a catalog image tiled from the origin at the scale across the path's bounds, clipped to the path (`sourceRect` ignored) |
 | `draw(Image, in:)`, `draw(Image, at:anchor:)`, `resolve(Image)`, `ResolvedImage` (`size`, `baseline`, `shading` as a tint) | implemented: the image's node (catalog images, symbol stand-ins, recordings) is laid out in the rect and painted through the context's transform, clips and effects |
 | `resolveSymbol(id:)`, `ResolvedSymbol` (`size`), `draw(_ symbol, at:anchor:)`, `draw(_ symbol, in:)` | implemented: the tagged `symbols` child (a `ForEach` id stands in for a missing tag), painted at its ideal size or resized |
-| `addFilter(_:options:)`, `Filter.blur`, `.shadow`, `.colorMatrix`, `.colorMultiply`, `.grayscale`, `.saturation`, `.brightness`, `.contrast`, `.colorInvert`, `.hueRotation`, `.luminanceToAlpha` | implemented: filters wrap each later operation on its own (`beginFilter`/`beginShadow` groups); `.alphaThreshold` accepted without effect; `FilterOptions`, `BlurOptions`, `ShadowOptions` accepted |
+| `addFilter(_:options:)`, `Filter.blur`, `.shadow`, `.colorMatrix`, `.colorMultiply`, `.grayscale`, `.saturation`, `.brightness`, `.contrast`, `.colorInvert`, `.hueRotation`, `.luminanceToAlpha` | implemented: filters wrap each later operation on its own (`beginFilter`/`beginShadow` groups), the filter added last innermost; `FilterOptions`, `BlurOptions`, `ShadowOptions` accepted |
+| `Filter.alphaThreshold(min:max:color:)` | implemented (2026-12-23, `canvas/alpha-threshold`): the colour where the operation's alpha is in range, through a colour matrix group; a `max` under 1 draws the operation twice (the cut at `min` under a mask without the cut at `max`) |
 | `GraphicsContext.BlendMode` (Core Graphics' 28 modes) | implemented (2026-12-10): the modes a view's `blendMode` has composite exactly; `clear` erases as `destinationOut` does, and `copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop` and `xor` draw normally, as a UIKit context's do here |
 | `clipToLayer(opacity:options:content:)` | implemented (2026-12-10): the layer `content` draws becomes a mask (`beginMask`) around each later operation, at `opacity`; with `ClipOptions.inverse` the mask is the operation's box with the layer erased from it (2026-12-23, `canvas/clip-layer`) |
 | `Filter.projectionTransform`, `.colorShader`, `.distortionShader`, `.layerShader` | projection: the affine part wraps each later operation in a `concat`; the shader filters are accepted without effect (shaders don't run in a browser) |
@@ -109,9 +110,34 @@ Canvas2D, WebGL and Cairo painters already composited it: drawn straight under t
 the two circles of cell (2, 1) were each halved and their overlap showed (0.65 % of the pixels).
 Tier A exact; Tier C 0.01 %; Tier B in Chromium 0.09 % (Canvas2D) and 0.07 % (WebGL).
 
+## Alpha threshold (macOS 27.0.1, `canvas/alpha-threshold`, 2026-12-23)
+
+Sixteen 60 × 40 cells rendered by SwiftUI 8, each one operation under `.alphaThreshold`.
+
+| Property | Value | Probe |
+|---|---|---|
+| Colour | the output is the filter's colour whatever the drawing's colours are (black by default; a red and a blue rect in one layer are one grey rect), at the colour's own alpha: `.red.opacity(0.5)` over an opaque fill is red at alpha 128 | cells (0, 0), (2, 1), (2, 2) |
+| Minimum | a fill at alpha 0.3 under `min: 0.5` draws nothing, one at 0.7 is opaque; a fade from clear to opaque across 60 pt is cut at x = 30 for 0.5, x = 6 for 0.1 and x = 54 for 0.9, by the alpha alone (a white fade cuts at the same place) | cells (1, 0), (2, 0), (3, 0), (0, 3), (1, 3), (2, 3) |
+| Maximum | `min: 0.25, max: 0.75` over the same fade paints x = 15 to 45; an opaque fill under `max: 0.6` draws nothing while a 0.4 fill inside it does | cells (0, 1), (3, 3) |
+| Edge | hard: one part-covered pixel at 2x across the fade (under 1/120 in alpha), about one along a blurred edge | cells (3, 0), (3, 1) |
+| Order | the filter added last applies first: a threshold then a blur added to the context cuts the blurred drawing (two blurred circles in a layer join with a neck; a blurred rect gets round corners), a blur then a threshold blurs the cut shapes | cells (3, 1), (0, 2), (3, 2) |
+| Opacity | the context's opacity applies after the filter: an opaque fill in a 0.4 context under `min: 0.5` is drawn, at alpha 102 | cell (1, 2) |
+| Each operation | is cut on its own: two fills in one context are two cuts, a `drawLayer` is one | cells (3, 3), (2, 2) |
+
+Here the cut is a colour matrix over straight alpha (`beginFilter`): the colour rows are the
+filter's colour and the alpha row is 128 × alpha + 1 − 128 × `min`, clamped, so an alpha equal
+to `min` passes whole and the ramp is two 8-bit levels wide. A translucent colour is an opacity
+group around the cut. With `max` under 1 the operation is recorded twice: cut at `min`, inside a
+mask that is its box with the cut at `max` (128 × alpha − 128 × `max`) erased from it. A filter
+group's box takes in the halo of the blurs and shadows inside it (three sigma): a painter filters
+a group within its box, so the cut of a blurred shape left an uncut rim in the browser until the
+box grew (1.67 % of this fixture). Tier A exact; Tier C 0.30 %; Tier B in Chromium 0.36 % with
+the Canvas2D and the WebGL painter (an ellipse's antialiased edge comes out stepped where
+SwiftUI's stays smooth, and SwiftUI's cut through a dithered fade is ragged by a pixel).
+
 ## Not yet covered
 
-`tiledImage`'s `sourceRect`, `ClipOptions.inverse` on `clip(to:)`, `Filter.alphaThreshold`, perspective in
+`tiledImage`'s `sourceRect`, `ClipOptions.inverse` on `clip(to:)`, a blend mode together with a filter (the blend group sits inside the filter's), perspective in
 projection filters, the Porter-Duff blend modes beyond `sourceAtop`, `destinationOver` and
 `destinationOut`, a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.

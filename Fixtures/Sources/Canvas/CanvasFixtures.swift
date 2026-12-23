@@ -143,6 +143,9 @@ public enum CanvasFixtures {
             over.clipToLayer(options: .inverse) { $0.fill(ellipse(cell(1, 3)), with: .color(.black)) }
             over.fill(Path(cell(1, 3)), with: .color(.blue))
             over.fill(Path(ellipseIn: cell(2, 3)), with: .color(.green))
+        }
+        .probe("canvas")
+    }
 
     private struct LayerStopped: Error {}
 
@@ -279,5 +282,86 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer]
+    /// `Filter.alphaThreshold`: what a filtered operation covers with an alpha inside the range
+    /// is painted in the filter's colour, the rest not at all.
+    public static let alphaThreshold = Fixture("canvas/alpha-threshold", size: CGSize(width: 320, height: 240)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int) -> CGRect { CGRect(x: 10 + CGFloat(column) * 78, y: 10 + CGFloat(row) * 58, width: 60, height: 40) }
+            func fade(_ rect: CGRect, _ color: Color = .black) -> GraphicsContext.Shading {
+                .linearGradient(Gradient(colors: [color.opacity(0), color]), startPoint: CGPoint(x: rect.minX, y: 0), endPoint: CGPoint(x: rect.maxX, y: 0))
+            }
+            // Row 0: an opaque fill, fills under and over the minimum, and a fade cut at a half.
+            var plain = context
+            plain.addFilter(.alphaThreshold(min: 0.5))
+            plain.fill(Path(cell(0, 0)), with: .color(.blue))
+            var under = context
+            under.addFilter(.alphaThreshold(min: 0.5, color: .red))
+            under.fill(Path(cell(1, 0)), with: .color(.blue.opacity(0.3)))
+            var over = context
+            over.addFilter(.alphaThreshold(min: 0.5, color: .red))
+            over.fill(Path(cell(2, 0)), with: .color(.blue.opacity(0.7)))
+            var cut = context
+            cut.addFilter(.alphaThreshold(min: 0.5, color: .blue))
+            cut.fill(Path(cell(3, 0)), with: fade(cell(3, 0)))
+            // Row 1: a band between two alphas, an ellipse's edge, a translucent colour, and two
+            // blurred circles in one layer.
+            var band = context
+            band.addFilter(.alphaThreshold(min: 0.25, max: 0.75, color: .green))
+            band.fill(Path(cell(0, 1)), with: fade(cell(0, 1)))
+            var edge = context
+            edge.addFilter(.alphaThreshold(min: 0.5, color: .purple))
+            edge.fill(Path(ellipseIn: cell(1, 1)), with: .color(.black))
+            var soft = context
+            soft.addFilter(.alphaThreshold(min: 0.5, color: .red.opacity(0.5)))
+            soft.fill(Path(cell(2, 1)), with: .color(.black))
+            var drops = context
+            drops.addFilter(.alphaThreshold(min: 0.5, color: .orange))
+            drops.addFilter(.blur(radius: 4))
+            drops.drawLayer { layer in
+                layer.fill(Path(ellipseIn: CGRect(x: cell(3, 1).minX + 4, y: cell(3, 1).minY + 8, width: 24, height: 24)), with: .color(.black))
+                layer.fill(Path(ellipseIn: CGRect(x: cell(3, 1).minX + 32, y: cell(3, 1).minY + 8, width: 24, height: 24)), with: .color(.black))
+            }
+            // Row 2: the blur added before the threshold, a faded context, two colours under one
+            // threshold, and a blurred rect cut at a half.
+            var reversed = context
+            reversed.addFilter(.blur(radius: 4))
+            reversed.addFilter(.alphaThreshold(min: 0.5, color: .orange))
+            reversed.drawLayer { layer in
+                layer.fill(Path(ellipseIn: CGRect(x: cell(0, 2).minX + 4, y: cell(0, 2).minY + 8, width: 24, height: 24)), with: .color(.black))
+                layer.fill(Path(ellipseIn: CGRect(x: cell(0, 2).minX + 32, y: cell(0, 2).minY + 8, width: 24, height: 24)), with: .color(.black))
+            }
+            var faded = context
+            faded.opacity = 0.4
+            faded.addFilter(.alphaThreshold(min: 0.5, color: .blue))
+            faded.fill(Path(cell(1, 2)), with: .color(.black))
+            var mixed = context
+            mixed.addFilter(.alphaThreshold(min: 0.5, color: .gray))
+            mixed.drawLayer { layer in
+                layer.fill(Path(CGRect(x: cell(2, 2).minX, y: cell(2, 2).minY, width: 30, height: 40)), with: .color(.red))
+                layer.fill(Path(CGRect(x: cell(2, 2).minX + 30, y: cell(2, 2).minY, width: 30, height: 40)), with: .color(.blue.opacity(0.8)))
+            }
+            var rounded = context
+            rounded.addFilter(.alphaThreshold(min: 0.5, color: .purple))
+            rounded.addFilter(.blur(radius: 4))
+            rounded.fill(Path(cell(3, 2).insetBy(dx: 6, dy: 6)), with: .color(.black))
+            // Row 3: a fade cut low and cut high, a coloured fade cut by its alpha alone, and a
+            // band that an opaque fill is above.
+            var low = context
+            low.addFilter(.alphaThreshold(min: 0.1, color: .red))
+            low.fill(Path(cell(0, 3)), with: fade(cell(0, 3)))
+            var high = context
+            high.addFilter(.alphaThreshold(min: 0.9, color: .red))
+            high.fill(Path(cell(1, 3)), with: fade(cell(1, 3)))
+            var coloured = context
+            coloured.addFilter(.alphaThreshold(min: 0.5, color: .green))
+            coloured.fill(Path(cell(2, 3)), with: fade(cell(2, 3), .white))
+            var above = context
+            above.addFilter(.alphaThreshold(min: 0.2, max: 0.6, color: .blue))
+            above.fill(Path(cell(3, 3)), with: .color(.black))
+            above.fill(Path(cell(3, 3).insetBy(dx: 15, dy: 10)), with: .color(.black.opacity(0.4)))
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold]
 }

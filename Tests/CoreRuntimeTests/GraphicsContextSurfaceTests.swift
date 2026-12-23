@@ -133,6 +133,7 @@ import SwiftUIWebHeadless
         }
         #expect(!painted.contains { $0.hasPrefix("beginMask") }, "\(painted)")
         #expect(painted.contains { $0 == "fillPath(5 elements) #FF0000" }, "\(painted)")
+    }
 
     /// A layer is composited once (`canvas/draw-layer`): its two fills sit in one opacity group,
     /// where the same fills drawn straight into the context get a group each.
@@ -217,6 +218,60 @@ import SwiftUIWebHeadless
         #expect(caught)
         #expect(painted.filter { $0.hasPrefix("beginGroup") }.count == 1, "\(painted)")
         #expect(painted.contains { $0.hasSuffix("#0000FF") } && painted.contains { $0.hasSuffix("#FF0000") }, "\(painted)")
+    }
+
+    /// `canvas/alpha-threshold`: the filter's colour where the drawing's alpha passes, through
+    /// a colour matrix group; a translucent colour is an opacity group around it.
+    @Test func anAlphaThresholdIsAColourMatrixGroup() {
+        let painted = commands { context, _ in
+            context.addFilter(.alphaThreshold(min: 0.5, color: red.opacity(0.5)))
+            context.fill(square, with: .color(.black))
+        }
+        let group = painted.firstIndex { $0 == "beginGroup(opacity: 0.5)" }
+        let filter = painted.firstIndex { $0.hasPrefix("beginFilter(") }
+        let fill = painted.firstIndex { $0.hasPrefix("fillPath(") }
+        #expect(group != nil && filter != nil && fill != nil && group! < filter! && filter! < fill!, "\(painted)")
+        // The matrix: red in the colour rows' offsets, a steep alpha row that is 1 at the minimum.
+        let matrix = ColorMatrix([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, -63])
+        #expect(painted[filter ?? 0].contains(matrix.description), "\(painted)")
+        let values = matrix.values
+        #expect(values[18] * 0.5 + values[19] == 1 && values[18] * 0.4 + values[19] < 0)
+    }
+
+    @Test func anAlphaThresholdBandDrawsTheOperationTwice() {
+        let painted = commands { context, _ in
+            context.addFilter(.alphaThreshold(min: 0.25, max: 0.75, color: red))
+            context.fill(square, with: .color(.black))
+        }
+        // Cut at the maximum and erased from the mask, then cut at the minimum under it.
+        let mask = painted.firstIndex { $0.hasPrefix("beginMask(") }
+        let erase = painted.firstIndex { $0.hasPrefix("beginBlend(destinationOut") }
+        let masked = painted.firstIndex { $0 == "beginMasked" }
+        let filters = painted.indices.filter { painted[$0].hasPrefix("beginFilter(") }
+        #expect(filters.count == 2 && painted.filter { $0.hasPrefix("fillPath(") }.count == 2, "\(painted)")
+        if let mask, let erase, let masked, filters.count == 2 {
+            #expect(mask < erase && erase < filters[0] && filters[0] < masked && masked < filters[1], "\(painted)")
+        }
+        // An upper bound of 1 keeps everything over the minimum: no mask.
+        let open = commands { context, _ in
+            context.addFilter(.alphaThreshold(min: 0.25))
+            context.fill(square, with: .color(.black))
+        }
+        #expect(!open.contains { $0.hasPrefix("beginMask(") } && open.filter { $0.hasPrefix("beginFilter(") }.count == 1, "\(open)")
+    }
+
+    /// A filter group is filtered within its box, so a group around a blur takes in the blur's
+    /// halo (three sigma): the cut of a blurred shape leaves no unfiltered rim.
+    @Test func anOuterFilterCoversAnInnerBlursSpread() {
+        let painted = commands { context, _ in
+            context.addFilter(.alphaThreshold(min: 0.5))
+            context.addFilter(.blur(radius: 4))
+            context.fill(square, with: .color(.black))
+        }
+        let filters = painted.filter { $0.hasPrefix("beginFilter(") }
+        #expect(filters.count == 2, "\(painted)")
+        #expect(filters.first?.hasSuffix("(-12, -12, 34, 34))") == true && filters.last?.hasPrefix("beginFilter(blur(4") == true, "\(painted)")
+        #expect(filters.last?.hasSuffix("(0, 0, 10, 10))") == true, "\(painted)")
     }
 
     private struct LayerFailed: Error {}
