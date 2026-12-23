@@ -43,6 +43,15 @@ import SwiftUIWebHeadless
         r.semanticsTree().filter { ["A", "B", "C", "Other"].contains($0.label) && $0.role == .button }
     }
 
+    /// The texts drawn in the trailing 30 pt.
+    private func trailingTexts(_ r: Runtime) -> [String] {
+        r.render(scale: 1).commands.map(\.description).filter { command in
+            guard command.hasPrefix("drawText("), let range = command.range(of: " at ") else { return false }
+            let x = Double(command[range.upperBound...].split(separator: ",").first ?? "") ?? 0
+            return x >= size.width - 30
+        }
+    }
+
     /// The labels come from the content's views, with each `ForEach` section's identity.
     @Test func theLabelsAreReadFromTheContent() {
         let list = List {
@@ -60,7 +69,8 @@ import SwiftUIWebHeadless
     @Test func labelledSectionsListDownTheTrailingEdgeAndAPressScrollsToOne() throws {
         let r = runtime(Screen())
         let entries = indexEntries(r)
-        try #require(entries.map(\.label) == ["A", "B", "C"], "\(r.semanticsTree().map { "\($0.role) \($0.label) \($0.frame)" })")
+        #expect(trailingTexts(r).count == 3, "\(trailingTexts(r))")
+        try #require(entries.map(\.label) == ["A", "B", "C"], "\(r.semanticsTree().filter { $0.frame.minX > 300 }.map { "\($0.role) \($0.label) \($0.frame)" })")
         for entry in entries { #expect(entry.frame.maxX == size.width && entry.frame.width == 15 && entry.frame.height == 14) }
         // The column is centred down the list.
         let column = entries[0].frame.union(entries[2].frame)
