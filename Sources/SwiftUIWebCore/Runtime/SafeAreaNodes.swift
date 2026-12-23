@@ -95,6 +95,8 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
     /// One inset view per target, made as targets are placed.
     private var insets: [ObjectIdentifier: TypedNode<Inset>] = [:]
     private var insetOrder: [ObjectIdentifier] = []
+    /// Un champ qui prend le focus pendant sa création parcourt l'arbre : ne pas recréer l'inset, sinon récursion infinie.
+    private var isMakingInset = false
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _SafeAreaInsetModifier<Inset>>>) {
         super.init(context)
@@ -103,7 +105,9 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
     private func insetNode(for target: ViewNode) -> TypedNode<Inset> {
         let key = ObjectIdentifier(target)
         if let existing = insets[key] { return existing }
+        isMakingInset = true
         let node = Inset._makeNode(_NodeContext(view: modifier.inset, parent: self, environment: environment))
+        isMakingInset = false
         insets[key] = node
         insetOrder.append(key)
         return node
@@ -160,8 +164,8 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
             let dims = node.dimensions(in: proposal)
             var origin: CGPoint
             switch modifier.edge {
-            case .top: origin = CGPoint(x: 0, y: 0)
-            case .bottom: origin = CGPoint(x: 0, y: bounds.height - dims.height)
+            case .top: origin = CGPoint(x: 0, y: extendsIntoSafeArea ? safeAreaOverlap.top : 0)
+            case .bottom: origin = CGPoint(x: 0, y: bounds.height - dims.height - (extendsIntoSafeArea ? safeAreaOverlap.bottom : 0))
             case .leading: origin = CGPoint(x: 0, y: 0)
             case .trailing: origin = CGPoint(x: bounds.width - dims.width, y: 0)
             }
@@ -187,7 +191,7 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
     override package var structuralChildren: [ViewNode] { [child] + insetNodes }
     /// Each target's inset view paints (and is hit tested) over it.
     override package func paintedChildren(of target: ViewNode) -> [ViewNode] {
-        super.paintedChildren(of: target) + insetNode(for: target).layoutChildren
+        super.paintedChildren(of: target) + (isMakingInset ? [] : insetNode(for: target).layoutChildren)
     }
 
     override package var nodeDescription: String { "SafeAreaInset" }
