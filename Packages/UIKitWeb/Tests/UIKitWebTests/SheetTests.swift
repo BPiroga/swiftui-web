@@ -153,4 +153,43 @@ import UIKit
         _ = scene.advanceFrame(elapsed: 0.6)
         #expect(tapped == ["Copy Link"] && root.presentedViewController == nil)
     }
+
+    @Test func actionSheetsAnchorToABarButtonItem() throws {
+        let (scene, _, root) = window()
+        let share = UIBarButtonItem(barButtonSystemItem: .action)
+        let tool = UIView(frame: CGRect(x: 0, y: 0, width: 30, height: 20))
+        let custom = UIBarButtonItem(customView: tool)
+        let toolbar = UIToolbar(frame: CGRect(x: 0, y: 452, width: 320, height: 48))
+        toolbar.items = [custom, .flexibleSpace(), share]
+        root.view.addSubview(toolbar)
+        layout(scene)
+        let platter = try #require(toolbar.firstDescendant { ($0 as? BarPlatterButton)?.item === share })
+        let item = platter.convert(platter.bounds, to: nil)
+
+        // The card sits above the item with the arrow pointing down at it, kept 10 in from the edge.
+        let sheet = UIAlertController(title: "Share", message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Copy Link", style: .default))
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.popoverPresentationController?.barButtonItem = share
+        root.present(sheet, animated: false)
+        layout(scene)
+        #expect(sheet.isAnchored)
+        #expect(sheet.popoverPresentationController?.arrowDirection == .down)
+        #expect(sheet.view.frame.width == 240)
+        #expect(sheet.view.frame.maxY + PresentationContainerView.popoverArrowSize.height == item.minY)
+        #expect(sheet.view.frame.maxX == min((item.midX + 120).rounded(), 310))
+        sheet.dismiss(animated: false)
+        layout(scene)
+
+        // An item with a custom view points at that view.
+        let other = UIAlertController(title: nil, message: "Pick", preferredStyle: .actionSheet)
+        other.addAction(UIAlertAction(title: "One", style: .default))
+        other.popoverPresentationController?.barButtonItem = custom
+        root.present(other, animated: false)
+        layout(scene)
+        let view = tool.convert(tool.bounds, to: nil)
+        #expect(other.popoverPresentationController?.arrowDirection == .down)
+        #expect(other.view.frame.maxY + PresentationContainerView.popoverArrowSize.height == view.minY)
+        #expect(other.view.frame.minX == 10)
+    }
 }
