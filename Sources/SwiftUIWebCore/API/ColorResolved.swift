@@ -137,6 +137,15 @@ extension ShapeStyle {
         if let resolved = self as? Color.Resolved { return Color(resolved) }
         if let resolved = self as? Color.ResolvedHDR { return Color(resolved.base) }
         if let blended = self as? any _BlendedStyle { return blended._blendBase._asColor }
+        // Un style écrit par l'app (`resolve(in:)`) qui donne une couleur : texte compris, clair et sombre.
+        if Resolved.self != Never.self, !(self is AnyShapeStyle) {
+            var light = EnvironmentValues(), dark = EnvironmentValues()
+            light.colorScheme = .light
+            dark.colorScheme = .dark
+            if let l = _resolvedCustomStyle(in: light) as? Color.Resolved, let d = _resolvedCustomStyle(in: dark) as? Color.Resolved {
+                return Color(storage: .dynamic(light: Color(l).resolve(in: light) as RGBA, dark: Color(d).resolve(in: dark) as RGBA))
+            }
+        }
         return nil
     }
 }
