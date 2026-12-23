@@ -12,7 +12,9 @@
 #  - On a self-hosted runner: Swift 6.3.3 crashes compiling package manifests against Xcode 27's
 #    macOS 27 SDK, so the swiftly builds read an older macOS SDK (26 or 15, from the Command Line
 #    Tools or another Xcode) through SDKROOT, with Xcode's toolchain bin on PATH for its linker
-#    (an older ld on PATH rejects -no_warn_duplicate_libraries). GitHub's macos-15 needs neither.
+#    (an older ld on PATH rejects -no_warn_duplicate_libraries). Native tests, which import
+#    AppKit and SwiftUI, use the Apple compiler beside that SDK ($NATIVE_SWIFT). GitHub's macos-15
+#    needs none of this.
 set -euo pipefail
 : "${SWIFT_VERSION:?SWIFT_VERSION is not set}"
 export HOMEBREW_NO_AUTO_UPDATE=1
@@ -41,7 +43,20 @@ if [ "${RUNNER_ENVIRONMENT:-}" = self-hosted ]; then
   for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
            /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
            /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-    if [ -d "$s" ]; then echo "SDKROOT=$s" >> "${GITHUB_ENV:-/dev/null}"; echo "Using $s"; exit 0; fi
+    if [ -d "$s" ]; then
+      echo "SDKROOT=$s" >> "${GITHUB_ENV:-/dev/null}"; echo "Using $s"
+      # Swift.org's compiler can't import SwiftUI or AppKit from an SDK that Apple's compiler
+      # built ("this SDK is not supported by the compiler"), so tests that import them run on
+      # the Apple compiler that ships beside the SDK.
+      apple="${s%%/SDKs/*}/usr/bin/swift"
+      case "$s" in
+        /Applications/*) apple="${s%%/Platforms/*}/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift" ;;
+      esac
+      if [ -x "$apple" ]; then
+        echo "NATIVE_SWIFT=$apple" >> "${GITHUB_ENV:-/dev/null}"; echo "Native tests: $("$apple" --version 2>&1 | head -1)"
+      fi
+      exit 0
+    fi
   done
   ls -d /Library/Developer/CommandLineTools/SDKs/*.sdk /Applications/Xcode*.app 2>/dev/null || true
   echo "::error::No macOS 15 or 26 SDK on the laptop; Swift $SWIFT_VERSION crashes on the macOS 27 SDK. Install the Command Line Tools for Xcode 26."

@@ -92,17 +92,17 @@ jobs:
       - name: No Apple font is published (the font check tells Apple's fonts from free ones)
         run: python3 -I scripts/check-fonts.py --self-test && python3 -I scripts/check-fonts.py Fixtures Examples
       - name: Native tests
-        run: . ~/.swiftly/env.sh && swift test
+        run: . ~/.swiftly/env.sh && "${NATIVE_SWIFT:-swift}" test
       - name: UIKitWeb tests
-        run: . ~/.swiftly/env.sh && cd Packages/UIKitWeb && swift test
+        run: . ~/.swiftly/env.sh && cd Packages/UIKitWeb && "${NATIVE_SWIFT:-swift}" test
       - name: Coverage tools' fixtures (inferred associated types, the iOS-mode label)
         run: python3 -I Tools/Coverage/test_coverage.py
       - name: WebFoundation tests (the wasm stand-ins against Foundation)
-        run: . ~/.swiftly/env.sh && cd Packages/WebGraphics && swift test
+        run: . ~/.swiftly/env.sh && cd Packages/WebGraphics && "${NATIVE_SWIFT:-swift}" test
       - name: Harness builds (Apple toolchain, real SwiftUI)
-        run: cd Harness && /usr/bin/swift build
+        run: cd Harness && env -u SDKROOT /usr/bin/swift build   # Xcode's own SDK, matching its compiler
       - name: Host builds (Apple toolchain, WKWebView)
-        run: cd Tools/Host && /usr/bin/swift build
+        run: cd Tools/Host && env -u SDKROOT /usr/bin/swift build
   linux:
     runs-on: ubuntu-24.04
     container: swift:6.3.3
