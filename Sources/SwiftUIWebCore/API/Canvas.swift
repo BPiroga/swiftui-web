@@ -97,8 +97,9 @@ public struct GraphicsContext {
     public var opacity: Double = 1
     /// The blend mode of drawing that follows: each operation composites with it.
     public var blendMode: BlendMode = .normal
-    /// Layers from `clipToLayer`: each masks the drawing that follows by its alpha.
-    package var layerMasks: [[DisplayCommand]] = []
+    /// Layers from `clipToLayer`: each masks the drawing that follows by its alpha, or, when
+    /// `inverse`, by what its alpha leaves uncovered.
+    package var layerMasks: [(commands: [DisplayCommand], inverse: Bool)] = []
     /// Clips accumulated on this context, in the canvas's space.
     package var clips: [(Path, Bool)] = []
     /// Filters applied to each operation that follows (`addFilter`), in order.
@@ -244,7 +245,19 @@ public struct GraphicsContext {
         context.effects = effects
         for mask in layerMasks {
             recorder.list.append(.beginMask(bounds: bounds))
-            recorder.list.commands += mask
+            if mask.inverse {
+                // An inverse layer masks by one minus its alpha (measured, `canvas/clip-layer`):
+                // the mask is the operation's whole box with the layer erased from it, in ops
+                // every painter already has. The box is a point wider than the operation so its
+                // own antialiased edge never thins the drawing's.
+                let cover = bounds.insetBy(dx: -1, dy: -1)
+                recorder.list.append(.fillRect(cover, RGBA(r: 0, g: 0, b: 0)))
+                recorder.list.append(.beginBlend(.destinationOut, bounds: cover))
+                recorder.list.commands += mask.commands
+                recorder.list.append(.endGroup)
+            } else {
+                recorder.list.commands += mask.commands
+            }
             recorder.list.append(.beginMasked)
         }
         if projection == .identity {

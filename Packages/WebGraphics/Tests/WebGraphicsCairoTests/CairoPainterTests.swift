@@ -159,6 +159,31 @@ import WebGraphicsCairo
         #expect(pixel(surface, 50, 14).3 == 0 && pixel(surface, 14, 30).3 == 0, "the halo is cut away")
         #expect(pixel(surface, 30, 30) == (255, 128, 0, 1))
     }
+
+    /// An inverse `clipToLayer` as a canvas records it: the mask is a cover with the layer
+    /// erased from it (`destinationOut`), here at half opacity.
+    @Test func inverseLayerMask() {
+        var list = DisplayList()
+        let box = CGRect(x: 0, y: 0, width: 60, height: 60)
+        list.append(.fillRect(box, RGBA(r: 255, g: 255, b: 255)))
+        list.append(.beginMask(bounds: box))
+        list.append(.fillRect(box.insetBy(dx: -1, dy: -1), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.beginBlend(.destinationOut, bounds: box.insetBy(dx: -1, dy: -1)))
+        list.append(.fillRect(CGRect(x: 0, y: 0, width: 20, height: 60), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.beginGroup(opacity: 0.5))
+        list.append(.fillRect(CGRect(x: 20, y: 0, width: 20, height: 60), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.endGroup)
+        list.append(.endGroup)
+        list.append(.beginMasked)
+        list.append(.fillRect(box, RGBA(r: 255, g: 0, b: 0)))
+        list.append(.endGroup)
+        let painter = CairoPainter()
+        let (surface, _, _) = painter.image(of: list, size: CGSize(width: 60, height: 60), scale: 1)
+        #expect(pixel(surface, 10, 30) == (255, 255, 255, 1), "under the layer: nothing drawn")
+        let half = pixel(surface, 30, 30)
+        #expect(half.0 == 255 && abs(half.1 - 128) <= 2 && abs(half.2 - 128) <= 2, "under the half layer: half the red \(half)")
+        #expect(pixel(surface, 50, 30) == (255, 0, 0, 1), "beside the layer: all of it")
+    }
 }
 #endif
 
