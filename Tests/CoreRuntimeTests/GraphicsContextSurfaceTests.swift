@@ -98,6 +98,43 @@ import SwiftUIWebHeadless
         #expect(painted.filter { $0.hasPrefix("fillPath(") && $0.hasSuffix("#000000") }.count == 1, "\(painted)")
     }
 
+    /// An inverse layer's mask is the operation's box with the layer erased from it
+    /// (`canvas/clip-layer`: Apple masks by one minus the layer's alpha times the opacity).
+    @Test func anInverseLayerMasksByWhatItLeavesUncovered() {
+        let painted = commands { context, _ in
+            context.clipToLayer(opacity: 0.5, options: .inverse) { layer in
+                layer.fill(Path(ellipseIn: CGRect(x: 10, y: 10, width: 20, height: 20)), with: .color(.black))
+            }
+            context.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 40)), with: .color(red))
+        }
+        let mask = painted.firstIndex { $0.hasPrefix("beginMask") }
+        let cover = painted.firstIndex { $0.hasPrefix("fillRect(") && $0.hasSuffix("#000000") }
+        let erase = painted.firstIndex { $0.hasPrefix("beginBlend(destinationOut") }
+        let group = painted.firstIndex { $0 == "beginGroup(opacity: 0.5)" }
+        let layer = painted.firstIndex { $0.hasPrefix("fillPath(") && $0.hasSuffix("#000000") }
+        let masked = painted.firstIndex { $0 == "beginMasked" }
+        let fill = painted.firstIndex { $0 == "fillPath(5 elements) #FF0000" }
+        let order = [mask, cover, erase, group, layer, masked, fill].compactMap { $0 }
+        #expect(order.count == 7 && order == order.sorted(), "\(painted)")
+        // The cover reaches a point past the operation's box on every side.
+        if let cover, let mask {
+            #expect(painted[mask].hasPrefix("beginMask") && painted[cover].contains("42, 42"), "\(painted)")
+        }
+        // Mask, erase, opacity: three groups to close around the fill.
+        #expect(painted.filter { $0 == "endGroup" }.count == 3, "\(painted)")
+    }
+
+    @Test func anInverseLayerWithNoOpacityMasksNothing() {
+        let painted = commands { context, _ in
+            context.clipToLayer(opacity: 0, options: .inverse) { layer in
+                layer.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 40)), with: .color(.black))
+            }
+            context.fill(Path(CGRect(x: 0, y: 0, width: 40, height: 40)), with: .color(red))
+        }
+        #expect(!painted.contains { $0.hasPrefix("beginMask") }, "\(painted)")
+        #expect(painted.contains { $0 == "fillPath(5 elements) #FF0000" }, "\(painted)")
+    }
+
     private struct LayerFailed: Error {}
 
     @Test func aLayerThatThrowsLeavesNothingBehind() {
