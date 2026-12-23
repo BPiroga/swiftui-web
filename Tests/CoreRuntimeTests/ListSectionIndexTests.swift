@@ -43,6 +43,20 @@ import SwiftUIWebHeadless
         r.semanticsTree().filter { ["A", "B", "C", "Other"].contains($0.label) && $0.role == .button }
     }
 
+    /// The labels come from the content's views, with each `ForEach` section's identity.
+    @Test func theLabelsAreReadFromTheContent() {
+        let list = List {
+            ForEach(["A", "B"], id: \.self) { letter in Section(letter) { Text(letter) }.sectionIndexLabel(letter) }
+            Section("Other") { Text("Z") }.sectionIndexLabel(nil as String?)
+            Section("D") { Text("D0") }.sectionIndexLabel("D")
+        }
+        let entries = _sectionIndexEntriesOf(list.content, id: nil)
+        #expect(entries.map(\.label) == ["A", "B", "D"])
+        #expect(entries.map(\.id) == [AnyHashable("A"), AnyHashable("B"), nil])
+        let single = _sectionIndexEntriesOf(Section("E") { Text("E0") }.sectionIndexLabel("E"), id: nil)
+        #expect(single.map(\.label) == ["E"], "\(type(of: Section("E") { Text("E0") }.sectionIndexLabel("E")))")
+    }
+
     @Test func labelledSectionsListDownTheTrailingEdgeAndAPressScrollsToOne() throws {
         let r = runtime(Screen())
         let entries = indexEntries(r)

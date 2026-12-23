@@ -574,7 +574,7 @@ package struct _SectionIndexEntry {
 /// The `sectionIndexLabel`s in a list's content, in order, read from the views themselves:
 /// a labelled section, the sections a `ForEach` makes (each with its element's identity), and
 /// the parts of a builder's tuple.
-func _sectionIndexEntriesOf(_ content: Any, id: AnyHashable?) -> [_SectionIndexEntry] {
+package func _sectionIndexEntriesOf(_ content: Any, id: AnyHashable?) -> [_SectionIndexEntry] {
     (content as? any _SectionIndexEntriesProviding)?._sectionIndexEntries(id: id) ?? []
 }
 
