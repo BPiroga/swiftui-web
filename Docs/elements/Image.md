@@ -117,6 +117,30 @@ drawn white, not transparent, in every mode; a gradient foreground ignores the m
 are not colours leave the palette empty; symbols inside `Text` keep one colour. Other platforms'
 profiles use the same table (iOS not measured).
 
+### Shadings on a resolved symbol in a canvas (macOS 27.0.1, `symbol/canvas-shadings`, 2026-12-23)
+
+`context.resolve(Image(systemName:))`, its `shading` set, drawn at a point; the canvas's
+foreground is purple.
+
+| Image's mode | Shading | SwiftUI draws |
+|---|---|---|
+| none | none | the foreground colour, as a view |
+| none | a colour | that colour, one layer (the glyph cut out of a filled container) |
+| none, or palette | `.palette([blue, green])` | palette mode: the glyph blue, its container green; a one-layer symbol blue |
+| hierarchical | a colour | the hierarchical levels of that colour |
+| hierarchical | `.palette([blue, green])` | the hierarchical levels of blue, the first |
+| multicolor | a colour | the symbol's own colours; the shading is not used |
+| none | a linear gradient | the gradient, in the canvas's coordinates, through the whole symbol |
+| palette | none | the hierarchical levels of the foreground colour (a view with palette mode and one style draws every layer in that colour: probes `single…`, `plainPalette`) |
+
+A path filled with a palette, and a catalog image whose shading is a palette, draw with the
+palette's first shading (the image as a template of it).
+
+Here a shading puts its colour, the palette's further colours or its gradient in the
+environment of the node that draws the image, so the layers are those of the rendering modes
+above. Compared by frames, and by the colours of each cell (`SymbolLayerColourTests`), since
+the glyphs are stand-ins.
+
 ## Symbols (`Image(systemName:)`, macOS 26.2, `symbol/*` fixtures, 2026-09-04)
 
 SF Symbols are never shipped (`Docs/ROADMAP.md`). A symbol image has two parts:

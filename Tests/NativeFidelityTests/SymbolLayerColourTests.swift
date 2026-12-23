@@ -52,8 +52,8 @@ import SwiftUIWebFixtures
         others.contains { other in zip(colour, other).allSatisfy { abs($0 - $1) <= 1 } }
     }
 
-    @Test func layerColoursMatchSwiftUI() throws {
-        let name = "symbol/rendering-modes"
+    /// The two renders of a fixture: SwiftUI's golden and this renderer's.
+    private func renders(_ name: String) throws -> (apple: Bitmap, ours: Bitmap, frames: [String: CGRect]) {
         let fixture = try #require(AllFixtures.all.first { $0.name == name })
         let golden = try #require(try NativeGoldens.frames(for: name), "missing golden for \(name)")
         let engine = CoreTextEngine()
@@ -63,39 +63,68 @@ import SwiftUIWebFixtures
         _ = runner.layoutFrames()
         let ours = Bitmap.render(runner.runtime.render(scale: 2), size: fixture.size, scale: 2, painter: painter)
         if let dump = ProcessInfo.processInfo.environment["TIER_C_DUMP"] {
-            try ours.writePNG(to: URL(fileURLWithPath: dump).appendingPathComponent("symbol_rendering-modes.png"))
+            try ours.writePNG(to: URL(fileURLWithPath: dump).appendingPathComponent(name.replacingOccurrences(of: "/", with: "_") + ".png"))
         }
         let apple = try #require(Bitmap.golden(NativeGoldens.root.appendingPathComponent(name).appendingPathComponent("image@2x.png")))
+        return (apple, ours, golden.frames.mapValues { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) })
+    }
+
+    /// One symbol's colours in both renders: the hues, the flat levels and a filled container.
+    private func compare(_ symbol: String, _ setting: String, in rect: CGRect, apple: Bitmap, ours: Bitmap) {
+        // Hues: what covers 15 % of one render is at least 2 % of the other (the
+        // stand-ins' strokes are thinner than SF Symbols').
+        let appleHues = colours(apple, in: rect, share: 0.02, hues: true), ourHues = colours(ours, in: rect, share: 0.02, hues: true)
+        for hue in colours(apple, in: rect, share: 0.15, hues: true) {
+            #expect(near(hue, ourHues), "\(symbol) \(setting): SwiftUI draws the hue \(hue.map { $0 * 64 }), this renderer \(ourHues.map { $0.map { $0 * 64 } })")
+        }
+        for hue in colours(ours, in: rect, share: 0.15, hues: true) {
+            #expect(near(hue, appleHues), "\(symbol) \(setting): this renderer draws the hue \(hue.map { $0 * 64 }), SwiftUI \(appleHues.map { $0.map { $0 * 64 } })")
+        }
+        // Levels: a flat colour over 30 % of SwiftUI's symbol (a container's fill at its
+        // opacity) is drawn here.
+        let ourFlats = colours(ours, in: rect, share: 0.02)
+        for flat in colours(apple, in: rect, share: 0.30) {
+            #expect(near(flat, ourFlats), "\(symbol) \(setting): SwiftUI draws \(flat.map { $0 * 8 }), this renderer \(ourFlats.map { $0.map { $0 * 8 } })")
+        }
+        // A filled container is most of the symbol in both renders: the same colour.
+        if symbol.hasSuffix(".circle.fill") || symbol.hasSuffix(".square.fill") || symbol.hasSuffix(".triangle.fill") {
+            let theirs = colours(apple, in: rect, share: 0.5), mine = colours(ours, in: rect, share: 0.5)
+            #expect(theirs.count == 1 && mine.count == 1 && near(theirs.first ?? [], mine),
+                    "\(symbol) \(setting): the container is \(theirs.map { $0.map { $0 * 8 } }) in SwiftUI, \(mine.map { $0.map { $0 * 8 } }) here")
+        }
+    }
+
+    @Test func layerColoursMatchSwiftUI() throws {
+        let (apple, ours, frames) = try renders("symbol/rendering-modes")
         var compared = 0
         for (index, symbol) in SymbolFixtures.renderingModeNames.enumerated() where !Self.notReproduced.contains(symbol) {
             for setting in Self.settings {
-                let frame = try #require(golden.frames["\(setting)\(index)"], "no frame for \(setting)\(index)")
-                let rect = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
-                // Hues: what covers 15 % of one render is at least 2 % of the other (the
-                // stand-ins' strokes are thinner than SF Symbols').
-                let appleHues = colours(apple, in: rect, share: 0.02, hues: true), ourHues = colours(ours, in: rect, share: 0.02, hues: true)
-                for hue in colours(apple, in: rect, share: 0.15, hues: true) {
-                    #expect(near(hue, ourHues), "\(symbol) \(setting): SwiftUI draws the hue \(hue.map { $0 * 64 }), this renderer \(ourHues.map { $0.map { $0 * 64 } })")
-                }
-                for hue in colours(ours, in: rect, share: 0.15, hues: true) {
-                    #expect(near(hue, appleHues), "\(symbol) \(setting): this renderer draws the hue \(hue.map { $0 * 64 }), SwiftUI \(appleHues.map { $0.map { $0 * 64 } })")
-                }
-                // Levels: a flat colour over 30 % of SwiftUI's symbol (a container's fill at its
-                // opacity) is drawn here.
-                let ourFlats = colours(ours, in: rect, share: 0.02)
-                for flat in colours(apple, in: rect, share: 0.30) {
-                    #expect(near(flat, ourFlats), "\(symbol) \(setting): SwiftUI draws \(flat.map { $0 * 8 }), this renderer \(ourFlats.map { $0.map { $0 * 8 } })")
-                }
-                // A filled container is most of the symbol in both renders: the same colour.
-                if symbol.hasSuffix(".circle.fill") || symbol.hasSuffix(".square.fill") || symbol.hasSuffix(".triangle.fill") {
-                    let theirs = colours(apple, in: rect, share: 0.5), mine = colours(ours, in: rect, share: 0.5)
-                    #expect(theirs.count == 1 && mine.count == 1 && near(theirs.first ?? [], mine),
-                            "\(symbol) \(setting): the container is \(theirs.map { $0.map { $0 * 8 } }) in SwiftUI, \(mine.map { $0.map { $0 * 8 } }) here")
-                }
+                let rect = try #require(frames["\(setting)\(index)"], "no frame for \(setting)\(index)")
+                compare(symbol, setting, in: rect, apple: apple, ours: ours)
                 compared += 1
             }
         }
         #expect(compared == (SymbolFixtures.renderingModeNames.count - Self.notReproduced.count) * Self.settings.count)
+    }
+
+    /// `symbol/canvas-shadings`: a canvas's shadings on resolved symbols, cell by cell (40 pt
+    /// cells from the canvas's corner), and palette mode with one style as views. The gradient
+    /// column is left to the unit tests: its colours are not flat.
+    @Test func canvasShadingColoursMatchSwiftUI() throws {
+        let (apple, ours, frames) = try renders("symbol/canvas-shadings")
+        let canvas = try #require(frames["canvas"])
+        let columns = ["own", "colour", "palette", "paletteMode", "hierarchical", "multicolor", "gradient", "paletteAlone", "hierarchicalPalette"]
+        for (row, symbol) in SymbolFixtures.canvasShadingNames.enumerated() {
+            for (column, setting) in columns.enumerated() where setting != "gradient" {
+                let cell = CGRect(x: canvas.minX + 40 * CGFloat(column), y: canvas.minY + 40 * CGFloat(row), width: 40, height: 40)
+                compare(symbol, setting, in: cell, apple: apple, ours: ours)
+            }
+            compare(symbol, "single", in: try #require(frames["single\(row)"]), apple: apple, ours: ours)
+        }
+        // The last row: a path and a catalog image under a palette draw in its first shading.
+        compare("path", "palette", in: CGRect(x: canvas.minX, y: canvas.minY + 160, width: 80, height: 40), apple: apple, ours: ours)
+        compare("photo", "palette", in: CGRect(x: canvas.minX + 84, y: canvas.minY + 160, width: 40, height: 40), apple: apple, ours: ours)
+        compare("photo", "colour", in: CGRect(x: canvas.minX + 124, y: canvas.minY + 160, width: 40, height: 40), apple: apple, ours: ours)
     }
 }
 #endif

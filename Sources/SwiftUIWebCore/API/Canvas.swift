@@ -120,8 +120,16 @@ public struct GraphicsContext {
             case style(any ShapeStyle)
             /// An image repeated across the filled area, in the context's space.
             case tiled(Image, origin: CGPoint, scale: CGFloat)
+            /// Shadings for the layers of a symbol, the first for anything else.
+            case palette([Shading])
         }
         package let kind: Kind
+
+        /// The shading that paths, text and one-layer images draw with: a palette's first.
+        package var primary: Shading {
+            if case .palette(let shadings) = kind { return shadings.first?.primary ?? .foreground }
+            return self
+        }
 
         /// A shading that fills with an image repeated from `origin` at `scale`.
         public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading {
@@ -157,6 +165,7 @@ public struct GraphicsContext {
             case .background: return Color.white.resolve(in: environment)
             case .style(let style): return style.resolveColor(in: environment)
             case .linear, .radial, .conic, .tiled: return Color.primary.resolve(in: environment)
+            case .palette: return primary.resolve(in: environment)
             }
         }
 
@@ -180,6 +189,8 @@ public struct GraphicsContext {
                 return gradient._resolveGradient(in: bounds, environment: environment)
             case .color, .foreground, .background, .tiled:
                 return nil
+            case .palette:
+                return primary.gradient(bounds: bounds, transform: transform, environment: environment)
             }
         }
     }
@@ -282,6 +293,7 @@ public struct GraphicsContext {
 
     /// Fills a path with the given shading.
     @MainActor private func _fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
+        let shading = shading.primary
         guard opacity > 0 else { return }
         let transformed = path.applying(transform)
         if case .tiled(let image, let origin, let scale) = shading.kind {
@@ -430,14 +442,35 @@ public struct GraphicsContext {
     @MainActor private func _draw(_ image: ResolvedImage, in rect: CGRect) {
         guard opacity > 0, rect.width > 0, rect.height > 0 else { return }
         var resized = image.image.resizable()
-        var tint: Color?
-        if let shading = image.shading, case .color(let color) = shading.kind {
+        var foreground: _ShadedForeground?
+        if let shading = image.shading {
+            // Measured (symbol/canvas-shadings): the shading replaces the image's colours, a
+            // gradient running through the whole image; a palette's shadings colour a symbol's
+            // layers as palette mode does, unless the image asks for another mode.
+            var shadings = [shading]
+            if case .palette(let list) = shading.kind { shadings = list.map(\.primary) }
+            let isTranslation = transform.a == 1 && transform.b == 0 && transform.c == 0 && transform.d == 1
+            foreground = _ShadedForeground(
+                color: Color(Color.Resolved((shadings.first ?? .foreground).resolve(in: environment))),
+                palette: shadings.dropFirst().map { Color(Color.Resolved($0.resolve(in: environment))) },
+                gradient: shadings.first?.gradient(bounds: isTranslation ? rect.applying(transform) : rect, transform: isTranslation ? transform : .identity, environment: environment))
             resized = resized.renderingMode(.template)
-            tint = color
         }
-        guard let node = makeNode(for: resized, tint: tint) else { return }
+        // Palette mode with fewer than two shadings draws as hierarchical mode does in a canvas
+        // (a view draws every layer in the one colour).
+        if (resized._symbolMode ?? environment.symbolRenderingMode) == .palette, (foreground?.palette ?? environment._foregroundPalette).isEmpty {
+            resized = resized.symbolRenderingMode(.hierarchical)
+        }
+        guard let node = makeNode(for: resized, foreground: foreground) else { return }
         paint(node, in: rect)
         node.unmount()
+    }
+
+    /// What a shading on a resolved image puts in its node's environment.
+    private struct _ShadedForeground {
+        var color: Color
+        var palette: [Color]
+        var gradient: DisplayGradient?
     }
 
     /// Paints a node into a rectangle of the context's space.
@@ -458,10 +491,14 @@ public struct GraphicsContext {
         }
     }
 
-    @MainActor private func makeNode(for image: Image, tint: Color? = nil) -> ViewNode? {
+    @MainActor private func makeNode(for image: Image, foreground: _ShadedForeground? = nil) -> ViewNode? {
         guard let owner = recorder.node else { return nil }
         var environment = environment
-        if let tint { environment.foregroundColor = tint }
+        if let foreground {
+            environment.foregroundColor = foreground.color
+            environment._foregroundPalette = foreground.palette
+            environment.foregroundGradient = foreground.gradient.map(_FixedGradient.init)
+        }
         return Image._makeNode(_NodeContext(view: image, parent: owner, environment: environment))
     }
 
@@ -627,6 +664,13 @@ package enum _ColorFilters {
                             0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072, 0, 0,
                             0, 0, 0, 1, 0])
     }
+}
+
+/// A gradient already placed in the space it is painted in (a canvas shading on an image).
+package struct _FixedGradient: _GradientStyle {
+    package var gradient: DisplayGradient
+    package init(_ gradient: DisplayGradient) { self.gradient = gradient }
+    package func _resolveGradient(in bounds: CGRect, environment: EnvironmentValues) -> DisplayGradient { gradient }
 }
 
 /// A node that can hand out its image draw command (tiled shadings).

@@ -1,0 +1,51 @@
+{
+  "fixture" : "symbol\/canvas-shadings",
+  "frames" : {
+    "canvas" : {
+      "height" : 200,
+      "width" : 360,
+      "x" : 10,
+      "y" : 15.5
+    },
+    "plainPalette" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 253.25,
+      "y" : 223.5
+    },
+    "single0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 95.75,
+      "y" : 223.5
+    },
+    "single1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 134.75,
+      "y" : 223.5
+    },
+    "single2" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 173.75,
+      "y" : 224.75
+    },
+    "single3" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 213.25,
+      "y" : 224.25
+    },
+    "stack" : {
+      "height" : 239,
+      "width" : 360,
+      "x" : 10,
+      "y" : 15.5
+    }
+  },
+  "size" : {
+    "height" : 270,
+    "width" : 380
+  }
+}

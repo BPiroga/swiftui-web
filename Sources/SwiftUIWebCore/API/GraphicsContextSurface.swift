@@ -126,8 +126,9 @@ extension GraphicsContext.Shading {
     /// Fills with a mesh gradient, resolved against the filled path's bounds.
     public static func meshGradient(_ gradient: MeshGradient) -> GraphicsContext.Shading { GraphicsContext.Shading(kind: .style(gradient)) }
 
-    /// A palette of shadings for layered symbols; single-layer drawing uses the first.
-    public static func palette(_ array: [GraphicsContext.Shading]) -> GraphicsContext.Shading { array.first ?? .foreground }
+    /// A palette of shadings for the layers of a symbol; paths, text and one-layer images draw
+    /// with the first.
+    public static func palette(_ array: [GraphicsContext.Shading]) -> GraphicsContext.Shading { GraphicsContext.Shading(kind: .palette(array)) }
 
     /// Fills with a shader. Shaders don't run in a browser, so this fills as a shader style does.
     public static func shader(_ shader: Shader, bounds: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> GraphicsContext.Shading {

@@ -116,5 +116,55 @@ import SwiftUIWebHeadless
         #expect(SystemSymbolLayers.layers(named: "clock.fill", mode: 2).parts == .cutout(level: 100))
         #expect(SystemSymbolLayers.layers(named: "pencil", mode: 0) == SymbolLayers(parts: .single, multicolor: nil))
     }
+
+    /// `symbol/canvas-shadings`: a resolved symbol drawn in a canvas with a shading.
+    @Test func aCanvasShadingColoursAResolvedSymbol() {
+        func drawn(_ name: String, mode: SymbolRenderingMode? = nil, _ shading: GraphicsContext.Shading?) -> [String] {
+            colours(Canvas { context, _ in
+                var resolved = context.resolve(mode.map { Image(systemName: name).symbolRenderingMode($0) } ?? Image(systemName: name))
+                if let shading { resolved.shading = shading }
+                context.draw(resolved, at: CGPoint(x: 20, y: 20))
+            }.foregroundStyle(Color.red).frame(width: 40, height: 40))
+        }
+        let palette = GraphicsContext.Shading.palette([.color(.blue), .color(.green)])
+        // A colour is one layer; a palette is palette mode, with or without the mode.
+        #expect(drawn("xmark.circle.fill", .color(.blue)) == [blue, "#FFFFFF"])
+        #expect(drawn("xmark.circle.fill", palette) == [green, blue])
+        #expect(drawn("xmark.circle.fill", mode: .palette, palette) == [green, blue])
+        #expect(drawn("xmark.circle", palette) == [green, blue])
+        #expect(drawn("heart.fill", palette) == [blue])
+        // Hierarchical mode fades the palette's first; multicolor mode keeps the symbol's colours.
+        #expect(drawn("xmark.circle.fill", mode: .hierarchical, palette) == ["#0088FF@0.25", blue])
+        #expect(drawn("xmark.circle.fill", mode: .hierarchical, .color(.green)) == ["#34C759@0.25", green])
+        #expect(drawn("xmark.circle.fill", mode: .multicolor, .color(.blue)) == [red, "#FFFFFF"])
+        // Palette mode with no palette is hierarchical in a canvas; in a view every layer is the one colour.
+        #expect(drawn("xmark.circle.fill", mode: .palette, nil) == ["#FF383C@0.25", red])
+        #expect(drawn("xmark.circle.fill", mode: .palette, .color(.blue)) == ["#0088FF@0.25", blue])
+        #expect(colours(Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(Color.red)) == [red])
+        // No shading: the canvas's foreground.
+        #expect(drawn("xmark.circle.fill", nil) == [red, "#FFFFFF"])
+    }
+
+    /// A gradient shading runs through the symbol in the canvas's coordinates, and a palette
+    /// fills a path with its first shading.
+    @Test func aCanvasGradientShadingAndAPalettedPath() {
+        let runtime = Runtime()
+        runtime.mount(Canvas { context, _ in
+            var resolved = context.resolve(Image(systemName: "heart.fill"))
+            resolved.shading = .linearGradient(Gradient(colors: [.blue, .green]), startPoint: CGPoint(x: 4, y: 20), endPoint: CGPoint(x: 36, y: 20))
+            context.draw(resolved, at: CGPoint(x: 20, y: 20))
+            context.fill(Path(CGRect(x: 0, y: 30, width: 10, height: 10)), with: .palette([.color(.blue), .color(.green)]))
+        }.frame(width: 40, height: 40))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        let commands = runtime.render(scale: 2).commands
+        // The canvas sits at (80, 30): the gradient runs from x 84 to 116 there.
+        let gradients: [DisplayGradient] = commands.compactMap {
+            if case .fillGradient(_, let gradient, _) = $0 { return gradient }
+            if case .strokeGradient(_, _, let gradient) = $0 { return gradient }
+            return nil
+        }
+        #expect(!gradients.isEmpty && gradients.allSatisfy { $0.kind == .linear(start: CGPoint(x: 84, y: 50), end: CGPoint(x: 116, y: 50)) }, "\(gradients)")
+        #expect(commands.map(\.description).contains { $0.hasPrefix("fillRect(") || $0.hasPrefix("fillPath(") ? $0.contains("#0088FF") : false })
+    }
 }
 #endif
