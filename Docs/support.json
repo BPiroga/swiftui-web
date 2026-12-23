@@ -2794,7 +2794,7 @@
         {
           "api": "CairoPainter / CairoTextEngine (Packages/WebGraphics, WebGraphicsCairo)",
           "status": "partial",
-          "notes": "The display list painted into a cairo_t: fills, strokes with caps, joins and dashes, path and rounded clips, transforms, linear and radial gradients (angular approximated radially), PNG and bitmap images, opacity and blend groups, masks, shadows as an offset mask at 0.6 alpha (no blur), text through cairo's toy fonts over the shared TextLayouter with the San Francisco line metrics, so the layout matches the other hosts while the glyphs are the distribution's; builds on Linux (libcairo2-dev) and macOS (brew cairo) (Docs/elements/Linux.md, 2026-10-12)",
+          "notes": "The display list painted into a cairo_t: fills, strokes with caps, joins and dashes, path and rounded clips, transforms, linear and radial gradients (angular approximated radially), PNG and bitmap images, opacity and blend groups, masks, colour matrix and blur filter groups filtered in place (three box blurs for the Gaussian; 2026-12-23), shadows as an offset mask at 0.6 alpha (no blur), text through cairo's toy fonts over the shared TextLayouter with the San Francisco line metrics, so the layout matches the other hosts while the glyphs are the distribution's; builds on Linux (libcairo2-dev) and macOS (brew cairo) (Docs/elements/Linux.md, 2026-10-12)",
           "noFixture": "No Linux goldens: CairoPainterTests paints lists into image surfaces and reads pixels back."
         },
         {
