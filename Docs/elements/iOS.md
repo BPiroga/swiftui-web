@@ -78,8 +78,11 @@ light appearance; in the dark one a black window, black text fields, a plain lis
 its rows only, and the grouped values, a black ground with (28, 28, 30) cards. A navigation
 screen is opaque: the list's ground, else the window's colour (`ios/nav/push-noback`,
 `ios/dark/nav`). Measured in `ios/dark/controls`: the bordered button's fill (118, 121, 128) at
-32 % (the light one (118, 118, 124) at 16 %), the slider's unfilled track and the stepper's pill
-at the light alphas in white, the placeholder white at 25 %, the selected segment (191, 191, 204)
+32 % (the light one (118, 118, 124) at 16 %), the slider's unfilled track at the light alpha in
+white, the switch's off track (118, 118, 128) at 82/255 ((38, 38, 41) on black; the light one
+(118, 118, 124) at 41/255) and its on track (48, 209, 88), the stepper's pill (230, 230, 242) at
+20/255 with opaque white glyphs, a disabled rounded field (5, 5, 5) with its text undimmed
+(re-measured 2026-12-23), the placeholder white at 25 %, the selected segment (191, 191, 204)
 at 47 % over a (117, 117, 130) 24 % fill.
 
 ## Scroll content under the bar (iPhone SE simulator, iOS 26, `ios/nav/list-scroll`, `ios/nav/ignores`, 2026-10-04)
@@ -175,8 +178,7 @@ The materials' blur is approximated by their colour and the shadows by rings. No
 a sheet offering both detents and dragging between them, the tab pill's selection animation,
 a tap on a date pill (iOS opens a calendar popover), a dialog whose source sits at the window's
 edge (the panel is clamped 16 inside). The blur inside the navigation bar's glass is
-approximated by the tint alone. Dark-appearance switch and slider tracks are painted with the
-light alphas in white. The iOS 26 sheets, tab bars, date pills and the single selection keep
+approximated by the tint alone. The iOS 26 sheets, tab bars, date pills and the single selection keep
 their iOS 26 goldens; alerts, dialogs, the cover and the edit-mode selection come from iOS 27.
 
 ## The Catalyst route (decision 0013), kept for comparison

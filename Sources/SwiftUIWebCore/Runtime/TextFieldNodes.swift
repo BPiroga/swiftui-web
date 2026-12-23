@@ -163,6 +163,10 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             list.append(.fillRRect(bounds, cornerRadius: radius, environment._ink(PlatformMetrics.textFieldBorderAlpha)))
             list.append(.fillRRect(bounds.insetBy(dx: border, dy: border), cornerRadius: radius - border,
                                    environment._controlBackground.multiplyingAlpha(by: enabled || environment._isDark ? 1 : PlatformMetrics.textFieldDisabledFillAlpha)))
+            // A disabled field on the dark appearance is a shade lighter, (5, 5, 5) (ios/dark/controls).
+            if !enabled && environment._isDark {
+                list.append(.fillRRect(bounds.insetBy(dx: border, dy: border), cornerRadius: radius - border, environment._ink(5.0 / 255)))
+            }
         } else if bezel != .plain {
             let outer = bounds.insetBy(dx: -PlatformMetrics.textFieldBorderWidth, dy: -PlatformMetrics.textFieldBorderWidth)
             // Dark: a mid-grey ring at the same alpha over the opaque control background (dark/controls).
@@ -200,7 +204,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
             }
         } else {
             var color = (environment.foregroundColor ?? .primary).resolve(in: environment)
-            if !enabled { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }
+            if !enabled && PlatformMetrics.textFieldDisabledDimsText { color = color.multiplyingAlpha(by: PlatformMetrics.disabledLabelOpacity) }
             list.withSavedState { list in
                 list.append(.clipRect(rect))
                 if let layout = wrappedLayout(width: rect.width) {

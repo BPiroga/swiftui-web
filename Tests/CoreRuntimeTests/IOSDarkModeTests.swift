@@ -53,9 +53,10 @@ import SwiftUIWebHeadless
     }
 
     @Test func controlsTakeTheirDarkLooks() {
-        // The switch off track is white at 22 %, on stays the dark green.
-        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#FFFFFF@0.22") })
-        #expect(commands(Toggle("Hi", isOn: .constant(true))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#34C759") })
+        // The switch's off track is (118, 118, 128) at 82/255 and its on track the dark green
+        // (48, 209, 88), as ios/dark/controls draws them.
+        #expect(commands(Toggle("Hi", isOn: .constant(false))).contains { $0.hasPrefix("fillRRect") && $0.contains("#767680@0.32") })
+        #expect(commands(Toggle("Hi", isOn: .constant(true))).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#30D158") })
         // The selected segment is the measured translucent grey, not white.
         let segmented = commands(Picker("Hi", selection: .constant(1)) { Text("Hi").tag(1); Text("Hi").tag(2) }.pickerStyle(.segmented))
         #expect(segmented.contains { $0.hasPrefix("fillRRect") && $0.contains("#BFBFCC@") })

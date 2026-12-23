@@ -617,8 +617,11 @@ extension PlatformMetrics {
     package static var touchHoldInterval: Double { current.touchHoldInterval }
     package static var switchFrameSize: CGSize { current.switchFrameSize }
     package static var switchOnColor: RGBA { current.switchOnColor }
-    package static var switchOffAlpha: Double { current.switchOffAlpha }
-    package static var switchOffAlphaDark: Double { current.switchOffAlphaDark }
+    package static var switchOnColorDark: RGBA { current.switchOnColorDark }
+    package static var switchOffColor: RGBA { current.switchOffColor }
+    package static var switchOffColorDark: RGBA { current.switchOffColorDark }
+    package static var stepperFillDark: RGBA? { current.stepperFillDark }
+    package static var textFieldDisabledDimsText: Bool { current.textFieldDisabledDimsText }
     package static var switchKnobShadowAlpha: Double { current.switchKnobShadowAlpha }
     package static var sliderFillsWithAccent: Bool { current.sliderFillsWithAccent }
     package static var sliderDisabledAccentAlpha: Double { current.sliderDisabledAccentAlpha }

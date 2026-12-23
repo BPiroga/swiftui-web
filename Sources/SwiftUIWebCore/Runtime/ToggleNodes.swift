@@ -188,9 +188,12 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
         let track = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
         let enabled = environment.isEnabled
         let dim = enabled ? 1.0 : 0.5
-        let offAlpha = environment._isDark ? PlatformMetrics.switchOffAlphaDark : PlatformMetrics.switchOffAlpha
-        let onColor = environment._tint.map { $0.resolve(in: environment) } ?? PlatformMetrics.switchOnColor
-        let fill = view.isOn ? onColor.multiplyingAlpha(by: dim) : environment._ink(offAlpha * dim)
+        // The off track is the fill grey (ios/toggle/basic: (118, 118, 124) at 41/255; dark,
+        // ios/dark/controls: (118, 118, 128) at 82/255) and the on one the appearance's green.
+        let dark = environment._isDark
+        let off = dark ? PlatformMetrics.switchOffColorDark : PlatformMetrics.switchOffColor
+        let onColor = environment._tint.map { $0.resolve(in: environment) } ?? (dark ? PlatformMetrics.switchOnColorDark : PlatformMetrics.switchOnColor)
+        let fill = view.isOn ? onColor.multiplyingAlpha(by: dim) : off.multiplyingAlpha(by: dim)
         list.append(.fillRRect(track, cornerRadius: track.height / 2, fill))
         let inset = PlatformMetrics.switchKnobInset
         let knobSize = PlatformMetrics.switchKnobSize

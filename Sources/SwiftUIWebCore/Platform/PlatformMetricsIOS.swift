@@ -52,6 +52,8 @@ extension PlatformMetricsTable {
         t.stepperPillInset = CGSize(width: 0.5, height: 2)
         t.stepperCornerRadius = 14
         t.stepperFill = 11.0 / 255
+        t.stepperFillDark = RGBA(r: 230, g: 230, b: 242, a: 20.0 / 255)
+        t.textFieldDisabledDimsText = false
         t.stepperDisabledFill = 12.0 / 255
         t.stepperDividerAlpha = 75.0 / 255
         // TextField (ios/textfield/basic): 34 pt rounded border 0.5 pt inside, 4 pt corners; 26 pt plain.

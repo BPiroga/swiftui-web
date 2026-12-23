@@ -766,8 +766,9 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // the ios/ goldens); macOS keeps its look through the values above.
     package var switchFrameSize = CGSize(width: 54, height: 24)     // the switch's layout frame; the painted capsule is switchSize
     package var switchOnColor = RGBA(r: 52, g: 199, b: 89)          // iOS systemGreen
-    package var switchOffAlpha = 0.09
-    package var switchOffAlphaDark = 0.22                            // iOS dark: (57, 57, 60) on black, not measured (Catalyst's switch is Mac-shaped)
+    package var switchOnColorDark = RGBA(r: 48, g: 209, b: 88)      // ios/dark/controls
+    package var switchOffColor = RGBA(r: 118, g: 118, b: 124, a: 41.0 / 255)        // ios/toggle/basic
+    package var switchOffColorDark = RGBA(r: 118, g: 118, b: 128, a: 82.0 / 255)    // ios/dark/controls: (38, 38, 41) on black
     package var switchKnobShadowAlpha = 0.15
     package var sliderFillsWithAccent = false
     package var sliderDisabledAccentAlpha = 0.5
@@ -776,6 +777,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperGlyphSize: CGFloat = 13
     package var stepperGlyphStroke: CGFloat = 2
     package var stepperGlyphAlpha = 218.0 / 255
+    package var stepperFillDark: RGBA?                               // iOS dark (ios/dark/controls): (230, 230, 242) at 20/255, the glyphs opaque white
+    package var textFieldDisabledDimsText = true                     // iOS: a disabled field keeps its text's colour (ios/dark/controls)
     package var stepperMinusCenterX: CGFloat = 23.5
     package var stepperPlusCenterX: CGFloat = 70
     package var textFieldTextOffset: CGFloat = 0
