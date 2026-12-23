@@ -362,7 +362,7 @@ private func _segment(_ animation: CAPropertyAnimation, _ f: Double) -> (from: A
         while i < values.count - 2 && f > times[i + 1] { i += 1 }
         let span = times[i + 1] - times[i]
         let t = span > 0 ? (f - times[i]) / span : 1
-        return (values[i], values[i + 1], nil, keyframes.calculationMode == "discrete" ? 0 : min(max(t, 0), 1))
+        return (values[i], values[i + 1], nil, keyframes.calculationMode == .discrete ? 0 : min(max(t, 0), 1))
     }
     return (nil, nil, nil, f)
 }
