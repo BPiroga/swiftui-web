@@ -2,76 +2,76 @@
   "fixture" : "stepper\/basic",
   "frames" : {
     "basic" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 60,
-      "y" : 14
+      "y" : 22
     },
     "closures" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 60,
       "y" : 166
     },
     "disabled" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 60,
-      "y" : 242
+      "y" : 238
     },
     "fixed" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 200,
       "x" : 60,
-      "y" : 280
+      "y" : 274
     },
     "hidden" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 20,
       "x" : 60,
-      "y" : 90
+      "y" : 94
     },
     "labelStepper" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 96.5,
       "x" : 60,
-      "y" : 128
+      "y" : 130
     },
     "ranged" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 60,
-      "y" : 52
+      "y" : 58
     },
     "row" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 104.5,
       "x" : 60,
-      "y" : 204
+      "y" : 202
     },
     "rowButton" : {
       "height" : 24,
       "width" : 42.5,
       "x" : 122,
-      "y" : 205
+      "y" : 202
     },
     "rowStepper" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 20,
       "x" : 94,
-      "y" : 204
+      "y" : 202
     },
     "rowText" : {
       "height" : 16,
       "width" : 26,
       "x" : 60,
-      "y" : 209
+      "y" : 206
     },
     "stack" : {
-      "height" : 292,
+      "height" : 276,
       "width" : 200,
       "x" : 60,
-      "y" : 14
+      "y" : 22
     }
   },
   "size" : {

@@ -101,7 +101,7 @@ import SwiftUIWebHeadless
         let box = _IntBox(9)
         let r = runtime(Stepper("Count", value: Binding(get: { box.value }, set: { box.value = $0 }), in: 0...10, step: 2)._probe("stepper"))
         let stepper = r.probeFrames["stepper"]!
-        #expect(stepper.size == CGSize(width: 64.5, height: 26))
+        #expect(stepper.size == CGSize(width: 64.5, height: 24))
         let control = CGPoint(x: stepper.maxX - 10, y: stepper.minY + 6)
         r.pointerDown(at: control); r.pointerUp(at: control)
         #expect(box.value == 10)   // clamped to the range
@@ -109,7 +109,16 @@ import SwiftUIWebHeadless
         r.pointerDown(at: lower); r.pointerUp(at: lower)
         #expect(box.value == 8)
         let hidden = runtime(Stepper("Count", value: .constant(1)).labelsHidden()._probe("s"))
-        #expect(hidden.probeFrames["s"]?.size == CGSize(width: 20, height: 26))
+        #expect(hidden.probeFrames["s"]?.size == CGSize(width: 20, height: 24))
+        // stepper/sizes: the control at each size; the label stays the body font.
+        let sizes: [(ControlSize, CGSize)] = [(.mini, CGSize(width: 13, height: 16)), (.small, CGSize(width: 17, height: 20)), (.regular, CGSize(width: 20, height: 24)),
+                                              (.large, CGSize(width: 23, height: 28)), (.extraLarge, CGSize(width: 30, height: 36))]
+        for (size, expected) in sizes {
+            let alone = runtime(Stepper("Count", value: .constant(1)).labelsHidden().controlSize(size)._probe("s"))
+            #expect(alone.probeFrames["s"]?.size == expected, "\(size)")
+            let labelled = runtime(Stepper("Count", value: .constant(1)).controlSize(size)._probe("s"))
+            #expect(labelled.probeFrames["s"]?.width == 36.5 + 8 + expected.width, "\(size)")
+        }
         var increments = 0
         let closures = runtime(Stepper("Count", onIncrement: { increments += 1 }, onDecrement: nil).disabled(true)._probe("s"))
         let s = closures.probeFrames["s"]!

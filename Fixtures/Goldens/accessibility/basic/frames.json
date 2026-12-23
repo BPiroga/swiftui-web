@@ -5,61 +5,61 @@
       "height" : 24,
       "width" : 53.5,
       "x" : 0,
-      "y" : 159
+      "y" : 160
     },
     "card" : {
       "height" : 16,
       "width" : 72,
       "x" : 0,
-      "y" : 133
+      "y" : 134
     },
     "heading" : {
       "height" : 16,
       "width" : 50.5,
       "x" : 0,
-      "y" : 21
+      "y" : 22
     },
     "hidden" : {
       "height" : 16,
       "width" : 39.5,
       "x" : 0,
-      "y" : 107
+      "y" : 108
     },
     "image" : {
       "height" : 24,
       "width" : 24,
       "x" : 0,
-      "y" : 73
+      "y" : 74
     },
     "plain" : {
       "height" : 16,
       "width" : 29.5,
       "x" : 0,
-      "y" : 47
+      "y" : 48
     },
     "slider" : {
       "height" : 16,
       "width" : 320,
       "x" : 0,
-      "y" : 227
+      "y" : 228
     },
     "stack" : {
-      "height" : 258,
+      "height" : 256,
       "width" : 320,
       "x" : 0,
-      "y" : 21
+      "y" : 22
     },
     "stepper" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 0,
-      "y" : 253
+      "y" : 254
     },
     "switch" : {
       "height" : 24,
       "width" : 88,
       "x" : 0,
-      "y" : 193
+      "y" : 194
     }
   },
   "size" : {

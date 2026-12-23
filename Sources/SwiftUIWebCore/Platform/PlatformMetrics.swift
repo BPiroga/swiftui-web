@@ -233,8 +233,19 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderIdealWidth: CGFloat = 100                          // unverified
 
     // Stepper (fixtures stepper/*)
-    package var stepperSize = CGSize(width: 20, height: 26)
-    package var stepperBaseline: CGFloat = 18.5                             // the control's first text baseline: a grouped form row aligns its label on it, the control 4.5 above the label (form/grouped, macOS 27)
+    package var stepperSize = CGSize(width: 20, height: 24)                 // macOS 27 (stepper/sizes; 26.2 drew it 26 tall)
+    /// The macOS stepper at each control size (stepper/sizes, macOS 27.0.1): 13 × 16, 17 × 20,
+    /// 20 × 24, 23 × 28 and 30 × 36, the corners a quarter of the height, the chevrons read from
+    /// their ink at 2×. The mini bezel is drawn 2 pt past its frame above and below, as AppKit
+    /// draws it.
+    package var stepperGeometries: [ControlSize: StepperGeometry] = [
+        .mini: StepperGeometry(size: CGSize(width: 13, height: 16), bezelOverflow: 2, dividerInset: 2, chevronLeading: 2.5, chevronTrailing: 10, chevronRise: 2.5, upBase: 4.75, downBase: 12.25),
+        .small: StepperGeometry(size: CGSize(width: 17, height: 20), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4, chevronTrailing: 12.5, chevronRise: 3.5, upBase: 7.25, downBase: 13.75),
+        .regular: StepperGeometry(size: CGSize(width: 20, height: 24), bezelOverflow: 0, dividerInset: 3, chevronLeading: 4.5, chevronTrailing: 15.5, chevronRise: 5, upBase: 8.75, downBase: 15.75),
+        .large: StepperGeometry(size: CGSize(width: 23, height: 28), bezelOverflow: 0, dividerInset: 4, chevronLeading: 6, chevronTrailing: 17, chevronRise: 5, upBase: 9.75, downBase: 18.75),
+        .extraLarge: StepperGeometry(size: CGSize(width: 30, height: 36), bezelOverflow: 0, dividerInset: 5, chevronLeading: 9.5, chevronTrailing: 20.5, chevronRise: 5, upBase: 11.75, downBase: 24.75),
+    ]
+    package var stepperBaseline: CGFloat = 16.5                             // the control's first text baseline: a grouped form row aligns its label on it, the 24 pt control 2.5 above the label (form/grouped, macOS 27)
     /// A held stepper repeats after the delay, once per interval (NSStepper's autorepeat).
     package var stepperRepeatDelay: Double = 0.5
     package var stepperRepeatInterval: Double = 0.1
@@ -248,7 +259,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var stepperChevronStroke: CGFloat = 1.5
     package var stepperUpChevronBase: CGFloat = 9.25                     // y of the up chevron's feet
     package var stepperDownChevronBase: CGFloat = 17.25                  // y of the down chevron's feet
-    package var stepperDividerAlpha = 43.0 / 255
+    package var stepperDividerAlpha = 52.0 / 255                         // macOS 27 (26.2: 43)
     package var stepperDividerInset: CGFloat = 3
 
     // Default stack spacing of controls (macOS 26.2: form/basic, form/sections row gaps; the 13 pt
@@ -927,4 +938,18 @@ package enum PlatformMetrics {
 
 extension PlatformMetricsTable {
     package static let macOS = PlatformMetricsTable()
+}
+
+/// A macOS stepper's geometry at one control size, in points from its frame's origin.
+package struct StepperGeometry: Sendable {
+    package var size: CGSize
+    /// How far the bezel is drawn past the frame above and below.
+    package var bezelOverflow: CGFloat
+    package var dividerInset: CGFloat
+    package var chevronLeading: CGFloat
+    package var chevronTrailing: CGFloat
+    package var chevronRise: CGFloat
+    /// y of the up chevron's feet and of the down chevron's.
+    package var upBase: CGFloat
+    package var downBase: CGFloat
 }

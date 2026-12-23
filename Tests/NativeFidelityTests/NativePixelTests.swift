@@ -40,6 +40,8 @@ enum NativeGoldens {
     /// Probes allowed two points (symbol sizes the metrics table scales to), as in Tier A.
     static let approximateProbes: [String: Set<String>] = [
         "form/grouped": ["nested", "nestedToggle"],   // macOS 26.6 draws the nested checkbox 14 wide (26.2: 16)
+        "dark/controls": ["bordered", "buttons", "checkOff", "checkOn", "checks", "disabledButton", "disabledField", "emptyField", "filledField", "groupBox", "inside", "menuPicker", "plain", "progress", "prominent", "segmented", "slider", "stack", "stepper", "switchOff", "switchOn", "switches"],   // the macOS 26.2 golden holds the 26 pt stepper (macOS 27: 24, stepper/sizes), which moves the centred stack a point
+        "form/basic": ["button", "field", "form", "picker", "slider", "stepper", "text", "toggle"],   // the macOS 26.2 golden holds the 26 pt stepper (macOS 27: 24, stepper/sizes), which moves the centred stack a point
         "toggle/sizes": ["miniCheckbox"],   // CoreText lays the 9 pt label's line 12 tall (the recorded AppKit label: 11), 0.17 past the 12 pt box
         "textfield/formatted": ["int", "double", "percent", "currency", "formatter", "fixedText", "fixedEmpty", "stack"],
         "symbol/basic": ["size24", "size40", "baselineText40", "largeSize24", "light", "black", "blue30", "chevronSemibold", "approximateRow", "stack", "button"],   // the button follows the approximate row

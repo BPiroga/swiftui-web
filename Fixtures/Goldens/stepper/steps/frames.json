@@ -8,16 +8,16 @@
       "y" : 32
     },
     "row" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 85,
       "x" : 117.5,
-      "y" : 27
+      "y" : 28
     },
     "stepper" : {
-      "height" : 26,
+      "height" : 24,
       "width" : 64.5,
       "x" : 117.5,
-      "y" : 27
+      "y" : 28
     }
   },
   "size" : {
@@ -34,16 +34,16 @@
           "y" : 32
         },
         "row" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 82.5,
           "x" : 118.75,
-          "y" : 27
+          "y" : 28
         },
         "stepper" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 64.5,
           "x" : 118.75,
-          "y" : 27
+          "y" : 28
         }
       },
       "name" : "one"
@@ -57,16 +57,16 @@
           "y" : 32
         },
         "row" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 84.5,
           "x" : 117.75,
-          "y" : 27
+          "y" : 28
         },
         "stepper" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 64.5,
           "x" : 117.75,
-          "y" : 27
+          "y" : 28
         }
       },
       "name" : "two"
@@ -80,16 +80,16 @@
           "y" : 32
         },
         "row" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 85,
           "x" : 117.5,
-          "y" : 27
+          "y" : 28
         },
         "stepper" : {
-          "height" : 26,
+          "height" : 24,
           "width" : 64.5,
           "x" : 117.5,
-          "y" : 27
+          "y" : 28
         }
       },
       "name" : "reset"

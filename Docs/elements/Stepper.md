@@ -19,7 +19,7 @@ Apple docs: [Stepper](https://developer.apple.com/documentation/swiftui/stepper)
 
 `Stepper` is a composite: the label (`_ControlLabel`, body font, dimmed when disabled) and the
 `_StepperControl` primitive 8 pt apart in an `HStack`, each `_pixelAligned`. The stepper is its
-natural size (a `frame(width: 200)` centres it). `StepperControlNode` is a 20 × 26 leaf that
+natural size (a `frame(width: 200)` centres it). `StepperControlNode` is a 20 × 24 leaf (26 on macOS 26.2) that
 paints the button pair and, when a press begins, runs the increment action for the top half or
 the decrement action for the bottom half (NSStepper steps on mouse down, not on release).
 Held, it repeats as `NSStepper` does with `autorepeat`: a `_FrameSubscriber` steps once more
@@ -28,22 +28,44 @@ Held, it repeats as `NSStepper` does with `autorepeat`: a `_FrameSubscriber` ste
 `onEditingChanged` is `true` at the press and `false` at the release (2026-10-11, Phase 9
 item 17, `ControlTests.stepperHoldRepeats`).
 
-## Measured (macOS 26.2, `stepper/basic`, `stepper/steps`, 2026-09-02)
+## Measured (macOS 27.0.1, `stepper/basic`, `stepper/steps`, `stepper/sizes`, 2026-12-23)
+
+macOS 27 draws the regular stepper 20 × 24 (26.2: 20 × 26). `stepper/basic`, `stepper/steps`
+and `accessibility/basic` were regenerated on macOS 27.0.1. `form/basic` and `dark/controls`
+keep their 26.2 goldens, because macOS 27 also changes the slider (17 tall for 23) and the
+segmented picker (174 wide for 168) in them, which are not this work; their probes are allowed
+the point the shorter stepper moves them. `form/grouped` was already a macOS 27 golden.
 
 | Property | Value | Probe |
 |---|---|---|
-| Size | label + 8 + 20 × 26: "Count" (body, 36.5) makes 64.5 × 26; hidden labels leave the 20 × 26 control | `basic`, `hidden` |
-| Control | fill black 20/255 with 5 pt corners; up chevron from (4.5, 9.25) to (10, 4.25) to (15.5, 9.25), down chevron from (4.5, 17.25) to (10, 22.25) to (15.5, 17.25), 1.5 pt round strokes at black 137/255; a 1 pt divider at 43/255 across the middle, 3 pt in from each side | pixels of `basic` |
+| Size | label + 8 + 20 × 24: "Count" (body, 36.5) makes 64.5 × 24; hidden labels leave the 20 × 24 control | `basic`, `hidden` |
+| Control | fill black 20/255, corners a quarter of the height (6); chevrons in 1.5 pt round strokes at black 137/255; a 1 pt divider at 52/255 across the middle, 3 pt in from each side | pixels of `basic` |
 | Disabled | fill 10/255, chevrons 132/255, label dimmed | `disabled` |
-| Label | body font, vertically centred (at +3.75, pixel-aligned to +4: "Count" baseline at row + 18) | pixels of `basic` |
+| Label | body font at every control size, vertically centred | `basic`, `sizes` |
 | Custom label | a `Label` keeps its layout: 24 + 8 + 36.5 + 8 + 20 = 96.5 | `labelStepper` |
-| In a row | centred with a text and a button; the button (24) sits 1 pt lower than the 26 pt control | `row`, `rowButton` (y + 1) |
+| In a grouped form | the control's text baseline is 16.5 down: the row's label sits 2.5 below the control's top | `form/grouped` |
 | Value changes | the control looks the same; the echo text re-lays out the row | `stepper/steps` steps |
 
-## Verification (2026-09-02)
+### Control sizes (`stepper/sizes`)
 
-Tier A: 2 fixtures exact (`stepper/steps` steps included). Tier B, frames exact in all three
-browsers: Chromium ≤ 0.50 % pixels, WebKit ≤ 0.38 %, Firefox ≤ 0.63 %. wasm js tests pass.
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Control | 13 × 16 | 17 × 20 | 20 × 24 | 23 × 28 | 30 × 36 |
+| With "Count" | 57.5 × 18.5 | 61.5 × 20 | 64.5 × 24 | 67.5 × 28 | 74.5 × 36 |
+| Corners | 4 | 5 | 6 | 7 | 9 |
+| Divider inset | 2 | 3 | 3 | 4 | 5 |
+| Up chevron: feet x, feet y, rise | 2.5 to 10, 4.75, 2.5 | 4 to 12.5, 7.25, 3.5 | 4.5 to 15.5, 8.75, 5 | 6 to 17, 9.75, 5 | 9.5 to 20.5, 11.75, 5 |
+| Down chevron feet y | 12.25 | 13.75 | 15.75 | 18.75 | 24.75 |
+
+The label is the body font at every size, 8 pt before the control (so a mini stepper with its
+label is 18.5 tall, the label's line). The mini bezel is drawn 20 tall, 2 pt past its 16 pt
+frame above and below, as AppKit draws it. The chevron numbers are read from the ink's bounding
+boxes at 2× (within half a pixel); the corners from the anti-aliasing ramps.
+
+## Verification (2026-12-23)
+
+Tier A exact for `stepper/basic`, `stepper/steps` (steps included) and `stepper/sizes`. Tier C
+(native pixels): `basic` 0.31 %, `steps` 0.09 %, `sizes` 0.40 %.
 
 ## Not yet covered
 

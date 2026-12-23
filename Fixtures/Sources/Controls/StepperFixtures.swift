@@ -46,5 +46,26 @@ public enum StepperFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [basic, steps]
+    /// The control sizes: a stepper with its label and alone, mini to extra large.
+    public static let sizes = Fixture("stepper/sizes", size: CGSize(width: 240, height: 240)) {
+        VStack(alignment: .leading, spacing: 10) {
+            sizeRow("mini", .mini)
+            sizeRow("small", .small)
+            sizeRow("regular", .regular)
+            sizeRow("large", .large)
+            sizeRow("extraLarge", .extraLarge)
+        }
+        .probe("stack")
+    }
+
+    @MainActor private static func sizeRow(_ name: String, _ size: ControlSize) -> some View {
+        HStack(spacing: 12) {
+            Stepper("Count", value: .constant(1)).probe("\(name)Stepper")
+            Stepper("Count", value: .constant(1)).labelsHidden().probe("\(name)Alone")
+        }
+        .controlSize(size)
+        .probe("\(name)Row")
+    }
+
+    public static let all: [Fixture] = [basic, steps, sizes]
 }

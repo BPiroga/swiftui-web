@@ -326,10 +326,11 @@
         {
           "api": "Stepper (value/step/bounds, closure and format forms, onEditingChanged)",
           "status": "partial",
-          "notes": "20 × 26 chevron button pair 8 pt after the body label; top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; no keyboard control; the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18)",
+          "notes": "20 × 24 chevron button pair 8 pt after the body label (macOS 27; 26.2 drew it 26 tall), 13 × 16 to 30 × 36 at the other control sizes with the label still the body font (stepper/sizes, 2026-12-23); top half increments, bottom half decrements within bounds on the press, held repeats after 0.5 s every 0.1 s (2026-10-11); the format: forms are accepted; no keyboard control; the format: forms with a custom label (value:step:format:label:onEditingChanged:, with or without bounds) (2026-12-18)",
           "fixtures": [
             "stepper/basic",
-            "stepper/steps"
+            "stepper/steps",
+            "stepper/sizes"
           ]
         },
         {

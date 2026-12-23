@@ -273,18 +273,18 @@ extension View {
 
 // MARK: - Style bodies
 
-/// The label a control shows: hidden by `labelsHidden`, dimmed when disabled, in `.body` (macOS:
-/// 9 and 11 pt for the mini and small control sizes, as a checkbox's is; a switch's label stays
-/// `.body` at every size, toggle/sizes).
+/// The label a control shows: hidden by `labelsHidden`, dimmed when disabled, in `.body` at
+/// every control size (toggle/sizes, stepper/sizes). A macOS checkbox's label alone follows the
+/// control size: 9 and 11 pt at mini and small.
 package struct _ControlLabel<Content: View>: View {
     package let label: Content
-    package var followsControlSize = true
+    package var followsControlSize = false
     @Environment(\.labelsHidden) private var labelsHidden
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.platformProfile) private var profile
     @Environment(\.controlSize) private var controlSize
 
-    package init(label: Content, followsControlSize: Bool = true) {
+    package init(label: Content, followsControlSize: Bool = false) {
         self.label = label
         self.followsControlSize = followsControlSize
     }
@@ -328,7 +328,7 @@ struct _CheckboxToggleBody: View {
     var body: some View {
         HStack(alignment: ._iconCenter, spacing: spacing) {
             _CheckboxControl(isOn: configuration.isOn, isMixed: configuration.isMixed, size: controlSize)
-            _ControlLabel(label: configuration.label)
+            _ControlLabel(label: configuration.label, followsControlSize: true)
         }
     }
 }
@@ -339,7 +339,7 @@ struct _SwitchToggleBody: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: PlatformMetrics.switchLabelSpacing) {
-            _ControlLabel(label: configuration.label, followsControlSize: false)
+            _ControlLabel(label: configuration.label)
             _SwitchControl(isOn: configuration.isOn, size: controlSize)
         }
     }

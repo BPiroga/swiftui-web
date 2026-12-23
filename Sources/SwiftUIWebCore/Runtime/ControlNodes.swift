@@ -790,15 +790,22 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
     override package func computeSizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
         // iOS list rows: the stepper is its label's line (ios/form/basic: 24.5); the pill overflows it.
         if environment.platformProfile.isIOS && environment._inListRow { return CGSize(width: PlatformMetrics.stepperSize.width, height: environment._lineHeight) }
-        return PlatformMetrics.stepperSize
+        return macGeometry?.size ?? PlatformMetrics.stepperSize
     }
     override package var layoutSpacing: ViewSpacing { PlatformMetrics.controlsUsePlainSpacing ? ViewSpacing() : .textLikeControl }
 
-    /// The macOS control's text baseline, 18.5 down (a grouped form row aligns its label on it).
+    /// macOS: the geometry for the environment's control size.
+    private var macGeometry: StepperGeometry? {
+        environment.platformProfile.isIOS ? nil : environment.platformProfile.metrics.stepperGeometries[environment.controlSize]
+    }
+
+    /// The macOS control's text baseline, 16.5 down in the regular size (a grouped form row aligns its label on it).
     override package func dimensions(in proposal: ProposedViewSize) -> ViewDimensions {
         let size = sizeThatFits(proposal)
         guard !environment.platformProfile.isIOS else { return ViewDimensions(size: size) }
-        return ViewDimensions(size: size, explicit: [VerticalAlignment.firstTextBaseline.key: PlatformMetrics.stepperBaseline, VerticalAlignment.lastTextBaseline.key: PlatformMetrics.stepperBaseline])
+        // The baseline keeps its distance from the control's bottom at every size.
+        let baseline = PlatformMetrics.stepperBaseline + size.height - PlatformMetrics.stepperSize.height
+        return ViewDimensions(size: size, explicit: [VerticalAlignment.firstTextBaseline.key: baseline, VerticalAlignment.lastTextBaseline.key: baseline])
     }
 
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
@@ -823,20 +830,25 @@ package final class StepperControlNode: LeafNode<_StepperControl>, _Interactive,
                                     black(PlatformMetrics.stepperGlyphAlpha * (enabled ? 1 : 0.35))))
             return
         }
-        list.append(.fillRRect(bounds, cornerRadius: PlatformMetrics.stepperCornerRadius,
+        let geometry = macGeometry ?? StepperGeometry(size: bounds.size, bezelOverflow: 0, dividerInset: PlatformMetrics.stepperDividerInset,
+                                                      chevronLeading: PlatformMetrics.stepperChevronInset, chevronTrailing: bounds.width - PlatformMetrics.stepperChevronInset,
+                                                      chevronRise: PlatformMetrics.stepperChevronRise, upBase: PlatformMetrics.stepperUpChevronBase,
+                                                      downBase: PlatformMetrics.stepperDownChevronBase)
+        let bezel = bounds.insetBy(dx: 0, dy: -geometry.bezelOverflow)
+        list.append(.fillRRect(bezel, cornerRadius: bounds.height / 4,
                                black(enabled ? PlatformMetrics.stepperFill : PlatformMetrics.stepperDisabledFill)))
-        let divider = CGRect(x: bounds.minX + PlatformMetrics.stepperDividerInset, y: context.round(bounds.midY),
-                             width: bounds.width - 2 * PlatformMetrics.stepperDividerInset, height: 1)
+        let divider = CGRect(x: bounds.minX + geometry.dividerInset, y: context.round(bounds.midY - 0.5),
+                             width: bounds.width - 2 * geometry.dividerInset, height: 1)
         list.append(.fillRect(divider, black(PlatformMetrics.stepperDividerAlpha)))
-        let x0 = bounds.minX + PlatformMetrics.stepperChevronInset, x1 = bounds.maxX - PlatformMetrics.stepperChevronInset
-        let midX = bounds.midX
+        let x0 = bounds.minX + geometry.chevronLeading, x1 = bounds.minX + geometry.chevronTrailing
+        let midX = (x0 + x1) / 2
         var chevrons = Path()
-        chevrons.move(to: CGPoint(x: x0, y: bounds.minY + PlatformMetrics.stepperUpChevronBase))
-        chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + PlatformMetrics.stepperUpChevronBase - PlatformMetrics.stepperChevronRise))
-        chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + PlatformMetrics.stepperUpChevronBase))
-        chevrons.move(to: CGPoint(x: x0, y: bounds.minY + PlatformMetrics.stepperDownChevronBase))
-        chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + PlatformMetrics.stepperDownChevronBase + PlatformMetrics.stepperChevronRise))
-        chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + PlatformMetrics.stepperDownChevronBase))
+        chevrons.move(to: CGPoint(x: x0, y: bounds.minY + geometry.upBase))
+        chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + geometry.upBase - geometry.chevronRise))
+        chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + geometry.upBase))
+        chevrons.move(to: CGPoint(x: x0, y: bounds.minY + geometry.downBase))
+        chevrons.addLine(to: CGPoint(x: midX, y: bounds.minY + geometry.downBase + geometry.chevronRise))
+        chevrons.addLine(to: CGPoint(x: x1, y: bounds.minY + geometry.downBase))
         let style = StrokeStyle(lineWidth: PlatformMetrics.stepperChevronStroke, lineCap: .round, lineJoin: .round)
         list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.stepperChevronAlpha : PlatformMetrics.stepperDisabledChevronAlpha)))
     }
