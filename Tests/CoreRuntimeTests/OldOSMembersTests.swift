@@ -1,11 +1,13 @@
 // Members OldOS calls: times in order, text a formatter writes, a map delegate's renderer of no
 // overlay, the microphone data sources its voice memos look through, and a camera frame as a
-// Core Image image, and the session's output volume, observed by key path.
+// Core Image image, the session's output volume, observed by key path, a script evaluated in
+// the page's content world, and a colour that tiles an image.
 import Testing
 import SwiftUI
 import SwiftUIWebCore
 import AVFoundation
 import MapKit
+import WebKit
 #if os(WASI)
 import WebFoundation
 #else
@@ -17,6 +19,22 @@ import WebCoreImage
 #endif
 
 @Suite @MainActor struct OldOSMembersTests {
+    @Test func aScriptInTheContentWorldIsRefusedAsAnyOtherIs() async {
+        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        // OldOS's keyboard asks the page for its focused field in the page's world.
+        webView.evaluateJavaScript("document.activeElement", in: nil, in: .page) { _ in }
+        await #expect(throws: (any Error).self) {
+            try await webView.evaluateJavaScript("document.activeElement", in: nil, in: .page)
+        }
+    }
+
+    @Test func aPatternColourKeepsItsImage() {
+        let tile = UIImage(systemName: "square.fill")!
+        let pattern = UIColor(patternImage: tile)
+        #expect(pattern.patternImage === tile)
+        #expect(UIColor.red.patternImage == nil)
+    }
+
     @Test func timesAreInOrder() {
         let half = CMTime(value: 1, timescale: 2), one = CMTime(seconds: 1)
         #expect(half < one && one > half)

@@ -173,12 +173,55 @@ extension ProjectionTransform {
 }
 
 /// An environment key whose value is also a UIKit trait (iOS 17): `read(from:)` gives the value
-/// from a trait collection and `write(to:value:)` sets it in traits. Here the conformance builds
-/// and both calls work when the app makes them, but the value doesn't yet cross between a
-/// hosting controller's traits and its SwiftUI environment by itself: each side keeps its own.
+/// from a trait collection and `write(to:value:)` sets it in traits. The value crosses the seam
+/// both ways, as on iOS: SwiftUI content in a hosting controller reads the key from the
+/// controller's traits until an `.environment` above it sets the key, and a value set in the
+/// environment becomes the trait of the UIKit views a representable hosts below it.
 public protocol UITraitBridgedEnvironmentKey: EnvironmentKey {
     /// The key's value in `traitCollection`.
     static func read(from traitCollection: UITraitCollection) -> Self.Value
     /// Sets `value` in `mutableTraits`.
     static func write(to mutableTraits: inout any UIMutableTraits, value: Self.Value)
+}
+
+/// The traits of the UIKit view hosting a SwiftUI tree (a hosting controller's), which the keys
+/// that bridge to traits read when the environment holds no value of theirs.
+struct _UIKitHostTraitsKey: EnvironmentKey {
+    static var defaultValue: UITraitCollection? { nil }
+}
+
+/// The trait writes of the bridged keys the environment sets, by key: a representable's UIKit
+/// views get them as trait overrides.
+struct _UITraitBridgedWritesKey: EnvironmentKey {
+    static var defaultValue: [ObjectIdentifier: (inout any UIMutableTraits) -> Void] { [:] }
+}
+
+extension EnvironmentValues {
+    /// A key that bridges to a UIKit trait: the value the environment holds, else the hosting
+    /// UIKit view's trait (`read(from:)`), else the key's default. Setting it records the trait
+    /// write for the UIKit views hosted below.
+    public subscript<K: UITraitBridgedEnvironmentKey>(key: K.Type) -> K.Value {
+        get {
+            if let stored = values[ObjectIdentifier(key)] { return stored as! K.Value }
+            if let traits = values[ObjectIdentifier(_UIKitHostTraitsKey.self)] as? UITraitCollection { return K.read(from: traits) }
+            return K.defaultValue
+        }
+        set {
+            values[ObjectIdentifier(key)] = newValue
+            var writes = values[ObjectIdentifier(_UITraitBridgedWritesKey.self)] as? [ObjectIdentifier: (inout any UIMutableTraits) -> Void] ?? [:]
+            writes[ObjectIdentifier(key)] = { K.write(to: &$0, value: newValue) }
+            values[ObjectIdentifier(_UITraitBridgedWritesKey.self)] = writes
+            didMutate()
+        }
+    }
+
+    /// The bridged keys' trait writes, applied to `overrides` (a representable's hosted views).
+    func _applyBridgedTraits(to overrides: inout UITraitOverrides) {
+        if let traits = self[_UIKitHostTraitsKey.self] { overrides._inheritCustomTraits(from: traits) }
+        guard let writes = values[ObjectIdentifier(_UITraitBridgedWritesKey.self)] as? [ObjectIdentifier: (inout any UIMutableTraits) -> Void],
+              !writes.isEmpty else { return }
+        var mutable: any UIMutableTraits = overrides
+        for write in writes.values { write(&mutable) }
+        overrides = mutable as! UITraitOverrides
+    }
 }

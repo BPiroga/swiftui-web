@@ -1656,9 +1656,9 @@
         },
         {
           "api": "UITraitBridgedEnvironmentKey",
-          "status": "partial",
-          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value doesn't yet cross between a hosting controller's traits and its SwiftUI environment; the key's default value is what views see.",
-          "noFixture": "Nothing to draw: the protocol only has to compile"
+          "status": "full",
+          "notes": "pf-everyday-apis (2026-11-28), for BackyardBirds' tab navigation key: the protocol, so an environment key can declare how it reads and writes a UIKit trait. The value crosses the seam both ways (2026-12-22): content in a hosting controller reads the key from the controller's traits (an override above it changing at the next frame) until an `.environment` above it sets the key, and a value the environment sets becomes the trait of the UIKit views a representable hosts below it, as do the app's own traits the hosting controller passed in.",
+          "noFixture": "Nothing to draw: TraitBridgedEnvironmentTests holds both directions."
         }
       ]
     },
@@ -1676,9 +1676,9 @@
         },
         {
           "api": "Custom traits: UITraitDefinition, UIMutableTraits, UITraitCollection[trait], UITraitOverrides contains/remove, UIViewController.traitOverrides",
-          "status": "partial",
-          "notes": "An app's own trait (a type with its defaultValue) is set on a view's or view controller's traitOverrides by type, a controller's before its view loads, and read from any trait collection in the subtree by type, the nearest override winning; UIKit's own traits read and set by type too; registerForTraitChanges observers hear an app's trait change (by == for an Equatable value, on every set for any other, as swift-navigation's dismiss and push actions are); open: modifyingTraits / UITraitCollection(mutations:), traits bridged to SwiftUI's environment",
-          "noFixture": "Traits carry values, not pixels: NavigationBindingsTests holds the overrides, the subtree's reads and the observers."
+          "status": "full",
+          "notes": "An app's own trait (a type with its defaultValue) is set on a view's or view controller's traitOverrides by type, a controller's before its view loads, and read from any trait collection in the subtree by type, the nearest override winning; UIKit's own traits read and set by type too; registerForTraitChanges observers hear an app's trait change (by == for an Equatable value, on every set for any other, as swift-navigation's dismiss and push actions are); UITraitCollection(mutations:) holds only the traits it sets and modifyingTraits changes a copy, UIKit's traits set by name or by type and an app's own by type through UIMutableTraits (2026-12-22); traits bridge to SwiftUI's environment through UITraitBridgedEnvironmentKey Single-trait collections hold their one trait, traitsFrom merges the display scale and idiom too and leaves what nothing specifies unspecified (#994); an app's trait with affectsColorAppearance changes hasDifferentColorAppearance (#995); a representable's update sees the bridged traits of the environment it is given (#993).",
+          "noFixture": "Traits carry values, not pixels: NavigationBindingsTests holds the overrides, the subtree's reads and the observers; TraitTests the mutations."
         },
         {
           "api": "UIVisualEffectView / UIBlurEffect / UIVibrancyEffect",
@@ -2185,7 +2185,7 @@
         {
           "api": "NSLayoutConstraint and anchors (NSLayoutAnchor, NSLayoutDimension, activate / deactivate, priorities, constant changes)",
           "status": "partial",
-          "notes": "A Cassowary solver per layout pass (a column index keeps large trees linear in their constraints' occurrences: 1,000 constraints in 0.27 s debug) with UIKit's priorities as weights, anchors and the item-attribute initialiser, baselines, margins attributes, every control's hugging and compression defaults measured, intrinsic sizes as alignment rects under their insets, constraint changes animated through layoutIfNeeded in a block; open: constraint removal mid-pass (a fresh tableau each pass), ambiguity and unsatisfiable-constraint reports",
+          "notes": "A Cassowary solver per layout pass (a column index keeps large trees linear in their constraints' occurrences: 1,000 constraints in 0.27 s debug) with UIKit's priorities as weights, anchors and the item-attribute initialiser, baselines, margins attributes, every control's hugging and compression defaults measured, intrinsic sizes as alignment rects under their insets, constraint changes animated through layoutIfNeeded in a block; open: constraint removal mid-pass (a fresh tableau each pass), ambiguity and unsatisfiable-constraint reports Leading and trailing follow the view's direction (2026-12-22): right to left, forced by semanticContentAttribute or the layout direction trait, the right edge leads, and forcing it lays the view out again (#996).",
           "fixtures": [
             "uikit/autolayout/pins",
             "uikit/autolayout/priorities",
@@ -2205,8 +2205,8 @@
         },
         {
           "api": "Visual format language (constraints(withVisualFormat:options:metrics:views:))",
-          "status": "partial",
-          "notes": "The H: / V: formats with connections, sizes, priorities and metrics; open: the alignment options",
+          "status": "full",
+          "notes": "The H: / V: formats with connections, sizes, priorities and metrics, the alignment options across the format's views, and the direction options (left to right, and right to left laying an H: format out from the right edge, 2026-12-22)",
           "fixtures": [
             "uikit/autolayout/visualformat"
           ]
@@ -2319,8 +2319,8 @@
         },
         {
           "api": "UIView.animate(_:changes:completion:) with a SwiftUI Animation",
-          "status": "partial",
-          "notes": "iOS 18's form, declared with SwiftUI: the changes apply at once and play with the animation's curve (linear, a timing curve, a spring with its damping and velocity) over its duration after its delay, at its speed, repeating for ever and reversing when it asks; open: a counted repeat plays once",
+          "status": "full",
+          "notes": "iOS 18's form, declared with SwiftUI: the changes apply at once and play with the animation's curve (linear, a timing curve, a spring with its damping and velocity) over its duration after its delay, at its speed, repeating for ever or for its count (SwiftUI's legs of a reversing animation as Core Animation's round trips, 2026-12-22) and reversing when it asks",
           "noFixture": "Motion is not a still: UIViewSwiftUIAnimationTests holds the duration, delay and completion on the headless clock."
         }
       ]
@@ -2829,7 +2829,7 @@
         {
           "api": "BarMark / LineMark / PointMark / AreaMark / RuleMark / RectangleMark",
           "status": "partial",
-          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); open: rounded sector corners and ChartProxy.angle(forValue:) Bars between heights or widths given in points, each edge moved on its own with offset(xStart:xEnd:yStart:yEnd:), area bands per series across x, painted down the y values from each start to each end; compositingLayer accepted.",
+          "notes": "Measured on macOS 27: bars 70 % of a nominal band (the value end rounded by cornerRadius), 2 pt round-capped lines and rules, 8 pt points, solid areas, stacking by series, dodging by position(by:). objc-bridging (2026-11-23): SectorMark draws pies and donuts, each sector a share of the angles' sum clockwise from the top between its inner and outer radii (ratio, fixed or inset), the edges moved in by half the angular inset, with no axes or grid (SwiftUIExperiments' walk charts); open: rounded sector corners and ChartProxy.angle(forValue:) Bars between heights or widths given in points, each edge moved on its own with offset(xStart:xEnd:yStart:yEnd:), area bands per series across x, painted down the y values from each start to each end, and kept apart from bands up y in the same chart (#947); compositingLayer accepted.",
           "fixtures": [
             "charts/bar",
             "charts/line",
@@ -2858,7 +2858,7 @@
         {
           "api": "chartXAxis / chartYAxis / AxisMarks / AxisGridLine / AxisTick / AxisValueLabel",
           "status": "partial",
-          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size.",
+          "notes": "Hidden axes, automatic, stride and explicit values, leading or trailing position, labels with formats or custom content, marks per value, fixed-text labels, type-erased AnyAxisContent and AnyAxisMark, axis builders with empty blocks, if and loops; tick lengths, collision resolution, orientation and spacing are accepted and describe themselves; 11 pt secondary labels (12 on iOS) 4 after a tick and 5 below the plot, dashed vertical and solid horizontal 13 % grid lines; ticks themselves are not drawn 2026-12-22: chartXAxisStyle(content:) and chartYAxisStyle(content:) with ChartAxisContent are accepted; the axis keeps its measured size. AxisMarkValues.stride(by:) takes any floating-point step, a typed Float included (#945).",
           "fixtures": [
             "charts/area",
             "charts/scales"
@@ -2867,7 +2867,7 @@
         {
           "api": "chartXScale / chartYScale / chartForegroundStyleScale / chartSymbolScale / chartLegend / chartXAxisLabel / chartYAxisLabel / chartPlotStyle / chartOverlay / chartBackground / ChartProxy",
           "status": "partial",
-          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols and angles; domains given as ScaleDomain values (ranges, arrays, .automatic), symbol and colour scales from a domain and a mapping; scale types, position ranges, line style and symbol size scales, selection, scrolling and gesture modifiers accepted without effect",
+          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols and angles; domains given as ScaleDomain values (ranges, arrays, .automatic), symbol and colour scales from a domain and a mapping; scale types, position ranges, line style and symbol size scales, selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
           "fixtures": [
             "charts/scales"
           ]
@@ -2875,7 +2875,7 @@
         {
           "api": "PointPlot / LinePlot / BarPlot / AreaPlot / RulePlot / RectanglePlot / SectorPlot / PlottableProjection / MarkDimensions / VectorizedChartContent / FunctionLinePlotContent",
           "status": "partial",
-          "notes": "2026-12-22: a plot makes the record its mark makes for every element of the collection, so it draws what a ForEach of marks draws. Key path modifiers (foregroundStyle(by:), foregroundStyle, opacity, lineStyle, symbolSize, position(by:)) style each element from the element; MarkDimensions read a width, height or radius per element. Function plots (LinePlot of y = f(x) or a parametric (x, y) = f(t), AreaPlot under a curve or between two) are sampled at 200 intervals across their domain, else the chart's fixed x domain, else the x extent of the other marks; undefined values are left out, so a gap joins across rather than breaking the line. Not yet: the forms that give a position in points through a key path.",
+          "notes": "2026-12-22: a plot makes the record its mark makes for every element of the collection, so it draws what a ForEach of marks draws. Key path modifiers (foregroundStyle(by:), foregroundStyle, opacity, lineStyle, symbolSize, position(by:)) style each element from the element; MarkDimensions read a width, height or radius per element. Function plots (LinePlot of y = f(x) or a parametric (x, y) = f(t), AreaPlot under a curve or between two) are sampled at 200 intervals across their domain, else the chart's fixed x domain, else the x extent of the other marks; undefined values are left out, so a gap joins across rather than breaking the line. Not yet: the forms that give a position in points through a key path. Accessibility (#967): accessibilityLabel and accessibilityValue (a String, Text or LocalizedStringKey key path), accessibilityIdentifier and accessibilityHidden read each element, and so do the same modifiers on a single mark; each mark with a label, value or identifier that is not hidden gets an element over it (ChartMarkAccessibilityTests). Marks without one get no automatic description yet. Function plots also take Text and LocalizedStringResource labels (#973).",
           "noFixture": "Tested by ChartVectorizedPlotTests, which checks each plot against the ForEach of its marks; no example app uses plots yet."
         }
       ]
@@ -2973,7 +2973,7 @@
         {
           "api": "EKEventStore / EKEvent / EKCalendar / EKAuthorizationStatus (EventKit)",
           "status": "stub",
-          "notes": "pf-small-frameworks (2026-11-09): a page cannot reach the person's calendars, so every access request answers as a person who declined (not granted, no error), the status is denied, there is no default calendar, and saving or removing an event throws eventStoreNotAuthorized, as on a device without access. Events and calendars are values an app fills, so the code that adds an event compiles and runs (Pompaddo's CalendarManager). A new calendar (2026-11-22: EKCalendar(for:eventStore:) with a source, a CGColor and its type) is a value too, the store lists no sources, and saveCalendar / removeCalendar throw as saving an event does (Clendar's Shift). Not done: reading or writing any calendar (an .ics download would be a different API); recurrence rules (EKRecurrenceRule, hasRecurrenceRules), structured locations with a CLLocation, the store-changed notification name, and events as NSObjects (2026-11-24) 2026-12-22: EKObject is the base of events, reminders, alarms, participants, recurrence rules and structured locations, every one new with unsaved changes (reset and rollback keep its values, refresh answers false); virtual conference providers, their room type, URL and conference descriptors and both fetch forms compile and answer as the app's subclass does, with nothing on a page calling them (EventKitObjectTests).",
+          "notes": "pf-small-frameworks (2026-11-09): a page cannot reach the person's calendars, so every access request answers as a person who declined (not granted, no error), the status is denied, there is no default calendar, and saving or removing an event throws eventStoreNotAuthorized, as on a device without access. Events and calendars are values an app fills, so the code that adds an event compiles and runs (Pompaddo's CalendarManager). A new calendar (2026-11-22: EKCalendar(for:eventStore:) with a source, a CGColor and its type) is a value too, the store lists no sources, and saveCalendar / removeCalendar throw as saving an event does (Clendar's Shift). Not done: reading or writing any calendar (an .ics download would be a different API); recurrence rules (EKRecurrenceRule, hasRecurrenceRules), structured locations with a CLLocation, the store-changed notification name, and events as NSObjects (2026-11-24) 2026-12-22: EKObject is the base of events, reminders, alarms, participants, recurrence rules and structured locations, every one new with unsaved changes (reset and rollback keep its values, refresh answers false), and calendars and sources are objects too, each equal only to itself (#956); virtual conference providers, their room type, URL and conference descriptors and both fetch forms compile and answer as the app's subclass does, with nothing on a page calling them (EventKitObjectTests).",
           "noFixture": "Nothing to draw: FrameworkTests check the declined requests and the throwing save"
         },
         {
@@ -3003,7 +3003,7 @@
         {
           "api": "PHPhotoLibrary / PHAsset / PHFetchResult / PHAssetCreationRequest / PHImageManager / PHAssetCollection / PHAssetResource (Photos)",
           "status": "stub",
-          "notes": "pf-small-frameworks (2026-11-13): a page cannot read the person's photos, so the library holds what the app saved or the person picked this session. Access is granted at once; creation requests (from an image, image or video data, or a file) save each photo or video as a download and add it to the library, which fetches (by media type, identifier, creation date, fetch limit) and the image manager (images, image data, player items) read back. Not done: the person's own photos and albums, predicates (every saved asset matches), and change details Photos re-exports AVFoundation, as Apple's does (2026-11-26, Camera-SwiftUI names AVCapturePhotoSettings and CMTime with only Photos imported). 2026-12-12 live photos and editing: assets have playback styles; a live photo is its still image (from resource files or an asset); `requestContentEditingInput` hands an app the asset's photo, file and last adjustment data (when it says it reads it), and a change request's `contentEditingOutput` replaces the asset's photo with the rendered file, keeps the adjustment data and saves the result as a download. 2026-12-22 albums and resources: PHAssetCollectionChangeRequest creates, renames, fills, reorders and deletes the app's albums (placeholders of assets made in the same block included); smart albums (Recents, Favorites, Recently Added, Videos, Live Photos, Screenshots, Panoramas, Hidden) are worked out from the session's library; transient albums and folders; PHAssetResource lists an asset's files (an edited photo's original, edit and adjustment data) and PHAssetResourceManager reads or writes their bytes. Albums last for the session.",
+          "notes": "pf-small-frameworks (2026-11-13): a page cannot read the person's photos, so the library holds what the app saved or the person picked this session. Access is granted at once; creation requests (from an image, image or video data, or a file) save each photo or video as a download and add it to the library, which fetches (by media type, identifier, creation date, fetch limit) and the image manager (images, image data, player items) read back. Not done: the person's own photos and albums, predicates (every saved asset matches), and change details Photos re-exports AVFoundation, as Apple's does (2026-11-26, Camera-SwiftUI names AVCapturePhotoSettings and CMTime with only Photos imported). 2026-12-12 live photos and editing: assets have playback styles; a live photo is its still image (from resource files or an asset); `requestContentEditingInput` hands an app the asset's photo, file and last adjustment data (when it says it reads it), and a change request's `contentEditingOutput` replaces the asset's photo with the rendered file, keeps the adjustment data and saves the result as a download. 2026-12-22 albums and resources: PHAssetCollectionChangeRequest creates, renames, fills, reorders and deletes the app's albums (placeholders of assets made in the same block included); smart albums (Recents, Favorites, Recently Added, Videos, Live Photos, Screenshots, Panoramas, Hidden) are worked out from the session's library; transient albums and folders; PHAssetResource lists an asset's files (an edited photo's original, edit and adjustment data) and PHAssetResourceManager reads or writes their bytes. Albums last for the session. An album fetch applies its options after membership, so the fetch limit counts only the album's assets (#970).",
           "noFixture": "Nothing to draw: CoreRuntimeTests check the saves, fetches and image requests"
         },
         {
@@ -3261,9 +3261,9 @@
           "noFixture": "Nothing to draw; CoreRuntimeTests ARKitTests checks the unsupported configurations, the failed run and the anchors"
         },
         {
-          "api": "MTLCreateSystemDefaultDevice / MTLDevice / MTLBuffer / MTLTexture / MTLLibrary / MTLRenderPipelineState / MTLDepthStencilState / MTLCommandQueue / MTLRenderCommandEncoder / MTL descriptors, regions and formats (Metal)",
+          "api": "MTLCreateSystemDefaultDevice / MTLDevice / MTLBuffer / MTLTexture / MTLLibrary / MTLRenderPipelineState / MTLDepthStencilState / MTLCommandQueue / MTLRenderCommandEncoder / MTL descriptors, regions and formats (Metal) / MTKView / MTKViewDelegate (MetalKit)",
           "status": "stub",
-          "notes": "pf-everyday (2026-12-10, OscarWeather's radar and wind layers): a page has no Metal GPU, so MTLCreateSystemDefaultDevice() returns nil and MTLCopyAllDevices() is empty, as on a Mac without a Metal-capable GPU, and apps take the fallback they already have. The protocols apps store, the descriptors (texture, render pipeline with its color attachments, depth-stencil, sampler, render pass, vertex), the pixel, blend, compare and primitive enums and MTLRegionMake2D and the other region helpers are here, in the Shadows package on wasm.",
+          "notes": "pf-everyday (2026-12-10, OscarWeather's radar and wind layers): a page has no Metal GPU, so MTLCreateSystemDefaultDevice() returns nil and MTLCopyAllDevices() is empty, as on a Mac without a Metal-capable GPU, and apps take the fallback they already have. The protocols apps store, the descriptors (texture, render pipeline with its color attachments, depth-stencil, sampler, render pass, vertex), the pixel, blend, compare and primitive enums and MTLRegionMake2D and the other region helpers are here, in the Shadows package on wasm. MetalKit (2026-12-22, OldOS's camera iris): MTKView with its delegate, pixel formats, clear values and frame settings; with no device it has no drawable or render pass descriptor, its delegate draws only when the app calls draw(), and its drawable size follows its bounds at the screen's scale, which the delegate hears.",
           "noFixture": "Nothing to draw, as no device exists; the coverage sweep builds OscarWeather's Metal layers against it"
         },
         {

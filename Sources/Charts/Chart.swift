@@ -113,7 +113,8 @@ struct _ChartBody: View {
         } symbols: {
             ForEach(annotations) { entry in entry.view.tag(entry.id) }
         }._unclipped()
-        let plot = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let styled = configuration.plotStyle.map { $0(ChartPlotContent(content: AnyView(canvas))) } ?? AnyView(canvas)
+        let plot = model.records.contains(where: { $0.accessibility.isElement }) ? AnyView(styled.accessibilityChildren { markElements(model) }) : styled
         let needsProxy = configuration.overlay != nil || configuration.background != nil
         let legendPosition = configuration.legend.position
         let legendSpacing = configuration.legend.spacing ?? 8
@@ -145,6 +146,26 @@ struct _ChartBody: View {
         var finished = model
         let geometry = _ChartPainter.geometry(finishing: &finished, configuration: configuration, size: size, labelHeight: _axisLabelLineHeight(platform), labelWidth: { estimatedWidth($0) })
         return ChartProxy(model: finished, geometry: geometry, origin: origin)
+    }
+
+    /// An element over each mark that has a label, value or identifier and isn't hidden, in the
+    /// order of the chart's content.
+    private func markElements(_ model: _ChartModel) -> some View {
+        GeometryReader { geometry in
+            let proxy = proxy(model, size: geometry.size, origin: .zero)
+            let plot = proxy.geometry.plot
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(proxy.model.records.enumerated().filter { $0.element.accessibility.isElement }), id: \.offset) { entry in
+                    let record = entry.element
+                    let x = (record.x ?? record.xStart).flatMap { proxy.geometry.x(proxy.model, $0) } ?? plot.midX
+                    let y = (record.y ?? record.yStart).flatMap { proxy.geometry.y(proxy.model, $0) } ?? plot.midY
+                    let a = record.accessibility
+                    Color.clear.frame(width: 8, height: 8)
+                        ._accessibilityChange { $0.label = a.label; $0.value = a.value; $0.identifier = a.identifier; $0.children = .ignore }
+                        .position(x: x, y: y)
+                }
+            }
+        }
     }
 
     /// The canvas's symbols: the annotations and the axis titles.
@@ -323,7 +344,7 @@ struct _ChartPainter {
             case .line, .area:
                 let members = ordered.filter { j in
                     let o = model.records[j]
-                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup)
+                    return j == i || (!painted.contains(j) && o.kind == r.kind && o.series == r.series && o.dodge == r.dodge && o.lineGroup == r.lineGroup && Self.isBandAcrossX(o) == Self.isBandAcrossX(r))
                 }
                 let frame = paintPath(members, kind: r.kind, geometry: geometry)
                 for m in members { painted.insert(m); frames[m] = frame }
@@ -689,6 +710,12 @@ struct _ChartPainter {
         return frame.offsetBy(dx: r.offset.width, dy: r.offset.height)
     }
 
+    /// Whether an area runs across x (`AreaMark(xStart:xEnd:y:)`) rather than up from x. Bands of
+    /// the two orientations never join one path, so neither drops the other's records.
+    private static func isBandAcrossX(_ r: _MarkRecord) -> Bool {
+        r.kind == .area && r.x == nil && r.y != nil && (r.xStart != nil || r.xEnd != nil)
+    }
+
     /// A line or area through a series' records, in data order.
     private func paintPath(_ members: [Int], kind: _MarkKind, geometry: _ChartGeometry) -> CGRect? {
         let plot = geometry.plot
@@ -699,7 +726,7 @@ struct _ChartPainter {
         var lows: [CGPoint] = []
         // A band across x (`AreaMark(xStart:xEnd:y:)`): the edge runs down the y values, filled
         // back to each start (or to zero).
-        let acrossX = kind == .area && first.x == nil && first.y != nil && (first.xStart != nil || first.xEnd != nil)
+        let acrossX = Self.isBandAcrossX(first)
         for r in records where acrossX {
             guard let yv = r.y, let y = geometry.y(model, yv), let x = (r.xEnd ?? r.x).flatMap({ geometry.x(model, $0) }) else { continue }
             points.append(CGPoint(x: x + r.offset.width, y: y + r.offset.height))

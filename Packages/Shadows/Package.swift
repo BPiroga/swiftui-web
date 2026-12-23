@@ -18,7 +18,7 @@
 // where Linux's Foundation keeps them), `FoundationXML` (XMLParser, likewise) and
 // `UniformTypeIdentifiers` (`UTType`), `CommonCrypto` (the C digest and HMAC functions over
 // SwiftUIWeb's CryptoKit), `Compression` and `zlib` (the coders over WebFoundationFormats' formats),
-// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `QuartzCore` (UIKitWeb's Core Animation layers, animations, display links and 3D transforms under their module name), `Metal` (no GPU device, so `MTLCreateSystemDefaultDevice()` is nil, with the types and descriptors apps store), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter), `simd` (the vector names and functions over the standard library's SIMD types),
+// `CoreText` (the font manager's registration calls, `CTFont` as UIKitWeb's `UIFont`, and the typesetter, lines and runs over WebGraphics' `TextTypesetter`), `QuartzCore` (UIKitWeb's Core Animation layers, animations, display links and 3D transforms under their module name), `Metal` (no GPU device, so `MTLCreateSystemDefaultDevice()` is nil, with the types and descriptors apps store), `MetalKit` (`MTKView` and its delegate, with no drawable), `Symbols` (the symbol effect types), `Accelerate` (vImage's buffers and box filter), `simd` (the vector names and functions over the standard library's SIMD types),
 // `XCTest` (`XCTFail` and the test observation names that libraries use outside tests)
 // are here for the same reason as the rest, and so is
 // `CoreData` (WebCoreData; the app's models go through SwiftUIWeb's CoreDataModel plugin). With
@@ -71,6 +71,7 @@ let package = Package(
         .library(name: "CoreText", targets: ["CoreText"]),
         .library(name: "QuartzCore", targets: ["QuartzCore"]),
         .library(name: "Metal", targets: ["Metal"]),
+        .library(name: "MetalKit", targets: ["MetalKit"]),
         .library(name: "Symbols", targets: ["Symbols"]),
         .library(name: "XCTest", targets: ["XCTest"]),
     ],
@@ -223,6 +224,12 @@ let package = Package(
         .target(
             name: "Metal",
             dependencies: ["Foundation"],
+            swiftSettings: [.treatAllWarnings(as: .error)]
+        ),
+        .target(
+            name: "MetalKit",
+            dependencies: ["Metal", "CoreGraphics",
+                           .product(name: "UIKitWebCore", package: "UIKitWeb", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .target(
