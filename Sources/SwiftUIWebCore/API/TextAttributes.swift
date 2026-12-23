@@ -203,11 +203,14 @@ package struct _TextContext: Sendable {
     package var timeZone: TimeZone
     package var calendar: Calendar
     package var now: Date
+    /// The language that words a text resolves (a colour's accessibility name) are in.
+    package var locale: Locale
 
-    package init(timeZone: TimeZone, calendar: Calendar, now: Date = Date()) {
+    package init(timeZone: TimeZone, calendar: Calendar, now: Date = Date(), locale: Locale = .current) {
         self.timeZone = timeZone
         self.calendar = calendar
         self.now = now
+        self.locale = locale
     }
 
     package static var current: _TextContext { _TextContext(timeZone: TimeZone.current, calendar: Calendar.current) }

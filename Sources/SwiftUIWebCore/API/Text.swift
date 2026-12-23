@@ -62,8 +62,10 @@ public struct LocalizedStringKey: Equatable, Sendable, ExpressibleByStringInterp
             appendInterpolation(Text(timerInterval: timerInterval, pauseTime: pauseTime, countsDown: countsDown, showsHours: showsHours))
         }
         /// A colour's spoken name ("dark blue"), as VoiceOver describes it.
+        /// A colour's accessibility name ("dark blue"), worded in the language of the locale the
+        /// text is shown in ("azul oscuro" under Spanish), not as an English fragment.
         public mutating func appendInterpolation(accessibilityName color: Color) {
-            appendPlain(color.resolve(in: EnvironmentValues())._accessibilityName)
+            appendInterpolation(Text(_colorName: color.resolve(in: EnvironmentValues())))
         }
         /// A number written with a printf specifier: `"\(value, specifier: "%.1f")"`.
         public mutating func appendInterpolation<T: CVarArg>(_ value: T, specifier: String) {
@@ -103,6 +105,8 @@ public struct Text: Equatable, Sendable {
         case timer(ClosedRange<Date>, pause: Date?, countsDown: Bool, showsHours: Bool)
         /// A value a system format style writes from the clock's date (`Text(.now, format: .timer(...))`).
         case live(_LiveFormattedText)
+        /// A colour's accessibility name, worded in the locale it resolves in.
+        case colorName(Color.Resolved)
     }
 
     /// A style for drawing a line under or through text.
@@ -218,6 +222,11 @@ public struct Text: Equatable, Sendable {
         }
     }
 
+    /// A colour's accessibility name, worded in the locale the text resolves in.
+    package init(_colorName color: Color.Resolved) {
+        storage = .colorName(color)
+    }
+
     /// Creates a text view that displays a value as a formatter writes it (a `Date` by a
     /// `DateFormatter`); empty when the formatter cannot represent the value.
     public init<Subject>(_ subject: Subject, formatter: Formatter) {
@@ -246,6 +255,7 @@ public struct Text: Equatable, Sendable {
         case .timer(let interval, let pause, let down, let hours):
             return _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: Date())
         case .live(let live): return live.render(Date())
+        case .colorName(let color): return color._accessibilityName
         }
     }
 
@@ -282,6 +292,8 @@ public struct Text: Equatable, Sendable {
             return [Part(string: _DateText.timer(interval, pause: pause, countsDown: down, showsHours: hours, now: now), modifiers: effective)]
         case .live(let live):
             return [Part(string: live.render((context ?? .current).now), modifiers: effective)]
+        case .colorName(let color):
+            return [Part(string: color._accessibilityName(in: (context ?? .current).locale), modifiers: effective)]
         }
     }
 
@@ -893,7 +905,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     }
 
     /// What the text resolves its parts against (dates in the environment's time zone).
-    package var textContext: _TextContext { _TextContext(timeZone: environment.timeZone, calendar: environment.calendar) }
+    package var textContext: _TextContext { _TextContext(timeZone: environment.timeZone, calendar: environment.calendar, locale: environment.locale) }
 
     /// The parts and styled runs for the current view and environment, kept until the next
     /// update: a paint reads them several times over, and a scroll frame paints every text.

@@ -223,20 +223,31 @@ extension Color.ResolvedHDR: Animatable {
 }
 
 extension Color.Resolved {
-    /// The colour's name as VoiceOver speaks it: a hue with "light" or "dark" when far from its
-    /// middle lightness, or a grey level.
-    package var _accessibilityName: String {
+    /// The colour's name as VoiceOver speaks it, in the current locale's language.
+    package var _accessibilityName: String { _accessibilityName(in: .current) }
+
+    /// The colour's name as VoiceOver speaks it in a locale's language: a hue with "light" or
+    /// "dark" when far from its middle lightness, or a grey level. English, Spanish, French,
+    /// German, Italian, Portuguese, Japanese, Chinese and Korean have their own words; any other
+    /// language takes English's.
+    package func _accessibilityName(in locale: Locale) -> String {
+        let (name, shade) = _accessibilityHue
+        return _ColorNames.words(for: locale).phrase(name, shade)
+    }
+
+    /// The colour's hue (or grey level) and its shade, as `_ColorNames` keys.
+    private var _accessibilityHue: (name: String, shade: _ColorNames.Shade) {
         let r = Double(min(max(red, 0), 1)), g = Double(min(max(green, 0), 1)), b = Double(min(max(blue, 0), 1))
         let high = max(r, g, b), low = min(r, g, b)
         let lightness = (high + low) / 2
         let chroma = high - low
         if chroma < 0.08 {
             switch lightness {
-            case ..<0.1: return "black"
-            case ..<0.35: return "dark gray"
-            case ..<0.65: return "gray"
-            case ..<0.92: return "light gray"
-            default: return "white"
+            case ..<0.1: return ("black", .plain)
+            case ..<0.35: return ("gray", .dark)
+            case ..<0.65: return ("gray", .plain)
+            case ..<0.92: return ("gray", .light)
+            default: return ("white", .plain)
             }
         }
         var hue: Double
@@ -262,9 +273,65 @@ extension Color.Resolved {
         case ..<335: name = "pink"
         default: name = "red"
         }
-        if name == "brown" { return name }
-        if lightness < 0.3 { return "dark " + name }
-        if lightness > 0.75 { return "light " + name }
-        return name
+        if name == "brown" { return (name, .plain) }
+        if lightness < 0.3 { return (name, .dark) }
+        if lightness > 0.75 { return (name, .light) }
+        return (name, .plain)
+    }
+}
+
+/// Colour words for VoiceOver's colour descriptions, by language.
+package enum _ColorNames {
+    package enum Shade: Sendable { case plain, dark, light }
+
+    package struct Words: Sendable {
+        /// Each hue or grey key's word.
+        let names: [String: String]
+        /// How a shade joins its colour word ("dark " + name, name + " foncé", 深 + name).
+        let dark: @Sendable (String) -> String
+        let light: @Sendable (String) -> String
+
+        func phrase(_ key: String, _ shade: Shade) -> String {
+            let word = names[key] ?? key
+            switch shade {
+            case .plain: return word
+            case .dark: return dark(word)
+            case .light: return light(word)
+            }
+        }
+    }
+
+    private static let keys = ["red", "orange", "brown", "yellow", "green", "mint", "cyan", "blue", "purple", "pink", "black", "gray", "white"]
+
+    private static func table(_ words: [String]) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: zip(keys, words))
+    }
+
+    private static let english = Words(names: table(keys), dark: { "dark " + $0 }, light: { "light " + $0 })
+
+    private static let byLanguage: [String: Words] = [
+        "en": english,
+        "es": Words(names: table(["rojo", "naranja", "marrón", "amarillo", "verde", "menta", "cian", "azul", "morado", "rosa", "negro", "gris", "blanco"]),
+                    dark: { $0 + " oscuro" }, light: { $0 + " claro" }),
+        "fr": Words(names: table(["rouge", "orange", "marron", "jaune", "vert", "menthe", "cyan", "bleu", "violet", "rose", "noir", "gris", "blanc"]),
+                    dark: { $0 + " foncé" }, light: { $0 + " clair" }),
+        "de": Words(names: table(["rot", "orange", "braun", "gelb", "grün", "mint", "cyan", "blau", "lila", "rosa", "schwarz", "grau", "weiß"]),
+                    dark: { "dunkel" + $0 }, light: { "hell" + $0 }),
+        "it": Words(names: table(["rosso", "arancione", "marrone", "giallo", "verde", "menta", "ciano", "blu", "viola", "rosa", "nero", "grigio", "bianco"]),
+                    dark: { $0 + " scuro" }, light: { $0 + " chiaro" }),
+        "pt": Words(names: table(["vermelho", "laranja", "marrom", "amarelo", "verde", "menta", "ciano", "azul", "roxo", "rosa", "preto", "cinza", "branco"]),
+                    dark: { $0 + " escuro" }, light: { $0 + " claro" }),
+        "ja": Words(names: table(["赤", "オレンジ", "茶色", "黄色", "緑", "ミント", "シアン", "青", "紫", "ピンク", "黒", "灰色", "白"]),
+                    dark: { "濃い" + $0 }, light: { "薄い" + $0 }),
+        "zh": Words(names: table(["红色", "橙色", "棕色", "黄色", "绿色", "薄荷色", "青色", "蓝色", "紫色", "粉色", "黑色", "灰色", "白色"]),
+                    dark: { "深" + $0 }, light: { "浅" + $0 }),
+        "ko": Words(names: table(["빨간색", "주황색", "갈색", "노란색", "초록색", "민트색", "청록색", "파란색", "보라색", "분홍색", "검은색", "회색", "흰색"]),
+                    dark: { "진한 " + $0 }, light: { "연한 " + $0 }),
+    ]
+
+    /// The words of a locale's language (its identifier's first part), else English's.
+    package static func words(for locale: Locale) -> Words {
+        let language = locale.identifier.split { $0 == "_" || $0 == "-" }.first.map { $0.lowercased() } ?? "en"
+        return byLanguage[language] ?? english
     }
 }
