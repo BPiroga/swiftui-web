@@ -76,6 +76,8 @@ public struct Image: Equatable, Sendable {
     /// A variable symbol's value (0…1): the stand-in glyph fills up to it (approximate).
     package var variableValue: Double?
     package var renderingMode: TemplateRenderingMode?
+    /// The symbol rendering mode set on the image itself (`Image.symbolRenderingMode`).
+    package var _symbolMode: SymbolRenderingMode?
     package var interpolation: Interpolation = .high
     package var isAntialiased = true
 

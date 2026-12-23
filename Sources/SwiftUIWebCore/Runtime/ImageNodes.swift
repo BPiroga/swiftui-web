@@ -69,6 +69,8 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
     /// layout size at the environment's font, weight and image scale.
     package private(set) var symbol: (glyph: SymbolGlyph, outline: SymbolGlyphOutline)?
     package private(set) var symbolSize: SystemSymbolMetrics.Size?
+    /// The name the symbol's glyph was found under (nil for the dashed-square placeholder).
+    package private(set) var symbolName: String?
 
     private func resolve() {
         switch view.source {
@@ -106,6 +108,7 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             let pending = measured == nil && runtime.onNeedsSymbolMetrics != nil && !runtime.isSymbolMetricsExtended
             if pending { runtime.requestSymbolMetrics() }
             symbol = SystemSymbolGlyphs.glyph(named: name) ?? (measured != nil || pending ? SystemSymbolGlyphs.glyph(named: "square.dashed") : nil)
+            symbolName = SystemSymbolGlyphs.glyph(named: name) != nil ? name : nil
             if let measured {
                 symbolSize = measured
             } else if symbol != nil {
@@ -306,7 +309,71 @@ extension ImageNode {
             list.append(.restore)
             return
         }
-        _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+        _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient,
+                             layers: gradient == nil ? symbolLayerColors(symbol.glyph.mode, color: color) : nil, into: &list)
+    }
+
+    /// The colours the rendering mode gives the stand-in's two parts, nil for one colour (the
+    /// monochrome mode, and a symbol whose layers the stand-in does not have). Measured on macOS
+    /// 27 (`symbol/rendering-modes`, Fixtures/Goldens/symbol/layers.txt): hierarchical fades the
+    /// container layer (a filled container to 25 %, an outlined one to 50 %); palette gives the
+    /// 100 %, 50 % and 25 % layers the first, second and third colour, the last one given
+    /// standing in for those missing; multicolor gives a symbol its own system colour and a
+    /// filled container a white glyph. Two foreground styles and no mode are the palette mode.
+    private func symbolLayerColors(_ glyphMode: Int, color: RGBA) -> _SymbolLayerColors? {
+        guard let symbolName else { return nil }
+        let palette = environment._foregroundPalette
+        let mode = view._symbolMode ?? environment.symbolRenderingMode ?? (palette.isEmpty ? .monochrome : .palette)
+        guard mode != .monochrome else { return nil }
+        let layers = SystemSymbolLayers.layers(named: symbolName, mode: glyphMode)
+        func layered(_ colour: (Int) -> RGBA) -> _SymbolLayerColors? {
+            switch layers.parts {
+            case .single: return nil
+            case .container(let level): return _SymbolLayerColors(container: colour(level), rest: colour(100), split: true)
+            case .cutout(let level): return level >= 100 ? nil : _SymbolLayerColors(container: colour(level), rest: nil)
+            }
+        }
+        switch mode {
+        case .hierarchical:
+            return layered { level in
+                var faded = color
+                faded.alpha *= Double(level) / 100
+                return faded
+            }
+        case .palette:
+            let colours = [color] + palette.map { $0.resolve(in: environment) }
+            return layered { level in colours[min(level >= 100 ? 0 : level >= 50 ? 1 : 2, colours.count - 1)] }
+        case .multicolor:
+            let own = layers.multicolor.flatMap(Self.systemColor)?.resolve(in: environment)
+            if glyphMode == 2 {
+                if case .cutout = layers.parts { return own.map { _SymbolLayerColors(container: $0, rest: nil) } }
+                return _SymbolLayerColors(container: own ?? color, rest: RGBA(red: 1, green: 1, blue: 1, alpha: 1))
+            }
+            return own.map { _SymbolLayerColors(container: $0, rest: $0, split: true) }
+        default:
+            return nil
+        }
+    }
+
+    /// The system colour the layer table names.
+    private static func systemColor(_ name: String) -> Color? {
+        switch name {
+        case "red": return .red
+        case "orange": return .orange
+        case "yellow": return .yellow
+        case "green": return .green
+        case "mint": return .mint
+        case "teal": return .teal
+        case "cyan": return .cyan
+        case "blue": return .blue
+        case "indigo": return .indigo
+        case "purple": return .purple
+        case "pink": return .pink
+        case "brown": return .brown
+        case "gray": return .gray
+        case "white": return .white
+        default: return nil
+        }
     }
 }
 

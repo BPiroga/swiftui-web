@@ -1,0 +1,1023 @@
+{
+  "fixture" : "symbol\/rendering-modes",
+  "frames" : {
+    "hier0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 34.5
+    },
+    "hier1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 69.5
+    },
+    "hier2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 104.5
+    },
+    "hier3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 139.5
+    },
+    "hier4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 174.5
+    },
+    "hier5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 46,
+      "y" : 209.5
+    },
+    "hier6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 43.5,
+      "y" : 243
+    },
+    "hier7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 45.5,
+      "y" : 275.5
+    },
+    "hier8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 47.5,
+      "y" : 308
+    },
+    "hier9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 43,
+      "y" : 344.5
+    },
+    "hier10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 49,
+      "y" : 382
+    },
+    "hier11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 43.5,
+      "y" : 416.5
+    },
+    "hier12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 454.5
+    },
+    "hier13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 43.5,
+      "y" : 489.5
+    },
+    "hier14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 522
+    },
+    "hier15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 557
+    },
+    "hier16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 45,
+      "y" : 592
+    },
+    "hier17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 43,
+      "y" : 627
+    },
+    "hier18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 48.5,
+      "y" : 662.5
+    },
+    "hier19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 50.5,
+      "y" : 701
+    },
+    "hier20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 49,
+      "y" : 737
+    },
+    "mono0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 34.5
+    },
+    "mono1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 69.5
+    },
+    "mono2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 104.5
+    },
+    "mono3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 139.5
+    },
+    "mono4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 174.5
+    },
+    "mono5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 6,
+      "y" : 209.5
+    },
+    "mono6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 6,
+      "y" : 243
+    },
+    "mono7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 6,
+      "y" : 275.5
+    },
+    "mono8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 6,
+      "y" : 308
+    },
+    "mono9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 6,
+      "y" : 344.5
+    },
+    "mono10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 6,
+      "y" : 382
+    },
+    "mono11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 6,
+      "y" : 416.5
+    },
+    "mono12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 454.5
+    },
+    "mono13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 6,
+      "y" : 489.5
+    },
+    "mono14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 522
+    },
+    "mono15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 557
+    },
+    "mono16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 6,
+      "y" : 592
+    },
+    "mono17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 6,
+      "y" : 627
+    },
+    "mono18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 6,
+      "y" : 662.5
+    },
+    "mono19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 6,
+      "y" : 701
+    },
+    "mono20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 6,
+      "y" : 737
+    },
+    "multi0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 34.5
+    },
+    "multi1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 69.5
+    },
+    "multi2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 104.5
+    },
+    "multi3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 139.5
+    },
+    "multi4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 174.5
+    },
+    "multi5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 166,
+      "y" : 209.5
+    },
+    "multi6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 156,
+      "y" : 243
+    },
+    "multi7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 164,
+      "y" : 275.5
+    },
+    "multi8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 172,
+      "y" : 308
+    },
+    "multi9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 154,
+      "y" : 344.5
+    },
+    "multi10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 178,
+      "y" : 382
+    },
+    "multi11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 156,
+      "y" : 416.5
+    },
+    "multi12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 454.5
+    },
+    "multi13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 156,
+      "y" : 489.5
+    },
+    "multi14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 522
+    },
+    "multi15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 557
+    },
+    "multi16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 162,
+      "y" : 592
+    },
+    "multi17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 154,
+      "y" : 627
+    },
+    "multi18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 176,
+      "y" : 662.5
+    },
+    "multi19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 184,
+      "y" : 701
+    },
+    "multi20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 178,
+      "y" : 737
+    },
+    "plainHier0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 34.5
+    },
+    "plainHier1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 69.5
+    },
+    "plainHier2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 104.5
+    },
+    "plainHier3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 139.5
+    },
+    "plainHier4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 174.5
+    },
+    "plainHier5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 206,
+      "y" : 209.5
+    },
+    "plainHier6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 193.5,
+      "y" : 243
+    },
+    "plainHier7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 203.5,
+      "y" : 275.5
+    },
+    "plainHier8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 213.5,
+      "y" : 308
+    },
+    "plainHier9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 191,
+      "y" : 344.5
+    },
+    "plainHier10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 221,
+      "y" : 382
+    },
+    "plainHier11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 193.5,
+      "y" : 416.5
+    },
+    "plainHier12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 454.5
+    },
+    "plainHier13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 193.5,
+      "y" : 489.5
+    },
+    "plainHier14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 522
+    },
+    "plainHier15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 557
+    },
+    "plainHier16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 201,
+      "y" : 592
+    },
+    "plainHier17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 191,
+      "y" : 627
+    },
+    "plainHier18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 218.5,
+      "y" : 662.5
+    },
+    "plainHier19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 228.5,
+      "y" : 701
+    },
+    "plainHier20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 221,
+      "y" : 737
+    },
+    "plainMulti0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 34.5
+    },
+    "plainMulti1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 69.5
+    },
+    "plainMulti2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 104.5
+    },
+    "plainMulti3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 139.5
+    },
+    "plainMulti4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 174.5
+    },
+    "plainMulti5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 246,
+      "y" : 209.5
+    },
+    "plainMulti6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 231,
+      "y" : 243
+    },
+    "plainMulti7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 243,
+      "y" : 275.5
+    },
+    "plainMulti8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 255,
+      "y" : 308
+    },
+    "plainMulti9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 228,
+      "y" : 344.5
+    },
+    "plainMulti10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 264,
+      "y" : 382
+    },
+    "plainMulti11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 231,
+      "y" : 416.5
+    },
+    "plainMulti12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 454.5
+    },
+    "plainMulti13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 231,
+      "y" : 489.5
+    },
+    "plainMulti14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 522
+    },
+    "plainMulti15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 557
+    },
+    "plainMulti16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 240,
+      "y" : 592
+    },
+    "plainMulti17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 228,
+      "y" : 627
+    },
+    "plainMulti18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 261,
+      "y" : 662.5
+    },
+    "plainMulti19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 273,
+      "y" : 701
+    },
+    "plainMulti20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 264,
+      "y" : 737
+    },
+    "stack" : {
+      "height" : 731,
+      "width" : 348,
+      "x" : 6,
+      "y" : 34.5
+    },
+    "styles0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 34.5
+    },
+    "styles1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 69.5
+    },
+    "styles2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 104.5
+    },
+    "styles3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 139.5
+    },
+    "styles4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 174.5
+    },
+    "styles5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 286,
+      "y" : 209.5
+    },
+    "styles6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 268.5,
+      "y" : 243
+    },
+    "styles7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 282.5,
+      "y" : 275.5
+    },
+    "styles8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 296.5,
+      "y" : 308
+    },
+    "styles9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 265,
+      "y" : 344.5
+    },
+    "styles10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 307,
+      "y" : 382
+    },
+    "styles11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 268.5,
+      "y" : 416.5
+    },
+    "styles12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 454.5
+    },
+    "styles13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 268.5,
+      "y" : 489.5
+    },
+    "styles14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 522
+    },
+    "styles15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 557
+    },
+    "styles16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 279,
+      "y" : 592
+    },
+    "styles17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 265,
+      "y" : 627
+    },
+    "styles18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 303.5,
+      "y" : 662.5
+    },
+    "styles19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 317.5,
+      "y" : 701
+    },
+    "styles20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 307,
+      "y" : 737
+    },
+    "three0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 34.5
+    },
+    "three1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 69.5
+    },
+    "three2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 104.5
+    },
+    "three3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 139.5
+    },
+    "three4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 174.5
+    },
+    "three5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 126,
+      "y" : 209.5
+    },
+    "three6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 118.5,
+      "y" : 243
+    },
+    "three7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 124.5,
+      "y" : 275.5
+    },
+    "three8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 130.5,
+      "y" : 308
+    },
+    "three9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 117,
+      "y" : 344.5
+    },
+    "three10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 135,
+      "y" : 382
+    },
+    "three11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 118.5,
+      "y" : 416.5
+    },
+    "three12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 454.5
+    },
+    "three13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 118.5,
+      "y" : 489.5
+    },
+    "three14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 522
+    },
+    "three15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 557
+    },
+    "three16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 123,
+      "y" : 592
+    },
+    "three17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 117,
+      "y" : 627
+    },
+    "three18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 133.5,
+      "y" : 662.5
+    },
+    "three19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 139.5,
+      "y" : 701
+    },
+    "three20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 135,
+      "y" : 737
+    },
+    "two0" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 34.5
+    },
+    "two1" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 69.5
+    },
+    "two2" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 104.5
+    },
+    "two3" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 139.5
+    },
+    "two4" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 174.5
+    },
+    "two5" : {
+      "height" : 29.5,
+      "width" : 32,
+      "x" : 86,
+      "y" : 209.5
+    },
+    "two6" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 81,
+      "y" : 243
+    },
+    "two7" : {
+      "height" : 28.5,
+      "width" : 31.5,
+      "x" : 85,
+      "y" : 275.5
+    },
+    "two8" : {
+      "height" : 32.5,
+      "width" : 33.5,
+      "x" : 89,
+      "y" : 308
+    },
+    "two9" : {
+      "height" : 33.5,
+      "width" : 29,
+      "x" : 80,
+      "y" : 344.5
+    },
+    "two10" : {
+      "height" : 30.5,
+      "width" : 35,
+      "x" : 92,
+      "y" : 382
+    },
+    "two11" : {
+      "height" : 34,
+      "width" : 29.5,
+      "x" : 81,
+      "y" : 416.5
+    },
+    "two12" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 454.5
+    },
+    "two13" : {
+      "height" : 28.5,
+      "width" : 29.5,
+      "x" : 81,
+      "y" : 489.5
+    },
+    "two14" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 522
+    },
+    "two15" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 557
+    },
+    "two16" : {
+      "height" : 31,
+      "width" : 31,
+      "x" : 84,
+      "y" : 592
+    },
+    "two17" : {
+      "height" : 31.5,
+      "width" : 29,
+      "x" : 80,
+      "y" : 627
+    },
+    "two18" : {
+      "height" : 34.5,
+      "width" : 34.5,
+      "x" : 91,
+      "y" : 662.5
+    },
+    "two19" : {
+      "height" : 32,
+      "width" : 36.5,
+      "x" : 95,
+      "y" : 701
+    },
+    "two20" : {
+      "height" : 28.5,
+      "width" : 35,
+      "x" : 92,
+      "y" : 737
+    }
+  },
+  "size" : {
+    "height" : 800,
+    "width" : 360
+  }
+}

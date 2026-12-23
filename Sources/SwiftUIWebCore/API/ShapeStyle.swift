@@ -164,6 +164,7 @@ extension View {
     /// (`.foreground`) leave it.
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View {
         transformEnvironment(\.self) { environment in
+            if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
             if let color = style._asColor {
                 environment.foregroundColor = color
                 environment.foregroundGradient = nil
@@ -184,6 +185,7 @@ extension View {
     /// Sets the color of the foreground elements displayed by this view.
     nonisolated public func foregroundColor(_ color: Color?) -> some View {
         transformEnvironment(\.self) { environment in
+            if !environment._foregroundPalette.isEmpty { environment._foregroundPalette = [] }
             environment.foregroundColor = color
             environment.foregroundGradient = nil
         }

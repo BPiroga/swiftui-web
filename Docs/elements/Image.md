@@ -30,7 +30,7 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `Image.Scale`, `View.imageScale(_:)`, `EnvironmentValues.imageScale` | implemented for symbols (measured at 13 pt, scaled elsewhere) |
 | `View.fontWeight(_:)`, `View.bold(_:)` | implemented: weigh text and symbols in the environment |
 | `symbolVariant(_:)`, `SymbolVariants` (`none`, `circle`, `square`, `rectangle`, `fill`, `slash`, combinable), `symbolVariants` environment | implemented: variants accumulate through ancestors (`.none` resets) and resolve to the named variant symbol, most specific first (`bell.slash.circle.fill`, then without the fill, the shape, the slash), preferring a candidate with a glyph and a measured size, else the base name |
-| `symbolRenderingMode(_:)` on views and images, `SymbolRenderingMode`, `foregroundStyle(_:_:)` and `(_:_:_:)` | accepted: the single-layer stand-ins draw with the first foreground colour under every mode (measured 2026-10-11: `.hierarchical` draws a symbol's secondary layer at 50 %, `.palette` the layers in the given colours, `.multicolor` the symbol's own; the stand-ins have one layer) |
+| `symbolRenderingMode(_:)` on views and images, `SymbolRenderingMode`, `foregroundStyle(_:_:)` and `(_:_:_:)` | implemented for the stand-ins' two parts (a container and the glyph in it), as measured: see "Rendering modes" below. Symbols with other layers draw whole in the first colour |
 | `symbolEffect` | missing |
 | `View.aspectRatio(_ ratio: CGFloat?, contentMode:)`, `aspectRatio(_ size: CGSize, contentMode:)`, `scaledToFit()`, `scaledToFill()`, `ContentMode` | implemented |
 | `Color(_ name: String, bundle: Bundle? = nil)` | implemented from colour sets (sRGB and extended sRGB; Display P3 components are used as sRGB and flagged approximate) |
@@ -72,6 +72,50 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `resizable(capInsets:)` stretches the nine parts (corners rigid, edges stretched one way, centre both); `.tile` tiles from the top-left, the last column and row cut at the frame | `image/tiling` `sliced`, `tiled` |
 | Cap insets with `.tile` tile the edges and the centre; the golden shows the bottom edge and corners missing (an AppKit drawing quirk, not reproduced: SwiftUIWeb draws all nine parts, within Tier B tolerance) | `slicedTiled` |
 | A 2× file drawn at 1.5× (96 × 60 from 64 × 40) is resampled; `interpolation(.none)` picks nearest neighbour | `nearest` |
+
+## Rendering modes (macOS 27.0.1, `symbol/rendering-modes`, 2026-12-23)
+
+Measured twice: 21 symbols in eight settings through the golden harness
+(`symbol/rendering-modes`), and every name with a stand-in glyph (1,510 of the 1,565 exist in
+SF Symbols 7) through `scripts/symbol-layers.swift`, which renders each at 40 pt in the
+multicolor and hierarchical modes and writes the flat colours it finds (1 % of the symbol's
+ink or more: a thin glyph in a container is 3 %) to
+`Fixtures/Goldens/symbol/layers.txt`. `scripts/symbol-layers-table.py` turns that into
+`SystemSymbolLayers.swift`, the table the painter reads.
+
+| Symbol | monochrome | hierarchical | palette (red, blue[, green]) | multicolor |
+|---|---|---|---|---|
+| Filled container (`xmark.circle.fill`, `checkmark.square.fill`, `exclamationmark.triangle.fill`, `exclamationmark.circle.fill`) | container in the foreground, glyph cut out (transparent) | container at 25 % of the foreground's opacity (63/255 of red, 53/216 of the default), glyph at 100 % | glyph red; container green, or blue when only two are given | glyph white; container in the symbol's colour: `xmark` and `minus` red, `checkmark` and `info` blue, `plus` green, the triangle and `star` yellow, `checkmark.square.fill` the foreground |
+| Outlined container (`xmark.circle`, `plus.circle`) | one colour | container at 50 %, glyph at 100 % | glyph red, container blue (also with three) | one colour, the symbol's own (`xmark.circle` red, `plus.circle` green) |
+| One layer (`heart.fill`, `star.fill`, `trash.fill`, `bell`, `gear`, `house`, `folder`, `clock.fill`) | foreground | foreground | first colour | the symbol's colour: heart, trash and bell red, star yellow, gear gray, house cyan, folder indigo; `clock.fill` the foreground |
+| Badged (`folder.badge.plus`, `bell.badge.fill`) | one colour | badge at 100 %, the rest at 50 % | badge red, the rest blue | the rest in the foreground, the badge green (plus) or red with a white glyph |
+
+- `foregroundStyle(_:_:)` with no rendering mode draws as the palette mode does (`styles`).
+- The colours are the system colours (red 255/56/60, blue 0/136/255, green 52/199/89, yellow
+  255/204/0 in the light appearance); a tint does not change them (the script renders with a
+  cyan tint and finds none of it).
+- Over all measured names in the multicolor mode: 164 have one system colour of their own (the
+  table's `m:` lines); the others keep the foreground, or mix it with a coloured badge or
+  several colours.
+
+Here: a stand-in glyph has at most two parts, its first element and the rest. The node gives
+them the colours above when the stand-in is a filled container (`mode` 2 of the glyph table) or
+an outlined one whose container is its first element and which SwiftUI fades to 50 % (73 names,
+the table's `o` line). The palette's colours follow the hierarchical levels: 100 % the first,
+50 % the second, 25 % the third, the last one given standing in for those missing. A faded
+filled container is drawn opaque inside an opacity group, so its fill and stroke fade as one
+layer. The container is the glyph's first element when that holds the rest, else the subpath
+that holds every other one (square-star lists its star first, circle-play its triangle,
+octagon-alert its mark: before, `star.square.fill` and `play.circle.fill` drew the inner glyph
+alone). The system
+colours resolve in the environment, so they follow the appearance. `Image.symbolRenderingMode`
+wins over the view's.
+
+Not reproduced: badges, slashes and symbols of several colours have no part of their own in the
+stand-ins and draw whole in the first colour (in multicolor: the foreground); a cut-out glyph is
+drawn white, not transparent, in every mode; a gradient foreground ignores the mode; styles that
+are not colours leave the palette empty; symbols inside `Text` keep one colour. Other platforms'
+profiles use the same table (iOS not measured).
 
 ## Symbols (`Image(systemName:)`, macOS 26.2, `symbol/*` fixtures, 2026-09-04)
 
@@ -174,7 +218,7 @@ ignores an undeclared `.xcassets` and copies a declared one verbatim, so either 
 ## Not yet covered
 
 SF Symbol glyphs themselves (stand-ins only), symbols beyond the 240 measured (sizes fall back to
-the star's), true multicolour and hierarchical layers (the stand-ins have one), `Image` from
+the star's), layers beyond a container and its glyph (badges, slashes, several colours), `Image` from
 `CGImage`/`NSImage`, `Color("name")` for a missing name (assumed clear), Display P3 as a wider
 gamut, a PDF set's vector data at scales beyond 3× (rasterised), symbol sets and sprite atlases
 in a catalog.

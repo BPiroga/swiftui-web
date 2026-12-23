@@ -58,8 +58,9 @@ public struct SymbolVariants: Hashable, Sendable {
     }
 }
 
-/// How a symbol's layers are coloured. The stand-in glyphs have one layer, so every mode draws
-/// with the first foreground colour.
+/// How a symbol's layers are coloured. A stand-in glyph has at most two parts (a container and
+/// the glyph in it), coloured as SwiftUI colours those layers (Docs/elements/Image.md,
+/// "Rendering modes"); a symbol with other layers draws whole in its main colour.
 public struct SymbolRenderingMode: Hashable, Sendable {
     package let name: String
     public static let monochrome = SymbolRenderingMode(name: "monochrome")
@@ -76,11 +77,22 @@ package struct SymbolRenderingModeKey: EnvironmentKey {
     package static let defaultValue: SymbolRenderingMode? = nil
 }
 
+package struct ForegroundPaletteKey: EnvironmentKey {
+    package static let defaultValue: [Color] = []
+}
+
 extension EnvironmentValues {
     /// The symbol variants applied to images in this environment.
     public var symbolVariants: SymbolVariants {
         get { self[SymbolVariantsKey.self] }
         set { self[SymbolVariantsKey.self] = newValue }
+    }
+
+    /// The secondary and tertiary colours of `foregroundStyle(_:_:)` and `(_:_:_:)`: a symbol's
+    /// palette after the foreground colour. A single foreground style clears them.
+    package var _foregroundPalette: [Color] {
+        get { self[ForegroundPaletteKey.self] }
+        set { self[ForegroundPaletteKey.self] = newValue }
     }
 
     /// The symbol rendering mode of this environment.
@@ -104,18 +116,31 @@ extension View {
         environment(\.symbolRenderingMode, mode)
     }
 
-    /// Sets a primary and secondary style; the stand-in symbols use the primary.
+    /// Sets a primary and secondary style: symbols draw in the palette mode with them unless a
+    /// rendering mode says otherwise (measured: `symbol/rendering-modes`, `styles`). Styles that
+    /// are not colours leave the palette empty.
     nonisolated public func foregroundStyle<S1: ShapeStyle, S2: ShapeStyle>(_ primary: S1, _ secondary: S2) -> some View {
-        foregroundStyle(primary)
+        // The palette is set inside the primary style, which clears an inherited one.
+        transformEnvironment(\._foregroundPalette) { palette in
+            palette = primary._asColor != nil ? [secondary._asColor].compactMap { $0 } : []
+        }
+        .foregroundStyle(primary)
     }
 
-    /// Sets primary, secondary and tertiary styles; the stand-in symbols use the primary.
+    /// Sets primary, secondary and tertiary styles: a symbol's palette of three.
     nonisolated public func foregroundStyle<S1: ShapeStyle, S2: ShapeStyle, S3: ShapeStyle>(_ primary: S1, _ secondary: S2, _ tertiary: S3) -> some View {
-        foregroundStyle(primary)
+        transformEnvironment(\._foregroundPalette) { palette in
+            if primary._asColor != nil, let second = secondary._asColor, let third = tertiary._asColor { palette = [second, third] } else { palette = [] }
+        }
+        .foregroundStyle(primary)
     }
 }
 
 extension Image {
-    /// Sets the rendering mode of this symbol image (accepted; single-layer stand-ins).
-    public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> Image { self }
+    /// Sets the rendering mode of this symbol image, over the environment's.
+    public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> Image {
+        var copy = self
+        copy._symbolMode = mode
+        return copy
+    }
 }

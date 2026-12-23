@@ -39,7 +39,7 @@ import SwiftUIWebHeadless
         environment.symbolVariants = .circle
         environment.symbolRenderingMode = .hierarchical
         #expect(environment.symbolVariants == .circle && environment.symbolRenderingMode == .hierarchical)
-        // Rendering modes and multi-style foregrounds are accepted and keep the first colour.
+        // A one-layer symbol keeps the first colour in every mode (SymbolRenderingModeTests).
         let runtime = Runtime()
         runtime.mount(Image(systemName: "star.fill").symbolRenderingMode(.palette).foregroundStyle(Color.red, Color.blue))
         runtime.layout(in: CGSize(width: 200, height: 100))

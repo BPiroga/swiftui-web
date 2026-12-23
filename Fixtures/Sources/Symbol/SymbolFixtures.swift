@@ -194,5 +194,33 @@ public enum SymbolFixtures {
         }
     }
 
-    public static let all: [Fixture] = catalogs + [basic, variants, extended]
+    /// The names `symbol/rendering-modes` draws, one row each.
+    public static let renderingModeNames = ["xmark.circle.fill", "checkmark.circle.fill", "plus.circle.fill", "minus.circle.fill", "info.circle.fill",
+                                     "exclamationmark.triangle.fill", "checkmark.square.fill", "heart.fill", "star.fill", "trash.fill",
+                                     "folder.badge.plus", "bell.badge.fill", "xmark.circle", "star.square.fill",
+                                     "plus.circle", "exclamationmark.circle.fill", "clock.fill", "bell", "gear", "house", "folder"]
+
+    /// Rendering modes, one symbol per row at the large title's 26 pt (a measured size): monochrome, hierarchical, palette with two
+    /// and three colours, multicolor (all with red first), then hierarchical and multicolor in
+    /// the default foreground. The colours of each layer are the test.
+    public static let renderingModes = Fixture("symbol/rendering-modes", size: CGSize(width: 360, height: 800), content: {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(renderingModeNames.enumerated()), id: \.offset) { index, name in
+                HStack(spacing: 8) {
+                    Image(systemName: name).foregroundStyle(Color.red).symbolRenderingMode(.monochrome).probe("mono\(index)")
+                    Image(systemName: name).foregroundStyle(Color.red).symbolRenderingMode(.hierarchical).probe("hier\(index)")
+                    Image(systemName: name).foregroundStyle(Color.red, Color.blue).symbolRenderingMode(.palette).probe("two\(index)")
+                    Image(systemName: name).foregroundStyle(Color.red, Color.blue, Color.green).symbolRenderingMode(.palette).probe("three\(index)")
+                    Image(systemName: name).foregroundStyle(Color.red).symbolRenderingMode(.multicolor).probe("multi\(index)")
+                    Image(systemName: name).symbolRenderingMode(.hierarchical).probe("plainHier\(index)")
+                    Image(systemName: name).symbolRenderingMode(.multicolor).probe("plainMulti\(index)")
+                    Image(systemName: name).foregroundStyle(Color.red, Color.blue).probe("styles\(index)")
+                }
+            }
+        }
+        .font(.largeTitle)
+        .probe("stack")
+    })
+
+    public static let all: [Fixture] = catalogs + [basic, variants, extended, renderingModes]
 }
