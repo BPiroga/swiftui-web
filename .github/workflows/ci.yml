@@ -21,8 +21,8 @@ jobs:
     # Where the browser job runs. A pull request from a claude/ branch of this repository runs it
     # on the self-hosted Mac labelled laptop-sweep when that Mac is up and idle, so the longest
     # job skips the queue for GitHub's five macOS runners; everything else, a fork's pull request
-    # and main's push included, stays on GitHub's macos-15. (The macos job runs on GitHub's Xcode 27
-    # image.) The Mac is up when the laptop heartbeat's latest run passed within
+    # and main's push included, stays on GitHub's macos-15. (The macos job runs on the laptop: the
+    # laptop-ci runner when this picks it, else laptop-sweep.) The Mac is up when the laptop heartbeat's latest run passed within
     # 45 minutes, and idle when no job is waiting for it or running on it (an Objective-C sweep's
     # batches, another pull request's browser job). The label hosted-ci on a pull request keeps it
     # on GitHub's Macs; laptop-ci sends it to the Mac even while the Mac is busy (it waits).
@@ -99,9 +99,12 @@ jobs:
             echo "::notice::If the browser job never starts (the Mac went offline), add the label hosted-ci to the pull request: that starts a new run on GitHub's macos-15 and cancels this one."
           fi
   macos:
-    # GitHub's Xcode 27 image: Swift 6.4.4 builds against Xcode 27's macOS SDK, as apps built
-    # with Xcode 27 do.
-    runs-on: xcode-27
+    # On the laptop, never GitHub's Macs (Corey, Dec 23): the Mac's laptop-ci runner when the pick
+    # chose it, else the laptop-sweep Mac. Swift 6.4.4 builds against the selected Xcode 27's
+    # macOS SDK, as apps built with Xcode 27 do.
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.mac == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || fromJSON('["self-hosted", "laptop-sweep"]') }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -110,12 +113,28 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Install toolchain
         run: |
-          brew install swiftly binaryen cairo   # cairo: the Cairo painter's tests (pf-linux)
-          swiftly init --assume-yes --skip-install --no-modify-profile
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          # As in the browser job: each tool from PATH or Homebrew first (the laptop-ci runner's
+          # user can't write Homebrew's prefix). cairo: the Cairo painter's tests (pf-linux).
+          for t in swiftly:swiftly wasm-opt:binaryen; do
+            command -v "${t%%:*}" >/dev/null || brew list --formula "${t##*:}" >/dev/null 2>&1 || brew install "${t##*:}"
+          done
+          pkg-config --exists cairo 2>/dev/null || brew list --formula cairo >/dev/null 2>&1 || brew install cairo
+          [ -f ~/.swiftly/env.sh ] || swiftly init --assume-yes --skip-install --no-modify-profile
           . ~/.swiftly/env.sh
           # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
           swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
+      - name: Xcode's macOS SDK and linker
+        # The swiftly toolchain has no macOS SDK of its own: the builds take the selected Xcode's,
+        # with Xcode's toolchain bin first on PATH for its linker (as the browser job does).
+        run: |
+          XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+          if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
+          s="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          echo "::error::xcrun finds no macOS SDK on this Mac."
+          exit 1
       - name: Progress outputs are current (Docs/TODO.md from Docs/todo.json)
         run: python3 scripts/gen-progress.py --check
       - name: iOS-mode rewrite leaves literals alone, and the app build and the sweep agree
