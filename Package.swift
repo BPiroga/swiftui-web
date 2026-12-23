@@ -428,7 +428,10 @@ let package = Package(
             name: "CoreRuntimeTests",
             dependencies: ["SwiftUI", "Charts", "MapKit", "CoreLocation", "AVKit", "Speech", "SwiftData", .product(name: "UserNotifications", package: "UIKitWeb"), "WebKit", "StoreKit", "AppIntents", "Photos", "PhotosUI", "PDFKit", "CoreSpotlight", "AuthenticationServices", "AuthenticationServicesHost", "CryptoKit", "CoreMotion", "CoreMotionHost", "AVFoundation", "AVCaptureHost", "ActivityKit", "BackgroundTasks", "BackgroundTasksHost", "TipKit", "Translation", "TranslationHost", "QuickLook", "SceneKit", "SpriteKit", "ARKit", "EventKitUI", "ContactsUI", "IntentsUI", "WidgetKit", "MediaPlayer", "MediaPlayerHost", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SwiftUIWebTestSupport", "FixtureKit", "SwiftUIWebFixtures", "LanguageMode5Fixtures", "MemberImportFixtures", .product(name: "WebFoundation", package: "WebGraphics"),
                            .product(name: "WebCoreImage", package: "WebGraphics")],
-            swiftSettings: [.treatAllWarnings(as: .error), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
+            // MemberImportVisibility: on macOS the tests' modules load AppKit, which loads Apple's
+            // SwiftUICore, and under Swift 6.4's build system its extension members reached these
+            // files unimported (`animatableData` and `AttributeScopes.SwiftUIAttributes` were ambiguous).
+            swiftSettings: [.treatAllWarnings(as: .error), .enableUpcomingFeature("MemberImportVisibility"), .unsafeFlags(["-disable-cross-import-overlays"], .when(platforms: [.wasi, .linux]))],
             linkerSettings: wasmTestStack
         ),
         // A file built with MemberImportVisibility, as swiftui-introspect is, that names UIKit's
@@ -449,10 +452,11 @@ let package = Package(
         ),
         // JavaScriptCore on its own: under Node (the wasm tests) against its real engine; natively,
         // where there is no engine, that no context is made.
-        // SQLite3 on its own, on every platform (WASI under Node).
+        // SQLite3 on its own, on every platform (WASI under Node). From Swift 6.4 each test target
+        // gets its own wasm runner, and PackageToJS's runtime needs JavaScriptKit's exports in it.
         .testTarget(
             name: "SQLite3Tests",
-            dependencies: ["SQLite3"],
+            dependencies: ["SQLite3", .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         .testTarget(
@@ -464,7 +468,8 @@ let package = Package(
         // module is the only CloudKit the tests see on Apple's platforms).
         .testTarget(
             name: "CloudKitTests",
-            dependencies: ["CloudKit", .product(name: "WebFoundation", package: "WebGraphics")],
+            dependencies: ["CloudKit", .product(name: "WebFoundation", package: "WebGraphics"),
+                           .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))],
             swiftSettings: [.treatAllWarnings(as: .error)]
         ),
         // Core Data against models the plugin generates (Tests/CoreDataTests/Library.xcdatamodeld,
