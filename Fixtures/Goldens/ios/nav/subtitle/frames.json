@@ -1,0 +1,27 @@
+{
+  "fixture" : "ios\/nav\/subtitle",
+  "frames" : {
+    "list" : {
+      "height" : 341,
+      "width" : 320,
+      "x" : 0,
+      "y" : 139
+    },
+    "nav" : {
+      "height" : 480,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "row" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 154.75
+    }
+  },
+  "size" : {
+    "height" : 480,
+    "width" : 320
+  }
+}

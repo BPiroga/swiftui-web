@@ -828,6 +828,12 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var navigationTitleInset: CGFloat = 20
     package var navigationLargeTitleCollapse: CGFloat = 53             // the large title's own height: scrolled past it, the bar is the inline one (ios/nav/scroll)
     package var navigationGlassHeight: CGFloat = 80                    // iOS 26: the bar's tint over scrolled content eases out this far down (ios/nav/scroll)
+    // `navigationSubtitle` in the iOS bar (ios/nav/subtitle, ios/nav/subtitle-inline, ios/nav/subtitle-scroll; iOS 27 simulator).
+    package var navigationSubtitleLargeExtra: CGFloat = 22.5           // the large bar grows by this (139 against 116.5) and so does the collapse distance
+    package var navigationSubtitleLargeTitleShift: CGFloat = 4.5       // the large title sits this much lower over a subtitle
+    package var navigationSubtitleLargeBaseline: CGFloat = 18          // the subtitle's baseline below the large title's
+    package var navigationSubtitleInlineTitleBaseline: CGFloat = 28.25 // the inline title's baseline from the bar's top (15 pt semibold)
+    package var navigationSubtitleInlineBaseline: CGFloat = 48.25      // the inline subtitle's baseline from the bar's top (12 pt)
     // The back button of a pushed screen (ios/nav/push, ios/nav/push-inline): a glass circle at the
     // bar's leading edge with a chevron; the slide of a push or pop is not measurable from goldens.
     // Toolbar items in an iOS navigation bar (ios/sheet/nav, iOS 27 on the iPhone SE, 2026-10-12):

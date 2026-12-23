@@ -193,9 +193,16 @@ struct Bitmap {
                 _ = runner.layoutFrames()
             }
             compare(runner.layoutFrames(), to: step.frames, label: "\(name)/\(step.name)")
-            try comparePixels(runner, fixture: fixture, png: "step-\(index + 1)@2x.png", label: "\(name)/\(step.name)", framesOnly: framesOnly, painter: painter)
+            try comparePixels(runner, fixture: fixture, png: "step-\(index + 1)@2x.png", label: "\(name)/\(step.name)",
+                              framesOnly: framesOnly || Self.stepFramesOnly.contains("\(name)/\(step.name)"), painter: painter)
         }
     }
+
+    /// Steps whose pixels are skipped (their frames are compared). ios/nav/subtitle-scroll comes
+    /// from iOS 27, whose bar over scrolled content is plain (the large title keeps its ink, the
+    /// collapsed bar is the ground over a hairline); the runtime paints iOS 26's glass and fading
+    /// title (ios/nav/scroll, Docs/elements/iOS.md).
+    static let stepFramesOnly: Set<String> = ["ios/nav/subtitle-scroll/row1", "ios/nav/subtitle-scroll/row2", "ios/nav/subtitle-scroll/row8"]
 
     /// Tier A's rule: list-backed iOS fixtures (UIKit cells) and iOS symbols within 3 pt.
     static let approximatePrefixes = ["ios/list/", "ios/form/", "ios/nav/", "ios/dark/list", "ios/dark/form", "ios/dark/nav", "ios/symbol/", "ios/label/"]

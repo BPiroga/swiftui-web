@@ -16,6 +16,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         package var node: ViewNode?
         /// Whether the screen sits under a large-title bar; assumed until its content is read.
         var largeBar = true
+        /// Whether that bar carries a `navigationSubtitle` (a taller large bar).
+        var subtitledBar = false
         /// Whether its content has scrolled the large title away (the bar is the inline one).
         var collapsed = false
         init(kind: Kind, view: AnyView?) { self.kind = kind; self.view = view }
@@ -94,27 +96,28 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         super.init(view: context.view, parent: context.parent, runtime: context.runtime, environment: context.environment)
         self.context = _NavigationContext(stack: self)
         backButton = NavigationBackButtonNode(_NodeContext(view: _NavigationBackButton(), parent: self, environment: context.environment))
-        root = AnyView._makeNode(_NodeContext(view: context.view.root, parent: self, environment: contentEnvironment(large: rootLarge)))
+        root = AnyView._makeNode(_NodeContext(view: context.view.root, parent: self, environment: contentEnvironment(large: rootLarge, subtitled: rootSubtitled)))
         lastValues = context.view.values
         _ = reconcile(with: context.view.values)
         settleBarModes(force: false)
     }
 
     /// The environment of the root (`pushed` false) or of a pushed destination.
-    private func contentEnvironment(large: Bool, pushed: Bool = false) -> EnvironmentValues {
+    private func contentEnvironment(large: Bool, subtitled: Bool, pushed: Bool = false) -> EnvironmentValues {
         var environment = environment
         environment._navigationContext = context
         environment.dismiss = DismissAction { [weak self] in self?.pop() }
         if pushed { environment.isPresented = true }
         environment._underNavigationBar = environment.platformProfile.isIOS && large
         environment._navigationBarOverhang = environment.platformProfile.isIOS
-            ? (large ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset : 0
+            ? (large ? PlatformMetrics.navigationBarLargeHeight + (subtitled ? PlatformMetrics.navigationSubtitleLargeExtra : 0) : PlatformMetrics.navigationBarInlineHeight) + barTopInset : 0
         return environment
     }
 
     /// Whether the root sits under a large-title bar (iOS lists drop their top inset there).
     /// Assumed until the content is mounted and its display mode read; corrected in a second pass.
     private var rootLarge = true
+    private var rootSubtitled = false
     private var rootCollapsed = false
 
     private func settleBarModes(force: Bool) {
@@ -124,14 +127,17 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             let bar = bar(over: screen.nodes, index: index, previousLarge: previousLarge, hiddenBySearch: false)
             previousLarge = bar?.large ?? false
             let actual = bar?.large ?? false
+            let subtitled = actual && bar?.subtitle != nil
             if let entry = screen.entry {
-                if entry.largeBar != actual {
+                if entry.largeBar != actual || entry.subtitledBar != subtitled {
                     entry.largeBar = actual
+                    entry.subtitledBar = subtitled
                     refresh(entry, force: force)
                 }
-            } else if rootLarge != actual {
+            } else if rootLarge != actual || rootSubtitled != subtitled {
                 rootLarge = actual
-                root.update(view: view.root, environment: contentEnvironment(large: actual), force: force)
+                rootSubtitled = subtitled
+                root.update(view: view.root, environment: contentEnvironment(large: actual, subtitled: subtitled), force: force)
             }
         }
     }
@@ -169,8 +175,13 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var rename: Binding<String>? = nil
         /// The screen's `toolbarTitleMenu`.
         var menu: AnyView? = nil
-        /// The screen's `navigationSubtitle`, drawn under the inline title.
+        /// The screen's `navigationSubtitle`, drawn under the title.
         var subtitle: String? = nil
+        /// How far the content scrolls before the large bar collapses: the large title's
+        /// height, and the subtitle's line when there is one (ios/nav/subtitle-scroll).
+        var collapseDistance: CGFloat {
+            PlatformMetrics.navigationLargeTitleCollapse + (subtitle != nil ? PlatformMetrics.navigationSubtitleLargeExtra : 0)
+        }
         var showsLargeTitle: Bool { large && !collapsed }
         /// Whether the inline title is a control (a chevron that opens the title menu), mounted
         /// as `titleBar` rather than drawn (#649). A large title stays text.
@@ -233,10 +244,14 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let principal = items.contains { $0.placement.iOSGroup == .principal }
         if principal { large = false }
         let showsLarge = large && !collapsed
-        let subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
+        var subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
+        if subtitle == "" { subtitle = nil }
+        // A subtitle adds its line to the large bar (ios/nav/subtitle: 139 against 116.5); the
+        // inline bar keeps its height (ios/nav/subtitle-inline).
+        let largeHeight = PlatformMetrics.navigationBarLargeHeight + (subtitle != nil ? PlatformMetrics.navigationSubtitleLargeExtra : 0)
         return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back,
-                   height: (showsLarge ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items,
-                   rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle)
+                   height: (showsLarge ? largeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items,
+                   rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle)
     }
 
     /// The bars over `screens`, bottom to top.
@@ -467,7 +482,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         guard environment.platformProfile.isIOS, node === topScrollView, let screen = screens.last, let bar = bars.last ?? nil, bar.large else { return }
         let collapsed = screen.entry?.collapsed ?? rootCollapsed
         let offset = node.contentOffset.y
-        let collapse = PlatformMetrics.navigationLargeTitleCollapse
+        let collapse = bar.collapseDistance
         if !collapsed, offset >= collapse {
             setCollapsed(true, on: screen)
             // The frame of a scroll view below the bar grows by the collapse, so its offset
@@ -488,9 +503,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     }
 
     /// How far the top screen's content has scrolled the large title up, 0 to its height.
-    private var largeTitleScroll: CGFloat {
+    private func largeTitleScroll(_ bar: Bar) -> CGFloat {
         guard let scroll = topScrollView as? (ViewNode & _Scrollable) else { return 0 }
-        return min(max(0, scroll.contentOffset.y), PlatformMetrics.navigationLargeTitleCollapse)
+        return min(max(0, scroll.contentOffset.y), bar.collapseDistance)
     }
 
     override package func update(view: _NavigationStackHost, environment: EnvironmentValues, force: Bool) {
@@ -498,7 +513,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         self.environment = environment
         clearNeedsUpdate()
         changingScreens {
-            root.update(view: view.root, environment: contentEnvironment(large: rootLarge), force: force)
+            root.update(view: view.root, environment: contentEnvironment(large: rootLarge, subtitled: rootSubtitled), force: force)
             var retired: [Entry] = []
             if view.values != lastValues {
                 lastValues = view.values
@@ -543,10 +558,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             return
         }
         if let node = entry.node as? TypedNode<AnyView> {
-            node.update(view: view, environment: contentEnvironment(large: entry.largeBar, pushed: true), force: force)
+            node.update(view: view, environment: contentEnvironment(large: entry.largeBar, subtitled: entry.subtitledBar, pushed: true), force: force)
         } else {
             entry.node?.unmount()
-            entry.node = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: contentEnvironment(large: entry.largeBar, pushed: true)))
+            entry.node = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: contentEnvironment(large: entry.largeBar, subtitled: entry.subtitledBar, pushed: true)))
         }
     }
 
@@ -905,14 +920,26 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 // (the bar collapses once it is gone).
                 let font = Font.largeTitle.bold().resolve(profile: profile)
                 let metrics = profile.systemFontMetrics(for: font)
-                let scroll = largeTitleScroll
-                let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset, y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + metrics.baseline - scroll)
+                let scroll = largeTitleScroll(bar)
+                // Over a subtitle the title sits a little lower and the subtitle's line (11 pt
+                // medium, secondary) follows it, both scrolling (and fading) together
+                // (ios/nav/subtitle, ios/nav/subtitle-scroll).
+                let subtitled = profile.isIOS && bar.subtitle != nil
+                let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset,
+                                     y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + (subtitled ? PlatformMetrics.navigationSubtitleLargeTitleShift : 0) + metrics.baseline - scroll)
+                func drawSubtitle(alpha: Double) {
+                    guard subtitled, let subtitle = bar.subtitle else { return }
+                    let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity * alpha)
+                    list.append(.drawText(subtitle, DisplayFont(Font.caption2.weight(.medium).resolve(profile: profile)),
+                                          origin: CGPoint(x: origin.x, y: origin.y + PlatformMetrics.navigationSubtitleLargeBaseline), secondary))
+                }
                 if scroll > 0, profile.isIOS {
                     // iOS 26 (ios/nav/scroll `row1`): the title fades as it travels under the bar's
                     // glass, the window colour thinning to nothing over the inline zone; it is
                     // not clipped.
-                    let progress = min(1, scroll / PlatformMetrics.navigationLargeTitleCollapse)
+                    let progress = min(1, scroll / bar.collapseDistance)
                     list.append(.drawText(title, DisplayFont(font), origin: origin, color.multiplyingAlpha(by: 1 - progress)))
+                    drawSubtitle(alpha: 1 - progress)
                     paintGlass(strength: min(1, progress * 4), into: &list, bounds: bounds)
                 } else {
                     if scroll > 0 {
@@ -921,6 +948,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                                                      height: PlatformMetrics.navigationBarLargeHeight - PlatformMetrics.navigationBarInlineHeight)))
                     }
                     list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                    drawSubtitle(alpha: 1)
                     if scroll > 0 { list.append(.restore) }
                 }
             } else {
@@ -928,15 +956,16 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 let metrics = profile.systemFontMetrics(for: font)
                 let width = runtime.layoutText(title, font: font, width: nil).size.width
                 if let subtitle = bar.subtitle {
-                    // `navigationSubtitle` (unmeasured): the title and a footnote subtitle in the
-                    // secondary colour stack as one block, centred where the title alone sits.
-                    let subFont = Font.footnote.resolve(profile: profile)
-                    let subMetrics = profile.systemFontMetrics(for: subFont)
-                    let top = bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight - subMetrics.lineHeight) / 2
-                    list.append(.drawText(title, DisplayFont(font), origin: CGPoint(x: bounds.midX - width / 2, y: top + metrics.baseline), color))
+                    // `navigationSubtitle` (ios/nav/subtitle-inline): the title drops to 15 pt
+                    // semibold and a 12 pt subtitle in the secondary colour sits under it, each
+                    // centred in the bar.
+                    let titleFont = Font.subheadline.weight(.semibold).resolve(profile: profile)
+                    let titleWidth = runtime.layoutText(title, font: titleFont, width: nil).size.width
+                    list.append(.drawText(title, DisplayFont(titleFont), origin: CGPoint(x: bounds.midX - titleWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineTitleBaseline), color))
+                    let subFont = Font.caption.resolve(profile: profile)
                     let subWidth = runtime.layoutText(subtitle, font: subFont, width: nil).size.width
                     let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)
-                    list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: top + metrics.lineHeight + subMetrics.baseline), secondary))
+                    list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: bounds.minY + PlatformMetrics.navigationSubtitleInlineBaseline), secondary))
                 } else {
                     let origin = CGPoint(x: bounds.midX - width / 2, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
                     list.append(.drawText(title, DisplayFont(font), origin: origin, color))

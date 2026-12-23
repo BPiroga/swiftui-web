@@ -145,27 +145,64 @@ import SwiftUIWebHeadless
         #expect(abs((r.probeFrames["root"]?.minY ?? 0) - (116.5 + (363.5 - 24.5 - 12 - 24.5) / 2)) < 1e-9)
     }
 
-    /// `navigationSubtitle`: an inline bar draws it under the title in the secondary colour,
-    /// the two centred as one block; a large-title bar doesn't show it yet.
+    /// `navigationSubtitle` (ios/nav/subtitle-inline): the inline title drops to 15 pt semibold
+    /// and a 12 pt subtitle in the secondary colour sits under it, each centred in the bar.
     @Test func anInlineBarDrawsTheSubtitleUnderTheTitle() throws {
-        func y(_ command: String) -> Double? {
-            guard let range = command.range(of: " at ") else { return nil }
-            let coordinates = command[range.upperBound...].split(separator: " ").first?.split(separator: ",") ?? []
-            return coordinates.count == 2 ? Double(coordinates[1]) : nil
-        }
         let inline = commands(runtime(NavigationStack {
             Text("Body").navigationTitle("Detail").navigationSubtitle("3 unread").navigationBarTitleDisplayMode(.inline)
         }))
-        let title = try #require(inline.first { $0.hasPrefix("drawText(\"Detail\"") })
-        let subtitle = try #require(inline.first { $0.hasPrefix("drawText(\"3 unread\"") })
-        let titleY = try #require(y(title)), subtitleY = try #require(y(subtitle))
-        #expect(subtitleY > titleY)
-        // Without a subtitle the title sits lower, centred alone.
+        #expect(commandY(inline, font: "system 15 w600") == 28.25)
+        #expect(commandY(inline, font: "system 12 w400") == 48.25)
+        #expect(inline.contains { $0.hasPrefix("drawText(\"3 unread\" system 12 w400") })
+        #expect(!inline.contains { $0.contains("system 17 w600") })
+        // Without a subtitle the title is the 17 pt one, centred alone.
         let alone = commands(runtime(NavigationStack { Text("Body").navigationTitle("Detail").navigationBarTitleDisplayMode(.inline) }))
-        let aloneY = try #require(alone.first { $0.hasPrefix("drawText(\"Detail\"") }.flatMap(y))
-        #expect(titleY < aloneY)
-        let large = commands(runtime(NavigationStack { Text("Body").navigationTitle("Detail").navigationSubtitle("3 unread") }))
-        #expect(!large.contains { $0.hasPrefix("drawText(\"3 unread\"") })
+        #expect(alone.contains { $0.hasPrefix("drawText(\"Detail\" system 17 w600") })
+    }
+
+    /// `navigationSubtitle` under a large title (ios/nav/subtitle): the bar is 22.5 taller, the
+    /// title 4.5 lower and the 11 pt medium subtitle's baseline 18 under the title's.
+    @Test func aLargeBarGrowsByItsSubtitle() throws {
+        let plain = runtime(NavigationStack { List { Text("Row") }.navigationTitle("Settings")._probe("list") }, size: CGSize(width: 320, height: 480))
+        let r = runtime(NavigationStack { List { Text("Row") }.navigationTitle("Settings").navigationSubtitle("3 unread")._probe("list") }, size: CGSize(width: 320, height: 480))
+        #expect(plain.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 363.5))
+        #expect(r.probeFrames["list"] == CGRect(x: 0, y: 139, width: 320, height: 341))
+        let titleY = try #require(commandY(commands(r), font: "system 34 w700"))
+        #expect(titleY == commandY(commands(plain), font: "system 34 w700")! + 4.5)
+        #expect(commandY(commands(r), font: "system 11 w500") == titleY + 18)
+        // An empty subtitle is none.
+        let empty = runtime(NavigationStack { List { Text("Row") }.navigationTitle("Settings").navigationSubtitle("")._probe("list") }, size: CGSize(width: 320, height: 480))
+        #expect(empty.probeFrames["list"] == CGRect(x: 0, y: 116.5, width: 320, height: 363.5))
+    }
+
+    /// ios/nav/subtitle-scroll: the subtitle scrolls with the large title, and the bar
+    /// collapses once the content has scrolled both lines away (75 pt, not 52.5).
+    @Test func scrollingCollapsesTheLargeTitleAndItsSubtitle() throws {
+        let r = runtime(NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) { ForEach(0..<20, id: \.self) { _ in Text("Root").frame(maxWidth: .infinity).frame(height: 40) } }
+            }
+            .navigationTitle("Settings")
+            .navigationSubtitle("3 unread")
+            ._probe("scroll")
+        }, size: CGSize(width: 320, height: 400))
+        #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 139, width: 320, height: 261))
+        let subtitleY = try #require(commandY(commands(r), font: "system 11 w500"))
+        // 60 pt is past a bare large title's 52.5 but not past the title and its subtitle.
+        r.scrollWheel(by: CGSize(width: 0, height: 60), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 139, width: 320, height: 261))
+        #expect(commandY(commands(r), font: "system 11 w500") == subtitleY - 60)
+        r.scrollWheel(by: CGSize(width: 0, height: 20), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 64, width: 320, height: 336))
+        let collapsed = commands(r)
+        #expect(collapsed.contains { $0.hasPrefix("drawText(\"Settings\" system 15 w600") })
+        #expect(collapsed.contains { $0.hasPrefix("drawText(\"3 unread\" system 12 w400") })
+        #expect(!collapsed.contains { $0.contains("system 34") || $0.contains("system 11 ") })
+        r.scrollWheel(by: CGSize(width: 0, height: -200), at: CGPoint(x: 160, y: 200))
+        r.layout(in: CGSize(width: 320, height: 400))
+        #expect(r.probeFrames["scroll"] == CGRect(x: 0, y: 139, width: 320, height: 261))
     }
 
     @Test func hidingTheBackButtonOnAnUntitledScreenRemovesTheBar() {

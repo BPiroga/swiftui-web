@@ -19,7 +19,7 @@ Apple docs: [NavigationStack](https://developer.apple.com/documentation/swiftui/
 | `navigationDestination(isPresented:destination:)` | implemented (the binding is read in a body, so observation pushes and pops) |
 | `navigationDestination(item:destination:)` | implemented (2026-10-04, `nav/item`): pushed while the item is non-nil, a new item swaps the pushed screen in place, nil pops, popping sets nil |
 | `navigationTitle(_:)` (`Text`, key, string) | recorded on `Runtime.navigationTitle` for hosts; not drawn (window chrome on macOS) |
-| `navigationSubtitle` | stored only |
+| `navigationSubtitle` | the iOS bar draws it under the large and the inline title (`ios/nav/subtitle*`, `Docs/elements/iOS.md`); not shown on macOS |
 | `navigationBarBackButtonHidden` | implemented for the iOS bar (`Docs/elements/iOS.md`); nothing to hide on macOS |
 | `NavigationSplitView` | see `Docs/elements/NavigationSplitView.md` |
 | `toolbar`, `toolbarBackground` | see `Docs/elements/Toolbar.md` (the title joins the bar when a host paints window chrome) |

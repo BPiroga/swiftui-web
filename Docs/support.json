@@ -1186,9 +1186,12 @@
         {
           "api": "navigationSubtitle / navigationBarBackButtonHidden",
           "status": "partial",
-          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle shows under the title in the iOS inline bar (footnote, secondary, the two centred as one block; unmeasured); a large-title bar and macOS do not show it yet (2026-12-23, IOSNavigationTests)",
+          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle is drawn in the iOS bar as measured on the iOS 27 simulator: under a large title the bar is 22.5 taller (139), the title 4.5 lower and the subtitle an 11 pt medium secondary line 18 below its baseline, both scrolling away before the bar collapses (75 pt); in the inline bar the title drops to 15 pt semibold over a 12 pt subtitle (2026-12-23, ios/nav/subtitle*). Open: macOS does not show it, and the scrolled bar keeps iOS 26's glass where iOS 27 draws a plain bar",
           "fixtures": [
-            "ios/nav/push-noback"
+            "ios/nav/push-noback",
+            "ios/nav/subtitle",
+            "ios/nav/subtitle-inline",
+            "ios/nav/subtitle-scroll"
           ]
         },
         {

@@ -47,7 +47,9 @@ const frameTolerance = (name, key, expected, id) => name === 'text/fit' ? Math.m
 // fixture's last row holds scaled sizes, allowed 2 pt like Tier A) and their pixels are not.
 // A step whose pixels are skipped: uikit/nav/search-results/scroll shows iOS 26's blurred scroll
 // edges under the collapsed bar and the toolbar, which UIKitWeb does not paint (Docs/todo.json uk-materials).
-const stepFramesOnly = ['uikit/nav/search-results/scroll'];
+// ios/nav/subtitle-scroll's steps come from iOS 27, whose bar over scrolled content is plain; the
+// runtime paints iOS 26's glass and fading title (ios/nav/scroll, Docs/elements/iOS.md).
+const stepFramesOnly = ['uikit/nav/search-results/scroll', 'ios/nav/subtitle-scroll/row1', 'ios/nav/subtitle-scroll/row2', 'ios/nav/subtitle-scroll/row8'];
 const framesOnly = (name) => name.startsWith('symbol/') || name.startsWith('frameworks/') || name === 'effects/shadow-offset' || name === 'list/tint' || name === 'uikit/datepicker/wheels' || name === 'uikit/datepicker/countdown' || name === 'uikit/picker/basic' || name === 'uikit/picker/custom' || name === 'scroll/flash' || name === 'ios/nav/list-scroll';
 mkdirSync(out, { recursive: true });
 

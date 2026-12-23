@@ -6276,6 +6276,12 @@
       "lastBaseline" : 13,
       "width" : 42
     },
+    "style:caption||3 unread" : {
+      "firstBaseline" : 13,
+      "height" : 17.5,
+      "lastBaseline" : 13,
+      "width" : 50.5
+    },
     "style:caption|0.0;sc2|Hello" : {
       "firstBaseline" : 13,
       "height" : 92,
@@ -6436,6 +6442,12 @@
       "firstBaseline" : 13,
       "height" : 111,
       "lastBaseline" : 106.5,
+      "width" : 0
+    },
+    "style:caption|0.0|3 unread" : {
+      "firstBaseline" : 13,
+      "height" : 131.5,
+      "lastBaseline" : 127,
       "width" : 0
     },
     "style:caption2:AXXXL||Caption 2" : {
@@ -6618,6 +6630,12 @@
       "lastBaseline" : 12,
       "width" : 60
     },
+    "style:caption2:w500||3 unread" : {
+      "firstBaseline" : 12,
+      "height" : 16.5,
+      "lastBaseline" : 12,
+      "width" : 48
+    },
     "style:caption2:w500|0.0|Apple" : {
       "firstBaseline" : 12,
       "height" : 80.5,
@@ -6676,6 +6694,12 @@
       "firstBaseline" : 12,
       "height" : 160.5,
       "lastBaseline" : 156.5,
+      "width" : 0
+    },
+    "style:caption2:w500|0.0|3 unread" : {
+      "firstBaseline" : 12,
+      "height" : 112.5,
+      "lastBaseline" : 108.5,
       "width" : 0
     },
     "style:caption2:w600||Apple" : {
@@ -10104,6 +10128,12 @@
       "lastBaseline" : 16,
       "width" : 53.5
     },
+    "style:subheadline:w600||Settings" : {
+      "firstBaseline" : 16,
+      "height" : 21,
+      "lastBaseline" : 16,
+      "width" : 60
+    },
     "style:subheadline:w600|0.0|Account" : {
       "firstBaseline" : 16,
       "height" : 157,
@@ -10240,6 +10270,12 @@
       "firstBaseline" : 16,
       "height" : 134,
       "lastBaseline" : 129,
+      "width" : 0
+    },
+    "style:subheadline:w600|0.0|Settings" : {
+      "firstBaseline" : 16,
+      "height" : 182,
+      "lastBaseline" : 177,
       "width" : 0
     },
     "style:subheadline:w600|288.0|First" : {
@@ -25180,7 +25216,7 @@
     }
   },
   "host" : "iPhoneSimulator 26.0 SwiftUIWeb SE",
-  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12); the rest from the iOS 26.0 run",
+  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12) and the ios\/nav\/subtitle entries (2026-12-23); the rest from the iOS 26.0 run",
   "macOS" : "26.0.0",
   "platformProfile" : "iOS"
 }

@@ -410,9 +410,68 @@ public enum IOSFixtures {
         .probe("nav")
     }.platform(.iOS)
 
+    /// `navigationSubtitle` under a large title, over a list: the bar grows by the subtitle's line.
+    public static let navigationSubtitle = Fixture("ios/nav/subtitle", size: CGSize(width: 320, height: 480)) {
+        NavigationStack {
+            List {
+                Text("Row").probe("row")
+            }
+            .navigationTitle("Settings")
+            .navigationSubtitle("3 unread")
+            .probe("list")
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// `navigationSubtitle` under an inline title.
+    public static let navigationSubtitleInline = Fixture("ios/nav/subtitle-inline", size: CGSize(width: 320, height: 300)) {
+        NavigationStack {
+            List { Text("Row").probe("row") }
+                .navigationTitle("Settings")
+                .navigationSubtitle("3 unread")
+                #if canImport(SwiftUIWebCore) || os(iOS)   // iOS-only API: Apple's macOS SwiftUI lacks it
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .probe("list")
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
+    /// Behaviour: scrolling under a large title with a subtitle collapses both into the inline bar.
+    public static let navigationSubtitleScroll = Fixture(
+        "ios/nav/subtitle-scroll", size: CGSize(width: 320, height: 400),
+        model: { IOSScrollModel() },
+        steps: [
+            FixtureStep("row1") { $0.target = 1 },
+            FixtureStep("row2") { $0.target = 2 },
+            FixtureStep("row8") { $0.target = 8 },
+        ]
+    ) { model in
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(0..<20, id: \.self) { index in
+                            Text("Row").frame(maxWidth: .infinity, alignment: .leading).frame(height: 40).probe("row\(index)").id(index)
+                        }
+                    }
+                    .probe("content")
+                }
+                .navigationTitle("Settings")
+                .navigationSubtitle("3 unread")
+                .probe("scroll")
+                .onChange(of: model.target) { _, target in
+                    if let target { withAnimation { proxy.scrollTo(target, anchor: .top) } }
+                }
+            }
+        }
+        .probe("nav")
+    }.platform(.iOS)
+
     public static let all: [Fixture] = [unavailable, navigationListScroll, navigationIgnores, textStyles, layoutBasics, toggle, button, slider, stepper, textField, picker, settings,
                                         form, list, listPlain, navigation, navigationInline,
-                                        navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll]
+                                        navigationPush, navigationPushInline, navigationPushNoBack, navigationSizing, navigationScroll,
+                                        navigationSubtitle, navigationSubtitleInline, navigationSubtitleScroll]
 }
 
 /// Drives `ios/nav/scroll`.

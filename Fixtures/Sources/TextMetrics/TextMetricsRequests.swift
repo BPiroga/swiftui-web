@@ -801,6 +801,11 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("Settings", .style("body")))
         requests.append(TextMetricRequest("Back", .style("body")))
         requests.append(TextMetricRequest("Bluetooth", .style("title")))    // ios/label/basic
+        // navigationSubtitle (ios/nav/subtitle*): the 11 pt medium subtitle under a large title,
+        // the 12 pt one under the inline title, which drops to 15 pt semibold.
+        requests.append(TextMetricRequest("3 unread", .style("caption2", weight: "medium")))
+        requests.append(TextMetricRequest("3 unread", .style("caption")))
+        requests.append(TextMetricRequest("Settings", .style("subheadline", weight: "semibold")))
         // The menu buttons (ios/menu/basic).
         for string in ["Off", "Options", "Plain", "Hidden", "Cut", "Copy"] {
             requests.append(TextMetricRequest(string, .style("body")))
