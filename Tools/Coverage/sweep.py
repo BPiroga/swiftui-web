@@ -1765,8 +1765,15 @@ def strip_imports(text, strip):
             line = f"{m.group(1)}import Foundation // [sweep] {line.strip()}"
         out.append(line)
     text = "\n".join(out)
-    if QUALIFIED_C_CALL.search(text):
-        text = QUALIFIED_C_CALL.sub("Foundation.", text)
+    # Only calls in code: a string or comment that spells one (`"Darwin.acos(1)"`, text the app
+    # shows) keeps its words.
+    calls = [m for m in QUALIFIED_C_CALL.finditer(text)] if QUALIFIED_C_CALL.search(text) else []
+    if calls:
+        mask = swift_code_mask(text)
+        calls = [m for m in calls if mask[m.start()]]
+    if calls:
+        for m in reversed(calls):
+            text = text[:m.start()] + "Foundation." + text[m.end():]
         if not IMPORTS_FOUNDATION.search(text):
             # Last, so every line keeps its number for the errors the build reports.
             text = text.rstrip("\n") + "\nimport Foundation // [sweep] the C library's functions\n"

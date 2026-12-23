@@ -159,8 +159,6 @@ class SystemLibxml2(unittest.TestCase):
         self.assertFalse(sweep.is_system_libxml2(Path("/nonexistent-folder")))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class QualifiedCLibraryCalls(unittest.TestCase):
@@ -179,3 +177,16 @@ class QualifiedCLibraryCalls(unittest.TestCase):
     def test_constants_and_other_modules_are_left_alone(self):
         text = "let c = MyDarwin.acos(1)\nlet m = Darwin.M_PI\nlet s = \"Darwin\""
         self.assertEqual(sweep.strip_imports(text, set()), text)
+
+    def test_a_call_spelled_in_a_string_or_comment_is_left_alone(self):
+        # Only the call in code goes through Foundation; the text the app shows keeps its words.
+        text = 'import Foundation\nlet label = "Darwin.acos(1)" // Darwin.acos(x)\nlet x = Darwin.acos(1.0)'
+        self.assertEqual(sweep.strip_imports(text, set()),
+                         'import Foundation\nlet label = "Darwin.acos(1)" // Darwin.acos(x)\nlet x = Foundation.acos(1.0)')
+        # A file whose only spelling is in a string gets no added import either.
+        only = 'let label = "Darwin.acos(1)"'
+        self.assertEqual(sweep.strip_imports(only, set()), only)
+
+
+if __name__ == "__main__":
+    unittest.main()
