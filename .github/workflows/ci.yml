@@ -401,21 +401,21 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node simpletodo-probe.mjs "http://127.0.0.1:${PORT_8785}/index.html?platform=ios" --out ../.build/apps/simpletodo)
       # SwiftUI-2048 needs `@objc`/`#selector`, which the stock wasm SDK cannot compile: it is
-      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.9
+      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.10
       # release, pinned by URL and checksum; its own patched compilers over the same swiftly
-      # 6.3.3 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
+      # 6.4.4 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
       # the other apps keep building with the stock SDK.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.9, decision 0023)
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.10, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.9/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product SwiftUI2048
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product SwiftUI2048
       - name: Apps — SwiftUI-2048 in Chromium (the delegate launches, two starting tiles, swipes move them, ⌘N's selector key command starts a new game)
         id: swiftui2048
         run: |
@@ -429,7 +429,7 @@ jobs:
         id: swiftui2048release
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
           # The debug step's server on this port still serves Apps; start one if it is gone.
           curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null || { python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 & }
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
@@ -440,7 +440,7 @@ jobs:
       - name: Apps — PomPadDo compiles for wasm from its unmodified sources (SwiftData models and queries, typed Tabs, #colorLiteral; the runtime SDK)
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product Pompaddo
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product Pompaddo
       - name: Apps — PomPadDo in Chromium (the tab bar, a task added from the Add to Inbox tab, the Inbox lists it, the focus timer counts down, the task is still there after a reload)
         id: pompaddo
         run: |
