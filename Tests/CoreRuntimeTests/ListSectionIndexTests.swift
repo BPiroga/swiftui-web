@@ -46,7 +46,7 @@ import SwiftUIWebHeadless
     @Test func labelledSectionsListDownTheTrailingEdgeAndAPressScrollsToOne() throws {
         let r = runtime(Screen())
         let entries = indexEntries(r)
-        #expect(entries.map(\.label) == ["A", "B", "C"])
+        try #require(entries.map(\.label) == ["A", "B", "C"], "\(r.semanticsTree().map { "\($0.role) \($0.label) \($0.frame)" })")
         for entry in entries { #expect(entry.frame.maxX == size.width && entry.frame.width == 15 && entry.frame.height == 14) }
         // The column is centred down the list.
         let column = entries[0].frame.union(entries[2].frame)
@@ -74,6 +74,7 @@ import SwiftUIWebHeadless
     @Test func draggingAlongTheIndexScrollsToTheSectionUnderIt() throws {
         let r = runtime(Screen())
         let entries = indexEntries(r)
+        try #require(entries.count == 3, "\(r.semanticsTree().map { "\($0.role) \($0.label) \($0.frame)" })")
         let a = entries[0].frame, c = entries[2].frame
         r.pointerDown(at: CGPoint(x: a.midX, y: a.midY))
         r.pointerMoved(to: CGPoint(x: a.midX, y: c.midY))
