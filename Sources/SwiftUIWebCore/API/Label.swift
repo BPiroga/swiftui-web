@@ -27,7 +27,14 @@ public struct Label<Title: View, Icon: View>: View {
         let configuration = LabelStyleConfiguration(
             title: LabelStyleConfiguration.Title(AnyView(title)), icon: LabelStyleConfiguration.Icon(AnyView(icon.accessibilityHidden(true))))
         let style: any LabelStyle = fromConfiguration ? DefaultLabelStyle() : self.style
-        style.makeBodyErased(configuration)
+        if style is DefaultLabelStyle {
+            style.makeBodyErased(configuration)
+        } else {
+            // A style whose body builds a new `Label` from the configuration's parts
+            // (`Label { configuration.title } icon: { … }`) draws it in the default style, as
+            // Apple's does; under the same style it would make itself without end.
+            style.makeBodyErased(configuration).environment(\.labelStyle, DefaultLabelStyle())
+        }
     }
 }
 
