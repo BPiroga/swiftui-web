@@ -50,7 +50,7 @@ import UIKit
         // Discrete keyframes hold each value until the next time.
         let steps = CAKeyframeAnimation(keyPath: "opacity")
         steps.values = [1, 0.5, 0.2]
-        steps.calculationMode = "discrete"
+        steps.calculationMode = .discrete
         steps.duration = 1
         layer.add(steps, forKey: "steps")
         _ = scene.advanceFrame(elapsed: 0.3)
@@ -234,5 +234,67 @@ import UIKit
         #expect(presentedX(view.layer) > 70)
         _ = scene.advanceFrame(elapsed: 1)
         #expect(view.center.x == 120 && !sprung.isRunning)
+    }
+
+    private func presentedPoint(_ layer: CALayer) -> CGPoint { layer.presented(.position, model: .point(layer.position)).point }
+    private func presentedTurn(_ layer: CALayer) -> Double {
+        let t = layer.presented(.transform, model: .transform(layer.transform.affine)).transform
+        return atan2(Double(t.b), Double(t.a))
+    }
+    private func near(_ a: CGPoint, _ b: CGPoint) -> Bool { abs(a.x - b.x) < 0.5 && abs(a.y - b.y) < 0.5 }
+
+    /// A keyframe path moves `position` along it: each segment an equal share of the time, or a
+    /// share of the length when paced; curves follow their parameter; rotateAuto turns the layer.
+    @Test func keyframePathsPacingAndRotation() {
+        let (scene, root) = scene()
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        root.addSubview(view)
+        let layer = view.layer
+
+        let corner = UIBezierPath()
+        corner.move(to: CGPoint(x: 0, y: 0))
+        corner.addLine(to: CGPoint(x: 100, y: 0))
+        corner.addLine(to: CGPoint(x: 100, y: 300))
+        let along = CAKeyframeAnimation(keyPath: "position")
+        along.path = corner.cgPath
+        along.duration = 1
+        along.timingFunction = CAMediaTimingFunction(name: .linear)
+        along.rotationMode = .rotateAuto
+        layer.add(along, forKey: "along")
+        _ = scene.advanceFrame(elapsed: 0.25)
+        #expect(near(presentedPoint(layer), CGPoint(x: 50, y: 0)), "\(presentedPoint(layer))")
+        #expect(abs(presentedTurn(layer)) < 0.01)
+        _ = scene.advanceFrame(elapsed: 0.5)   // 0.75: half way down the second segment
+        #expect(near(presentedPoint(layer), CGPoint(x: 100, y: 150)), "\(presentedPoint(layer))")
+        #expect(abs(presentedTurn(layer) - .pi / 2) < 0.01, "\(presentedTurn(layer))")
+        layer.removeAllAnimations()
+
+        // Paced: 100 then 300 points, so half the time is 200 points in, 100 down the second.
+        let paced = CAKeyframeAnimation(keyPath: "position")
+        paced.path = corner.cgPath
+        paced.calculationMode = .paced
+        paced.duration = 1
+        paced.timingFunction = CAMediaTimingFunction(name: .linear)
+        layer.add(paced, forKey: "paced")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(near(presentedPoint(layer), CGPoint(x: 100, y: 100)), "\(presentedPoint(layer))")
+        layer.removeAllAnimations()
+
+        // A quadratic curve: half way along its parameter at half the time.
+        let arch = UIBezierPath()
+        arch.move(to: CGPoint(x: 0, y: 0))
+        arch.addQuadCurve(to: CGPoint(x: 100, y: 0), controlPoint: CGPoint(x: 50, y: 100))
+        let curve = CAKeyframeAnimation(keyPath: "position")
+        curve.path = arch.cgPath
+        curve.duration = 1
+        curve.timingFunction = CAMediaTimingFunction(name: .linear)
+        layer.add(curve, forKey: "curve")
+        _ = scene.advanceFrame(elapsed: 0.5)
+        #expect(near(presentedPoint(layer), CGPoint(x: 50, y: 50)), "\(presentedPoint(layer))")
+        layer.removeAllAnimations()
+
+        // Paced values: the time spreads by distance (10 then 30), so half the time is at 20.
+        #expect(CAKeyframeAnimation.pacedTimes([.scalar(0), .scalar(10), .scalar(40)]) == [0, 0.25, 1])
+        #expect(CAKeyframeAnimation.track(UIBezierPath().cgPath, keyTimes: nil, paced: false) == nil)
     }
 }

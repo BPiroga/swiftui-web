@@ -60,11 +60,16 @@ same transaction shows its values at once, as Core Animation's does (2026-10-09)
 Each animation becomes entries in a scene group, every entry with its own window of the
 group's cycle, curve and optional keyframes (2026-10-09). A keyframe animation passes through
 every value: `keyTimes` place them (evenly spaced without), `linear` interpolates between
-neighbours and `discrete` holds each until the next. An additive animation's values are deltas
+neighbours, `discrete` holds each until the next, and `paced` spreads the time by the distance
+between values. A `path` moves `position` along it: each line or curve takes an equal share of
+the time (or of `keyTimes`, one per segment end), or its share of the length when paced, and a
+curve is followed through 16 points along its parameter; `rotationMode` (`rotateAuto`,
+`rotateAutoReverse`) turns the layer to the path's direction, at once at a corner
+(2026-12-23). An additive animation's values are deltas
 added to the layer's model at paint time, so the model may move underneath. A
 `CAAnimationGroup` plays its children windowed by their `beginTime` and `duration` within the
-group's duration, each with its own timing function. Open: cubic keyframe paths, rotation
-modes, `removedOnCompletion` semantics for a group's children, timing functions beyond the
+group's duration, each with its own timing function. Open: `cubic` interpolation (it is
+linear), per-span `timingFunctions` (stored), `removedOnCompletion` semantics for a group's children, timing functions beyond the
 four names and control points.
 
 ## CAGradientLayer and CATextLayer (2026-10-09)
