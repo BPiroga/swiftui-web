@@ -39,14 +39,19 @@ extension PlatformMetricsTable {
         t.switchKnobSize = CGSize(width: 38, height: 25)
         t.switchKnobInset = 2.5
         t.switchLabelSpacing = 8
-        // Slider (ios/slider/basic): 31 pt rows, the accent fill; painted with the iOS round knob.
+        // Slider (ios/slider/basic, iOS 26): 31 pt rows, a 6 pt track with the accent fill, a
+        // 38 × 25 capsule thumb (its shadow 13/255 above, 18/255 below, fading over some 12 pt),
+        // 3 pt dots (198, 198, 200) under a stepped slider's track.
         t.sliderHeight = 31
-        t.sliderTrackHeight = 4
-        t.sliderKnobSize = CGSize(width: 27, height: 27)
-        t.sliderKnobInset = 13.5
-        t.sliderTrackAlpha = 26.0 / 255
+        t.sliderTrackHeight = 6
+        t.sliderKnobSize = CGSize(width: 38, height: 25)
+        t.sliderKnobInset = 19
+        t.sliderTrackAlpha = 25.0 / 255
+        t.sliderTickSize = 3
         t.sliderFillsWithAccent = true
-        t.sliderKnobShadowAlpha = 0.15
+        t.sliderKnobShadowAlpha = 0.12
+        t.sliderKnobShadowRadius = 5
+        t.sliderKnobShadowOffset = 1
         // Stepper (ios/stepper/basic): a 94 × 32 frame holding a 93 × 28 pill, − | + glyphs.
         t.stepperSize = CGSize(width: 94, height: 32)
         t.stepperPillInset = CGSize(width: 0.5, height: 2)

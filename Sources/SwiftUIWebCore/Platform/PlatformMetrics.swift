@@ -219,6 +219,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sliderKnobShadowOffset: CGFloat = 1
     package var sliderTickSize: CGFloat = 2
     package var sliderTickTop: CGFloat = 14
+    package var sliderStepDotOffset: CGFloat = 8.75                      // iOS 26: a stepped slider's dots, their centres under the row's centre line
+    package var sliderStepDotAlpha = 57.0 / 255                          // (198, 198, 200) over white
     package var sliderIdealWidth: CGFloat = 100                          // unverified
 
     // Stepper (fixtures stepper/*)

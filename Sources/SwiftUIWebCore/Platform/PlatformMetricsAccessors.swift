@@ -169,6 +169,8 @@ extension PlatformMetrics {
     package static var sliderKnobShadowOffset: CGFloat { current.sliderKnobShadowOffset }
     package static var sliderTickSize: CGFloat { current.sliderTickSize }
     package static var sliderTickTop: CGFloat { current.sliderTickTop }
+    package static var sliderStepDotOffset: CGFloat { current.sliderStepDotOffset }
+    package static var sliderStepDotAlpha: Double { current.sliderStepDotAlpha }
     package static var sliderIdealWidth: CGFloat { current.sliderIdealWidth }
     package static var stepperSize: CGSize { current.stepperSize }
     package static var stepperBaseline: CGFloat { current.stepperBaseline }

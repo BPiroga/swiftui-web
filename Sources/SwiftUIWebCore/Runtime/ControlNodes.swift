@@ -656,24 +656,45 @@ package final class SliderTrackNode: LeafNode<_SliderTrack>, _Interactive {
         let trackY = bounds.minY + (bounds.height - PlatformMetrics.sliderTrackHeight) / 2
         let track = CGRect(x: bounds.minX, y: trackY, width: bounds.width, height: PlatformMetrics.sliderTrackHeight)
         let ink = environment; let black = { (alpha: Double) in ink._ink(alpha) }
+        if PlatformMetrics.sliderFillsWithAccent && !enabled { list.append(.beginGroup(opacity: PlatformMetrics.sliderDisabledAccentAlpha)) }
         list.append(.fillRRect(track, cornerRadius: track.height / 2, black(PlatformMetrics.sliderTrackAlpha)))
         let knobX = bounds.minX + knobCenterX
         let anchorX = fillAnchorX(bounds, track: track)
         let filled = CGRect(x: min(anchorX, knobX), y: track.minY, width: abs(knobX - anchorX), height: track.height)
         if PlatformMetrics.sliderFillsWithAccent {
-            // iOS: the accent fill, a white round knob with a soft shadow (ios/slider/basic; the
-            // Catalyst goldens draw a Mac-shaped knob there, Docs/elements/iOS.md).
+            // iOS 26 (ios/slider/basic, ios/dark/controls): the accent fill on a 6 pt track, a
+            // white 38 × 25 capsule thumb half a point above the track's centre with a soft
+            // shadow; a stepped slider's 3 pt dots 8.75 under the centre line, one per step. A
+            // disabled slider is the same drawing at half opacity as one layer (the thumb hides
+            // the track under it).
             let accent = Color.accentColor.resolve(in: environment)
-            list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent.multiplyingAlpha(by: enabled ? 1 : PlatformMetrics.sliderDisabledAccentAlpha)))
+            list.append(.fillRRect(filled, cornerRadius: track.height / 2, accent))
             if let ticks = view.ticks {
                 appendTicks(ticks, into: &list, bounds: bounds, top: bounds.midY - PlatformMetrics.sliderTickSize / 2, alpha: PlatformMetrics.sliderFilledAlpha)
+            } else if let step = view.step, step > 0 {
+                let span = view.range.upperBound - view.range.lowerBound
+                let count = span > 0 ? Int((span / step).rounded()) : 0
+                if count > 0 && count <= 200 {
+                    let size = PlatformMetrics.sliderTickSize
+                    let travel = bounds.width - 2 * PlatformMetrics.sliderKnobInset
+                    for index in 0...count {
+                        let x = bounds.minX + PlatformMetrics.sliderKnobInset - 0.5 + travel * CGFloat(index) / CGFloat(count)
+                        let tick = CGRect(x: x - size / 2, y: bounds.midY + PlatformMetrics.sliderStepDotOffset - size / 2, width: size, height: size)
+                        list.append(.fillRRect(tick, cornerRadius: size / 2, black(PlatformMetrics.sliderStepDotAlpha)))
+                    }
+                }
             }
-            guard environment._sliderThumbVisibility != .hidden else { return }
+            guard environment._sliderThumbVisibility != .hidden else {
+                if !enabled { list.append(.endGroup) }
+                return
+            }
             let knobSize = PlatformMetrics.sliderKnobSize
-            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
-            list.append(.fillRRect(knob.offsetBy(dx: 0, dy: 1.5).insetBy(dx: -1, dy: -1), cornerRadius: knob.height / 2 + 1,
-                                   RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha)))
-            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, enabled ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 128, g: 128, b: 128, a: 0.5)))
+            let knob = CGRect(x: knobX - knobSize.width / 2, y: bounds.midY - 0.5 - knobSize.height / 2, width: knobSize.width, height: knobSize.height)
+            list.append(.beginShadow(RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.sliderKnobShadowAlpha),
+                                     radius: PlatformMetrics.sliderKnobShadowRadius, offset: CGSize(width: 0, height: PlatformMetrics.sliderKnobShadowOffset)))
+            list.append(.fillRRect(knob, cornerRadius: knob.height / 2, RGBA(r: 255, g: 255, b: 255)))
+            list.append(.endGroup)
+            if !enabled { list.append(.endGroup) }
             return
         }
         list.append(.fillRRect(filled, cornerRadius: track.height / 2, black(enabled ? PlatformMetrics.sliderFilledAlpha : PlatformMetrics.sliderDisabledFilledAlpha)))
