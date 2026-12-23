@@ -64,6 +64,11 @@ public final class CanvasHost {
         case "macos": runtime.hostPlatformProfile = .macOS
         default: runtime.hostPlatformProfile = host.hasCoarsePointer ? .iOS : .macOS
         }
+        // Marges de l'écran d'iPhone, demandées par la page (`data-safe-top`, `data-safe-bottom`).
+        if let data = JSObject.global.document.object?.getElementById?("app").object?.dataset.object {
+            runtime.safeAreaInsets = EdgeInsets(top: CGFloat(Double(data.safeTop.string ?? "") ?? 0), leading: 0,
+                                                bottom: CGFloat(Double(data.safeBottom.string ?? "") ?? 0), trailing: 0)
+        }
         // Links open in a new tab; share links use Web Share where the browser offers it.
         let host = self.host
         OpenURLAction.systemHandler = { url in host.openURL(url.absoluteString) }
