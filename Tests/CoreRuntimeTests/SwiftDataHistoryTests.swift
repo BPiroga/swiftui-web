@@ -88,6 +88,39 @@ final class HistoryNote {
         #expect(try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).count == 2)
     }
 
+    @Test @MainActor func aTokenSavedBeforeAReopenStillFindsLaterChanges() throws {
+        // An app keeps its last token on disk and, next launch, fetches what changed after it
+        // (review issue 963). History itself starts empty again, but the new transactions must
+        // order after the saved token, or the first update after the reopen is missed.
+        nonisolated(unsafe) var saved: [String: String] = [:]
+        _ModelStore.Host.store = (load: { saved[$0] }, save: { name, json in saved[name] = json })
+        defer { _ModelStore.Host.store = nil }
+        let name = "history-reopen-\(Int.random(in: 0..<1_000_000))"
+        func opened() throws -> ModelContext {
+            let schema = Schema([HistoryNote.self])
+            let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(name, schema: schema, isStoredInMemoryOnly: false)])
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            return context
+        }
+        let token: Data
+        do {
+            let context = try opened()
+            context.insert(HistoryNote(title: "Draft", count: 1))
+            try context.save()
+            let last = try #require(try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).last)
+            token = try JSONEncoder().encode(last.token)
+        }
+        let context = try opened()
+        let note = try #require(try context.fetch(FetchDescriptor<HistoryNote>()).first)
+        note.count = 2
+        try context.save()
+        let savedToken = try JSONDecoder().decode(DefaultHistoryToken.self, from: token)
+        let later = try context.fetchHistory(HistoryDescriptor(predicate: WebFoundation.Predicate<DefaultHistoryTransaction> { $0.token > savedToken }))
+        #expect(later.count == 1)
+        guard case .update? = later.first?.changes.first else { Issue.record("no update after the reopen"); return }
+    }
+
     @Test func aSaveWithNoChangesRecordsNothing() throws {
         let context = try makeContext()
         try context.save()

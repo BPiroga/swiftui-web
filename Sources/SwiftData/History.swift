@@ -3,7 +3,10 @@
 //
 // The store records the changes as it writes rows (`_ModelStore.put` and `remove`) and a save
 // closes them into one transaction. History lives with the container's store for as long as the
-// container is open; it is not written with the rows, so a relaunch starts with none.
+// container is open; it is not written with the rows, so a relaunch starts with none. Transaction
+// numbers still keep counting up across launches (each store's first number comes from the
+// clock), so a token an app saved last launch orders before every transaction of this one and a
+// `token > saved` fetch finds the changes made since.
 import WebFoundation
 
 // MARK: - Tokens
@@ -289,6 +292,18 @@ extension _ModelStore {
 final class _HistoryState: @unchecked Sendable {
     var transactions: [DefaultHistoryTransaction] = []
     var pending: [HistoryChange] = []
-    var nextTransaction: Int64 = 1
+    var nextTransaction: Int64
     var nextChange: Int64 = 0
+
+    /// The last first number handed out, so two stores opened in one millisecond still count up.
+    nonisolated(unsafe) private static var lastStart: Int64 = 0
+
+    init() {
+        // Milliseconds since 2001, times 1000: a later launch starts above every number an
+        // earlier one reached unless that one saved over a thousand times a millisecond.
+        let clock = Int64((Date().timeIntervalSinceReferenceDate * 1000).rounded(.down)) * 1000
+        let start = max(clock, Self.lastStart + 1000, 1)
+        Self.lastStart = start
+        nextTransaction = start
+    }
 }
