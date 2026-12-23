@@ -2142,7 +2142,7 @@
         {
           "api": "UIAlertController (alerts and action sheets)",
           "status": "partial",
-          "notes": "The measured cards with titles, messages, actions in their styles and text fields, present and dismiss with the followed animations; open: the severity badge, action sheets anchored to bar items",
+          "notes": "The measured cards with titles, messages, actions in their styles and text fields, present and dismiss with the followed animations; iOS 16 severity (.default, .critical), drawn alike as on the iPhone (2026-12-23); open: action sheets anchored to bar items",
           "fixtures": [
             "uikit/alert/basic",
             "uikit/alert/sheet",

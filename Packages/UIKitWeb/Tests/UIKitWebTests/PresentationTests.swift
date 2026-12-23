@@ -47,6 +47,22 @@ import UIKit
         #expect(window.subviews.count == 1)
     }
 
+    /// iOS 16's severity: `.critical` is accepted and, as on the iPhone, draws the card as `.default` does.
+    @Test func criticalAlertsLookLikeDefaultOnes() {
+        func commands(_ severity: UIAlertControllerSeverity) -> [String] {
+            let (_, root) = window()
+            let alert = UIAlertController(title: "Erase?", message: "All data goes.", preferredStyle: .alert)
+            #expect(alert.severity == .default)
+            alert.severity = severity
+            alert.addAction(UIAlertAction(title: "Erase", style: .destructive))
+            root.present(alert, animated: false)
+            UIKitScene.shared.layout(in: CGSize(width: 320, height: 500))
+            return UIKitScene.shared.render(scale: 2, background: false).commands.map(\.description)
+        }
+        #expect(UIAlertControllerSeverity.critical.rawValue == 1)
+        #expect(commands(.critical) == commands(.default))
+    }
+
     /// An alert's text fields sit in the card and type through the host; the handler reads them.
     @Test func alertTextFieldsTypeThroughTheHost() {
         let (_, root) = window()

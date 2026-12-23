@@ -22,6 +22,12 @@ public final class UIAlertAction {
     }
 }
 
+/// How serious an alert is (iOS 16).
+public enum UIAlertControllerSeverity: Int, Sendable {
+    case `default` = 0
+    case critical = 1
+}
+
 /// An object that displays an alert message.
 @preconcurrency @MainActor
 open class UIAlertController: UIViewController {
@@ -35,7 +41,9 @@ open class UIAlertController: UIViewController {
     public private(set) var actions: [UIAlertAction] = []
     open var preferredAction: UIAlertAction?
     public private(set) var textFields: [UITextField]?
-    open var severity = 0
+    /// How serious the alert is (iOS 16). Critical alerts look the same here: the iPhone card
+    /// shows both alike; the Mac Catalyst warning badge is not drawn.
+    open var severity: UIAlertControllerSeverity = .default
 
     /// The card: 300 wide, 10 in from a 320 pt window, 34 pt corners.
     static let cardWidth: CGFloat = 300
