@@ -97,6 +97,43 @@ public enum PickerFixtures {
         .probe("stack")
     }
 
+    /// The pop-up button at every control size, beside a body text on its baseline, with its label (the
+    /// body font at every size) and alone. The segmented control is left out: macOS 27 pads its segments differently
+    /// from the 26.2 goldens the runtime matches (Docs/elements/Picker.md).
+    public static let sizes = Fixture("picker/sizes", size: CGSize(width: 320, height: 240)) {
+        VStack(alignment: .leading, spacing: 10) {
+            sizeRow("mini", .mini)
+            sizeRow("small", .small)
+            sizeRow("regular", .regular)
+            sizeRow("large", .large)
+            sizeRow("extraLarge", .extraLarge)
+        }
+        .probe("stack")
+    }
+
+    /// The control size is set on each picker, not on the row: on macOS 27 a plain `Text`
+    /// under `controlSize(.mini)` is itself drawn at 9 pt.
+    @MainActor
+    private static func sizeRow(_ name: String, _ size: ControlSize) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Fruit").probe("\(name)Text")
+            Picker("Fruit", selection: .constant(1)) {
+                Text("Apple").tag(1); Text("Banana").tag(2)
+            }
+            .controlSize(size)
+            .fixedSize()
+            .probe("\(name)Menu")
+            Picker("Fruit", selection: .constant(1)) {
+                Text("Apple").tag(1); Text("Banana").tag(2)
+            }
+            .labelsHidden()
+            .controlSize(size)
+            .fixedSize()
+            .probe("\(name)Alone")
+        }
+        .probe("\(name)Row")
+    }
+
     /// Options that are images or labels, dividers and sections in a pop-up's content, a
     /// `sources:` picker over agreeing and mixed bindings, and `tag(_:includeOptional:)`. Not
     /// in the golden set: on macOS 26.6 every picker stretches to the proposed width with a
@@ -151,7 +188,7 @@ public enum PickerFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, forms, steps]
+    public static let all: [Fixture] = [basic, forms, steps, sizes]
 }
 
 /// A source of a `Picker(sources:)`: an element holding a binding to its value.

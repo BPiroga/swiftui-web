@@ -114,6 +114,18 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
     /// the trailing edge in the secondary colour (ios/form/basic).
     private var iOSRow: Bool { isIOS && style == .menu && environment._inListRow }
 
+    /// The pop-up's geometry: the control size's on macOS (picker/sizes), else the profile's
+    /// regular metrics.
+    private var popUp: PopUpGeometry {
+        if !isIOS, let sized = environment.platformProfile.metrics.popUpGeometries[environment.controlSize] { return sized }
+        return PopUpGeometry(height: PlatformMetrics.popUpHeight, fontSize: PlatformMetrics.buttonLabelSize, textInset: PlatformMetrics.popUpTextInset,
+                             chevronGap: PlatformMetrics.popUpChevronGap, chevronWidth: PlatformMetrics.popUpChevronWidth,
+                             chevronTrailing: PlatformMetrics.popUpChevronTrailing, chevronRise: PlatformMetrics.popUpChevronHalfHeight,
+                             upFeet: PlatformMetrics.popUpChevronOffset - 1.5, downFeet: PlatformMetrics.popUpChevronOffset - 1.5,
+                             stroke: PlatformMetrics.popUpChevronStroke, cornerRadius: PlatformMetrics.popUpCornerRadius,
+                             baseline: PlatformMetrics.popUpBaseline)
+    }
+
     private func optionEnvironment() -> EnvironmentValues {
         var environment = environment
         environment.font = style == .radioGroup ? .body : .system(size: PlatformMetrics.buttonLabelSize)
@@ -146,6 +158,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
                 font = .body
             } else {
                 color = enabled ? Color.primary : Color.black.opacity(PlatformMetrics.popUpDisabledTextAlpha)
+                if style == .menu { font = .system(size: popUp.fontSize) }
             }
         }
         return AnyView(Text(title).font(font).foregroundColor(color))
@@ -307,12 +320,12 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu:
             // macOS sizes the pop-up to its widest option; iOS's menu button fits the selected value.
             let selectedWidth = zip(options, sizes).first(where: { isSelected($0.0) })?.1.width ?? widest
-            let width = PlatformMetrics.popUpTextInset + (isIOS ? selectedWidth : widest) + PlatformMetrics.popUpChevronGap
-                + PlatformMetrics.popUpChevronWidth + PlatformMetrics.popUpChevronTrailing
-            let height = max(PlatformMetrics.popUpHeight, labelSize.height)
-            let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.popUpHeight) / 2, width: width, height: PlatformMetrics.popUpHeight)
+            let popUp = popUp
+            let width = (isIOS ? selectedWidth : widest) + popUp.chrome
+            let height = max(popUp.height, labelSize.height)
+            let control = CGRect(x: labelWidth, y: (height - popUp.height) / 2, width: width, height: popUp.height)
             for index in options.indices {
-                options[index].frame = CGRect(x: control.minX + PlatformMetrics.popUpTextInset, y: control.minY + (control.height - sizes[index].height) / 2,
+                options[index].frame = CGRect(x: control.minX + popUp.textInset, y: control.minY + (control.height - sizes[index].height) / 2,
                                               width: sizes[index].width, height: sizes[index].height)
             }
             return Plan(options: options, label: CGRect(x: 0, y: (height - labelSize.height) / 2, width: labelSize.width, height: labelSize.height),
@@ -353,8 +366,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         var dims = ViewDimensions(size: plan.size)
         dims.explicit[HorizontalAlignment._formControlColumn.key] = plan.control.minX
         if view.style == .menu, !environment.platformProfile.isIOS {
-            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + PlatformMetrics.popUpBaseline
-            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + PlatformMetrics.popUpBaseline
+            dims.explicit[VerticalAlignment.firstTextBaseline.key] = plan.control.minY + popUp.baseline
+            dims.explicit[VerticalAlignment.lastTextBaseline.key] = plan.control.minY + popUp.baseline
         }
         return dims
     }
@@ -435,23 +448,24 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round), tint))
             return
         }
-        list.append(.fillRRect(control, cornerRadius: PlatformMetrics.popUpCornerRadius,
+        let popUp = popUp
+        list.append(.fillRRect(control, cornerRadius: popUp.cornerRadius ?? control.height / 2,
                                black(enabled ? PlatformMetrics.popUpFill : PlatformMetrics.popUpDisabledFill)))
         if let shown = options.first(where: isSelected)?.shown {
             shown.paint(into: &list, context: context.child(at: shown.presentedFrame))
         }
         // Up and down chevrons before the trailing edge.
-        let x0 = control.maxX - PlatformMetrics.popUpChevronTrailing - PlatformMetrics.popUpChevronWidth
-        let x1 = x0 + PlatformMetrics.popUpChevronWidth
+        let x0 = control.maxX - popUp.chevronTrailing - popUp.chevronWidth
+        let x1 = x0 + popUp.chevronWidth
         let midX = (x0 + x1) / 2, midY = control.midY
         var chevrons = Path()
-        chevrons.move(to: CGPoint(x: x0, y: midY - PlatformMetrics.popUpChevronOffset + 1.5))
-        chevrons.addLine(to: CGPoint(x: midX, y: midY - PlatformMetrics.popUpChevronOffset - PlatformMetrics.popUpChevronHalfHeight + 1.5))
-        chevrons.addLine(to: CGPoint(x: x1, y: midY - PlatformMetrics.popUpChevronOffset + 1.5))
-        chevrons.move(to: CGPoint(x: x0, y: midY + PlatformMetrics.popUpChevronOffset - 1.5))
-        chevrons.addLine(to: CGPoint(x: midX, y: midY + PlatformMetrics.popUpChevronOffset + PlatformMetrics.popUpChevronHalfHeight - 1.5))
-        chevrons.addLine(to: CGPoint(x: x1, y: midY + PlatformMetrics.popUpChevronOffset - 1.5))
-        let style = StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round)
+        chevrons.move(to: CGPoint(x: x0, y: midY - popUp.upFeet))
+        chevrons.addLine(to: CGPoint(x: midX, y: midY - popUp.upFeet - popUp.chevronRise))
+        chevrons.addLine(to: CGPoint(x: x1, y: midY - popUp.upFeet))
+        chevrons.move(to: CGPoint(x: x0, y: midY + popUp.downFeet))
+        chevrons.addLine(to: CGPoint(x: midX, y: midY + popUp.downFeet + popUp.chevronRise))
+        chevrons.addLine(to: CGPoint(x: x1, y: midY + popUp.downFeet))
+        let style = StrokeStyle(lineWidth: popUp.stroke, lineCap: .round, lineJoin: .round)
         list.append(.strokePath(chevrons, style: style, black(enabled ? PlatformMetrics.radioDotAlpha : PlatformMetrics.popUpDisabledTextAlpha)))
     }
 

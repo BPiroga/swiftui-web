@@ -20,6 +20,7 @@ Apple docs: [Picker](https://developer.apple.com/documentation/swiftui/picker),
 | `PickerStyle`: `.automatic` (= pop-up on macOS), `.menu`, `.segmented`, `.radioGroup`, `.inline` (= radio group on macOS), `.palette` (= menu); `pickerStyle(_:)` | implemented; custom styles are not (Apple's protocol is closed) |
 | Opening the pop-up menu | implemented through the presentation layer (`Docs/elements/Presentation.md`): a menu of the options below the button, the selected row checked; a row press selects and closes, a press outside closes (look approximate) |
 | Segmented and radio selection by press | implemented |
+| `controlSize(_:)` on the pop-up | implemented 2026-12-23, measured (`picker/sizes`, below); the segmented control and the radio group keep one size |
 | `labelsHidden()`, `disabled(_:)` | implemented (hidden: control only; disabled: lighter fill, dimmed titles, presses ignored) |
 | Option images, `Label` options, `Divider` in menus, `Section` in menus, keyboard navigation | missing (options contribute their text only in the pop-up and segmented styles) |
 
@@ -54,6 +55,32 @@ Tier A: 3 fixtures exact (`picker/steps` steps included). Tier B, frames exact: 
 ≤ 0.92 % pixels, WebKit ≤ 0.49 %; Firefox 0/5 with every mismatch the 0.5 pt narrower "Fruit"
 (x 43.25 vs 43, widths 128 vs 128.5: the `Vegetables` glyph-hinting class), pixels ≤ 1.46 %.
 wasm js tests pass.
+
+## Control sizes (macOS 27.0.1, `picker/sizes`, 2026-12-23)
+
+The pop-up button at each `controlSize`, two options ("Apple", "Banana"), sized to the wider:
+
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Control | 64 × 16 | 78.5 × 20 | 92.5 × 24 | 100.5 × 28 | 114.5 × 36 |
+| Option font | 9 pt | 11 pt | 13 pt | 13 pt | 13 pt |
+| Text inset | 8 | 10 | 12 | 14 | 18 |
+| Chrome (width less the widest option) | 31.5 | 39.5 | 47.5 | 55.5 | 69.5 |
+| First text baseline | 11.5 | 14 | 16.75 | 18.75 | 22.75 |
+| Corners | 4 | 5 | 6 | capsule | capsule |
+
+The label is the body font at every size, 8 before the control (a mini picker with its label
+is 18.5 tall, the label's line). The chevrons are a smaller pair at mini and small (ink 6 wide,
+6.5 and 8.5 from the trailing edge), a larger pair at large and extraLarge (ink 9.5 wide, 10.5
+and 13.5 from the edge); `PlatformMetrics.popUpGeometries` holds them, read from the ink at 2×
+and within half a point of Apple's. The regular control measures on macOS 27 as it does in the
+26.2 goldens. A plain `Text` under `controlSize(.mini)` or `.small` is itself drawn at 9 or
+11 pt on macOS 27 (20.5 × 11 and 24 × 14 for "Fruit"); the runtime does not do that, so the
+fixture sets the control size on each picker. The segmented control is not in the fixture:
+macOS 27 pads its segments by 24 where the 26.2 goldens have 21 (two segments 138 wide at
+regular; 97, 118, 146 and 162 at the other sizes, 16 to 36 tall).
+
+Tier A exact (21 probes); Tier C 0.20 %.
 
 ## macOS 26.6 (observed 2026-10-04, `picker/options` out of the golden set)
 

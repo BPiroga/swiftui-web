@@ -198,6 +198,20 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var popUpFill = 20.0 / 255
     package var popUpDisabledFill = 10.0 / 255
     package var popUpDisabledTextAlpha = 73.0 / 255
+    /// The macOS pop-up button at the other control sizes (picker/sizes, macOS 27.0.1): heights
+    /// 16, 20, 28 and 36, the option text at 9, 11, 13 and 13 pt, corners 4 and 5 and then a
+    /// capsule, as the bordered button's. The chevrons are read from their ink at 2×. The
+    /// regular size keeps the fields above.
+    package var popUpGeometries: [ControlSize: PopUpGeometry] = [
+        .mini: PopUpGeometry(height: 16, fontSize: 9, textInset: 8, chevronGap: 11.75, chevronWidth: 4.75, chevronTrailing: 7,
+                             chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 4, baseline: 11.5),
+        .small: PopUpGeometry(height: 20, fontSize: 11, textInset: 10, chevronGap: 15.75, chevronWidth: 4.75, chevronTrailing: 9,
+                              chevronRise: 2.5, upFeet: 1.125, downFeet: 1.625, stroke: 1.25, cornerRadius: 5, baseline: 14),
+        .large: PopUpGeometry(height: 28, fontSize: 13, textInset: 14, chevronGap: 22.25, chevronWidth: 7.75, chevronTrailing: 11.5,
+                              chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 18.75),
+        .extraLarge: PopUpGeometry(height: 36, fontSize: 13, textInset: 18, chevronGap: 29.25, chevronWidth: 7.75, chevronTrailing: 14.5,
+                                   chevronRise: 3.5, upFeet: 2.375, downFeet: 1.875, stroke: 1.75, cornerRadius: nil, baseline: 22.75)
+    ]
     // Picker: segmented control
     package var segmentPadding: CGFloat = 21                             // segment = widest option + 21
     package var segmentedHeight: CGFloat = 24
@@ -952,4 +966,26 @@ package struct StepperGeometry: Sendable {
     /// y of the up chevron's feet and of the down chevron's.
     package var upBase: CGFloat
     package var downBase: CGFloat
+}
+
+/// A macOS pop-up button's geometry at one control size.
+package struct PopUpGeometry: Sendable {
+    package var height: CGFloat
+    package var fontSize: CGFloat
+    package var textInset: CGFloat
+    /// The widest option to the chevrons.
+    package var chevronGap: CGFloat
+    package var chevronWidth: CGFloat
+    package var chevronTrailing: CGFloat
+    package var chevronRise: CGFloat
+    /// The up chevron's feet above the centre line and the down chevron's below it.
+    package var upFeet: CGFloat
+    package var downFeet: CGFloat
+    package var stroke: CGFloat
+    /// `nil`: a capsule.
+    package var cornerRadius: CGFloat?
+    /// The first text baseline from the control's top.
+    package var baseline: CGFloat
+    /// What the control adds to its widest option.
+    package var chrome: CGFloat { textInset + chevronGap + chevronWidth + chevronTrailing }
 }

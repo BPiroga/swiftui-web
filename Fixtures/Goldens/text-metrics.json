@@ -12666,11 +12666,35 @@
       "lastBaseline" : 17,
       "width" : 100.5
     },
+    "system:9:400:default||Apple" : {
+      "firstBaseline" : 9,
+      "height" : 11,
+      "lastBaseline" : 9,
+      "width" : 25.5
+    },
+    "system:9:400:default||Banana" : {
+      "firstBaseline" : 9,
+      "height" : 11,
+      "lastBaseline" : 9,
+      "width" : 32.5
+    },
     "system:9:400:default||Enabled" : {
       "firstBaseline" : 9,
       "height" : 11,
       "lastBaseline" : 9,
       "width" : 35.5
+    },
+    "system:9:400:default|0.0|Apple" : {
+      "firstBaseline" : 9,
+      "height" : 55,
+      "lastBaseline" : 53,
+      "width" : 0
+    },
+    "system:9:400:default|0.0|Banana" : {
+      "firstBaseline" : 9,
+      "height" : 66,
+      "lastBaseline" : 64,
+      "width" : 0
     },
     "system:9:400:default|0.0|Enabled" : {
       "firstBaseline" : 9,

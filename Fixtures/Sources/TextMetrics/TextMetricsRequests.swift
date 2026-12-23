@@ -371,6 +371,11 @@ public enum TextMetricsRequests {
             requests.append(TextMetricRequest(word, .style("body")))
             requests.append(TextMetricRequest(word, .system(size: 13, weight: "regular", design: "default")))
         }
+        // picker/sizes: the pop-up's options at the mini and small control sizes.
+        for word in ["Apple", "Banana"] {
+            requests.append(TextMetricRequest(word, .system(size: 9, weight: "regular", design: "default")))
+            requests.append(TextMetricRequest(word, .system(size: 11, weight: "regular", design: "default")))
+        }
         for word in ["Apple", "Banana", "Cherry", "Fruit", "Min", "Max"] {
             for style in ["callout", "footnote", "caption", "caption2", "subheadline"] {
                 requests.append(TextMetricRequest(word, .style(style)))
