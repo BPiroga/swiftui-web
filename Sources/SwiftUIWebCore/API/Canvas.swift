@@ -240,7 +240,6 @@ public struct GraphicsContext {
         let confined = confinesBlend ? coverage : nil
         if blendMode._displayMode?._readsDestinationAlpha == true { recorder.blendsWithOwnLayer = true }
         let needsClip = !clips.isEmpty || confined != nil
-        if needsGroup { recorder.list.append(.beginGroup(opacity: opacity)) }
         if needsClip {
             recorder.list.append(.save)
             for (path, eo) in clips { recorder.list.append(.clipPath(path, eoFill: eo)) }
@@ -251,32 +250,44 @@ public struct GraphicsContext {
         for filter in filters {
             if case .transform(let matrix) = filter.kind { projection = projection.concatenating(matrix) } else { effects.append(filter.effect(in: environment)) }
         }
-        if let mode = blendMode._displayMode, mode != .normal { effects.append(.blend(mode)) }
         var context = PaintContext(origin: .zero, scale: recorder.scale)
         context.effects = effects
-        for mask in layerMasks {
-            recorder.list.append(.beginMask(bounds: bounds))
-            recorder.list.commands += mask
-            recorder.list.append(.beginMasked)
-        }
-        if projection == .identity {
-            context.withEffects(bounds, into: &recorder.list, body)
-        } else {
-            context.withEffects(bounds.applying(projection), into: &recorder.list) { list in
-                list.append(.save)
-                list.append(.concat(projection))
-                body(&list)
-                list.append(.restore)
+        // The blend mode is the outermost group: the operation is finished first (its filters,
+        // the layer masks, the context's opacity) and then blended with the canvas, as SwiftUI
+        // does (`canvas/blend-effects`). Inside another group it would blend with that group's
+        // empty layer, which is no blend at all.
+        var blending = PaintContext(origin: .zero, scale: recorder.scale)
+        if let mode = blendMode._displayMode, mode != .normal { blending.effects = [.blend(mode)] }
+        let alpha = opacity, masks = layerMasks
+        blending.withEffects(bounds.applying(projection), into: &recorder.list) { list in
+            if needsGroup { list.append(.beginGroup(opacity: alpha)) }
+            for mask in masks {
+                list.append(.beginMask(bounds: bounds))
+                list.commands += mask
+                list.append(.beginMasked)
             }
+            if projection == .identity {
+                context.withEffects(bounds, into: &list, body)
+            } else {
+                context.withEffects(bounds.applying(projection), into: &list) { list in
+                    list.append(.save)
+                    list.append(.concat(projection))
+                    body(&list)
+                    list.append(.restore)
+                }
+            }
+            for _ in masks { list.append(.endGroup) }
+            if needsGroup { list.append(.endGroup) }
         }
-        for _ in layerMasks { recorder.list.append(.endGroup) }
         if needsClip { recorder.list.append(.restore) }
-        if needsGroup { recorder.list.append(.endGroup) }
     }
 
     /// Whether the blend mode changes the canvas where the source is clear, so that a fill or
     /// stroke is confined to its shape by a clip (see `withState`).
-    private var confinesBlend: Bool { blendMode._displayMode?._changesDestinationUnderClearSource ?? false }
+    ///
+    /// Not under a filter: a filtered operation is a picture of its own (a blur reaches past the
+    /// shape), composited over its bounds.
+    private var confinesBlend: Bool { filters.isEmpty && (blendMode._displayMode?._changesDestinationUnderClearSource ?? false) }
 
     /// The colour a fill or stroke paints with: `clear` erases under the whole shape whatever
     /// the colour's alpha, so its source is opaque.

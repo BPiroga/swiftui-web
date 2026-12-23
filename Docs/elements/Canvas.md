@@ -85,6 +85,30 @@ under it are not its destination. Tier A exact; Tier C 0.00 %; Tier B in Chromiu
 the Canvas2D painter and 0.15 % with the WebGL painter; the Cairo painter's groups are checked
 by pixels in `CairoPorterDuffTests`.
 
+## A blend mode with opacity, filters and masks (macOS 27.0.1, `canvas/blend-effects`, 2026-12-23)
+
+Yellow drawn with `multiply` over a cyan square (row 0) and other modes over a blue one (row 1).
+
+| Combination | SwiftUI | Probe |
+|---|---|---|
+| `multiply`, context opacity 0.5 | the multiplied result at half strength: (0, 255, 127) in the overlap, yellow at alpha 128 beside it | cell (0, 0) |
+| `multiply`, blur 3 | the blurred yellow is multiplied: green with a soft edge in the overlap | cell (1, 0) |
+| `multiply`, grayscale | the grey of yellow (237) is multiplied over the cyan: (0, 237, 237) | cell (2, 0) |
+| `multiply`, shadow | the shadow is multiplied too: system red over cyan is (0, 56, 60) | cell (3, 0) |
+| `multiply`, `clipToLayer` | multiplied inside the layer's ellipse only | cell (4, 0) |
+| `destinationOut`, opacity 0.5 | the blue under the shape at alpha 127 | cell (0, 1) |
+| `destinationOut`, blur 3 | a hole with a soft edge | cell (1, 1) |
+| `copy`, opacity 0.5 | red at alpha 128 in the shape, the blue under it gone | cell (2, 1) |
+| `plusLighter`, blur 3 | the blurred red added to the blue | cell (3, 1) |
+
+The operation is finished first (its filters, the layer masks, the context's opacity) and the
+result is blended with the canvas. Here the blend group is therefore the outermost group of an
+operation, inside its clips. Before 2026-12-23 it was the innermost, where it blended with the
+empty layer of the opacity, mask or filter group around it: no blend at all. A fill or stroke
+under a filter is not confined to its shape for the modes that change the canvas where the
+source is clear (not measured: `copy` with a blur). Tier A exact; Tier C 0.00 %; Tier B in
+Chromium 0.03 % with the Canvas2D and the WebGL painter.
+
 ## Images, symbols and filters (macOS 26.6, `canvas/images`, 2026-10-04)
 
 A catalog image in a 60 × 40 rect and at its own size, a `star.fill` symbol (the stand-in

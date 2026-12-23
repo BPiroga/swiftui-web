@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/blend-effects",
+  "frames" : {
+    "canvas" : {
+      "height" : 124,
+      "width" : 330,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 124,
+    "width" : 330
+  }
+}

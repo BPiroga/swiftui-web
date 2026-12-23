@@ -78,6 +78,42 @@ import SwiftUIWebHeadless
         #expect(!plain.contains { $0.hasPrefix("beginGroup(") }, "\(plain)")
     }
 
+    /// `canvas/blend-effects`: the operation is finished first (filters, layer masks, the
+    /// context's opacity) and blended with the canvas last, so the blend group is the outermost.
+    @Test func theBlendGroupIsOutsideOpacityFiltersAndMasks() {
+        let painted = commands { context, _ in
+            var blended = context
+            blended.blendMode = .multiply
+            blended.opacity = 0.5
+            blended.addFilter(.blur(radius: 3))
+            blended.clipToLayer { $0.fill(circle, with: .color(.black)) }
+            blended.clip(to: Path(CGRect(x: 0, y: 0, width: 8, height: 8)))
+            blended.fill(circle, with: .color(red))
+        }
+        let clip = painted.firstIndex { $0.hasPrefix("clipPath(") }
+        let blend = painted.firstIndex { $0.hasPrefix("beginBlend(multiply") }
+        let group = painted.firstIndex { $0.hasPrefix("beginGroup(opacity: 0.5") }
+        let mask = painted.firstIndex { $0.hasPrefix("beginMask(") }
+        let filter = painted.firstIndex { $0.hasPrefix("beginFilter(blur") }
+        #expect(clip != nil && blend != nil && group != nil && mask != nil && filter != nil, "\(painted)")
+        if let clip, let blend, let group, let mask, let filter {
+            #expect(clip < blend && blend < group && group < mask && mask < filter, "\(painted)")
+        }
+        #expect(painted.filter { $0.hasPrefix("beginBlend(") }.count == 1, "\(painted)")
+    }
+
+    /// A filtered operation is a picture of its own: under a filter a fill is not confined to
+    /// its shape (a blur reaches past it).
+    @Test func aFilteredFillIsNotConfinedToItsShape() {
+        let painted = commands { context, _ in
+            var blended = context
+            blended.blendMode = .copy
+            blended.addFilter(.blur(radius: 3))
+            blended.fill(circle, with: .color(red))
+        }
+        #expect(!painted.contains { $0.hasPrefix("clipPath(") } && painted.contains { $0.hasPrefix("fillPath(") }, "\(painted)")
+    }
+
     @Test func aStrokeIsConfinedToItsOutline() {
         let painted = commands { context, _ in
             var blended = context
