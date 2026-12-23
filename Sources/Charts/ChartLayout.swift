@@ -85,6 +85,8 @@ package struct _ChartModel {
     /// Legend entries in order of appearance with their styles.
     package var series: [(name: String, style: AnyShapeStyle)] = []
     package var seriesLabel: String?
+    /// Each series name's value as plotted (a date, number or string).
+    package var seriesValues: [String: _PlotValue] = [:]
     package var symbolsBySeries: [String: _SymbolShape] = [:]
     /// A chart of sectors is a pie or donut: no axes or grid, the circle in the whole plot.
     package var isPie: Bool { records.contains { $0.kind == .sector } }
@@ -150,6 +152,7 @@ package struct _ChartModel {
         for record in records {
             guard let s = record.series else { continue }
             if !names.contains(s) { names.append(s) }
+            if seriesValues[s] == nil, let v = record.seriesValue { seriesValues[s] = v }
             if seriesLabel == nil { seriesLabel = record.seriesLabel }
         }
         if let fixed = configuration.foregroundStyles {

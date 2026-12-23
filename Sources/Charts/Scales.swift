@@ -211,7 +211,7 @@ extension View {
 
     /// Colours for the domain's values, from a function of each.
     public func chartForegroundStyleScale<Domain: Collection, S: ShapeStyle>(domain: Domain, mapping: @escaping (Domain.Element) -> S) -> some View where Domain.Element: Plottable {
-        let styles = domain.map { ($0.primitivePlottable._plotValue.label, AnyShapeStyle(mapping($0))) }
+        let styles = domain.map { ($0.primitivePlottable._plotValue.seriesName, AnyShapeStyle(mapping($0))) }
         return _chart { $0.foregroundStyles = styles }
     }
 
@@ -222,7 +222,7 @@ extension View {
 
     /// Symbols per series value (`["Online": .circle, "Store": .square]`).
     public func chartSymbolScale<DataValue: Plottable, S: ChartSymbolShape>(_ mapping: KeyValuePairs<DataValue, S>) -> some View {
-        let scale = mapping.map { ($0.key.primitivePlottable._plotValue.label, $0.value._symbol ?? .circle) }
+        let scale = mapping.map { ($0.key.primitivePlottable._plotValue.seriesName, $0.value._symbol ?? .circle) }
         return _chart { $0.symbolScale = scale }
     }
 
@@ -236,7 +236,7 @@ extension View {
 
     /// Symbols for the domain's values, from a function of each.
     public func chartSymbolScale<Domain: Collection, S: ChartSymbolShape>(domain: Domain, mapping: @escaping (Domain.Element) -> S) -> some View where Domain.Element: Plottable {
-        let scale = domain.map { ($0.primitivePlottable._plotValue.label, mapping($0)._symbol ?? .circle) }
+        let scale = domain.map { ($0.primitivePlottable._plotValue.seriesName, mapping($0)._symbol ?? .circle) }
         return _chart { $0.symbolScale = scale }
     }
 
