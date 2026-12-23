@@ -650,6 +650,21 @@ open class UIPageControl: UIControl {
     open var hidesForSinglePage = false
     open var pageIndicatorTintColor: UIColor?
     open var currentPageIndicatorTintColor: UIColor?
+    /// The image every page's indicator shows in place of the dot, tinted like the dot.
+    open var preferredIndicatorImage: UIImage? { didSet { setNeedsDisplay() } }
+    /// The image the current page's indicator shows, where no page image overrides it.
+    open var preferredCurrentPageIndicatorImage: UIImage? { didSet { setNeedsDisplay() } }
+    private var pageImages: [Int: UIImage] = [:]
+    private var currentPageImages: [Int: UIImage] = [:]
+
+    /// The image a page's indicator shows: the one set for that page, else the preferred one.
+    open func indicatorImage(forPage page: Int) -> UIImage? { pageImages[page] ?? preferredIndicatorImage }
+    open func setIndicatorImage(_ image: UIImage?, forPage page: Int) { pageImages[page] = image; setNeedsDisplay() }
+    /// The image a page's indicator shows while it is the current page.
+    open func currentPageIndicatorImage(forPage page: Int) -> UIImage? {
+        currentPageImages[page] ?? preferredCurrentPageIndicatorImage ?? indicatorImage(forPage: page)
+    }
+    open func setCurrentPageIndicatorImage(_ image: UIImage?, forPage page: Int) { currentPageImages[page] = image; setNeedsDisplay() }
     open var backgroundStyle = 0
     open var allowsContinuousInteraction = true
 
@@ -714,8 +729,20 @@ open class UIPageControl: UIControl {
         let inactive = (pageIndicatorTintColor ?? UIColor(white: 1, alpha: 115.0 / 255)).rgba(for: style)
         let active = (currentPageIndicatorTintColor ?? UIColor.white).rgba(for: style)
         for page in 0..<numberOfPages {
-            let dot = context.absoluteRect(CGRect(x: 14 + Self.pitch * CGFloat(page), y: 8, width: Self.dot, height: Self.dot))
-            list.append(.fillRRect(dot, cornerRadius: Self.dot / 2, page == currentPage ? active : inactive))
+            let isCurrent = page == currentPage
+            let colour = isCurrent ? active : inactive
+            let frame = CGRect(x: 14 + Self.pitch * CGFloat(page), y: 8, width: Self.dot, height: Self.dot)
+            if let image = isCurrent ? currentPageIndicatorImage(forPage: page) : indicatorImage(forPage: page) {
+                // An indicator image is a template in the dot's colour, fitted to the 16 pt cell
+                // around the dot's centre at its own aspect.
+                let side = min(16, max(Self.dot, max(image.size.width, image.size.height)))
+                let aspect = image.size.height > 0 ? image.size.width / image.size.height : 1
+                let size = aspect >= 1 ? CGSize(width: side, height: side / aspect) : CGSize(width: side * aspect, height: side)
+                let box = CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+                UIImageView.paint(image.withRenderingMode(.alwaysTemplate), in: context.absoluteRect(box), tint: colour, scale: context.scale, style: style, into: &list)
+            } else {
+                list.append(.fillRRect(context.absoluteRect(frame), cornerRadius: Self.dot / 2, colour))
+            }
         }
     }
 
