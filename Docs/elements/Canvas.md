@@ -11,7 +11,7 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `GraphicsContext.fill(_:with:style:)`, `stroke(_:with:lineWidth:)`, `stroke(_:with:style:)` | implemented |
 | `draw(Text, at:anchor:)`, `draw(Text, in:)`, `resolve(Text)`, `ResolvedText.measure(in:)`/`firstBaseline(in:)` | implemented (text uses the environment's font and colour; `draw(in:)` wraps at the rect's width from its top leading corner, as Apple does) |
 | `transform`, `translateBy`, `scaleBy`, `rotate(by:)`, `concatenate` | implemented (paths are transformed before recording; text rotation uses the display list's new `concat` op) |
-| `opacity`, `clip(to:style:options:)`, `clipBoundingRect` | implemented (`ClipOptions.inverse` ignored) |
+| `opacity`, `clip(to:style:options:)`, `clipBoundingRect` | implemented; `ClipOptions.inverse` keeps the drawing outside the path (2026-12-23, `canvas/clip-inverse`) |
 | `drawLayer(content:)` | implemented (2026-12-23, `canvas/draw-layer`): the closure's drawing is one layer, composited through the context's opacity, clips, layer masks, filters and blend mode once |
 | `blendMode` | implemented (2026-10-04): each operation composites in a `beginBlend` group over its bounds (`canvas/images`: yellow over cyan multiplied to green) |
 | `Shading.color`, `.foreground`, `.backgroundStyle`, `.linearGradient`, `.radialGradient`, `.conicGradient`, `.style(_:)` | implemented (gradients since 2026-09-04, `Docs/elements/Gradient.md`) |
@@ -110,6 +110,20 @@ Canvas2D, WebGL and Cairo painters already composited it: drawn straight under t
 the two circles of cell (2, 1) were each halved and their overlap showed (0.65 % of the pixels).
 Tier A exact; Tier C 0.01 %; Tier B in Chromium 0.09 % (Canvas2D) and 0.07 % (WebGL).
 
+## Inverse clips (macOS 27.0.1, `canvas/clip-inverse`, 2026-12-23)
+
+| Property | Value | Probe |
+|---|---|---|
+| `clip(to:options: .inverse)` | the drawing is kept outside the path's fill, by the path's fill rule (an even-odd ring keeps its middle and its outside) | cells (0, 0), (1, 0) |
+| With other clips | intersects with plain clips and with other inverse clips, in either order | cells (2, 0), (3, 0) |
+| Space | the path is placed by the transform at the time of the call; a later translation moves the drawing, not the hole | cell (0, 1) |
+| Opacity, layers | the context's opacity and a `drawLayer` are cut once, like any clip | cells (1, 1), (2, 1) |
+| `clipBoundingRect` | unchanged by an inverse clip: alone it reports what it did before; over a plain clip, the plain clip's box, even when the inverse path covers all of it and nothing can draw | row 2 |
+
+Here an inverse clip is the mask an inverse `clipToLayer` makes, with the path's fill as the
+layer. Tier A exact; Tier C 0.00 %; Tier B in Chromium 0.12 % with the Canvas2D and the WebGL
+painter.
+
 ## Alpha threshold (macOS 27.0.1, `canvas/alpha-threshold`, 2026-12-23)
 
 Sixteen 60 × 40 cells rendered by SwiftUI 8, each one operation under `.alphaThreshold`.
@@ -138,7 +152,7 @@ Cairo painter leaves filter groups as they are, so under GTK the threshold does 
 
 ## Not yet covered
 
-`tiledImage`'s `sourceRect`, `ClipOptions.inverse` on `clip(to:)`, a blend mode together with a filter (the blend group sits inside the filter's), perspective in
+`tiledImage`'s `sourceRect`, a blend mode together with a filter (the blend group sits inside the filter's), perspective in
 projection filters, the Porter-Duff blend modes beyond `sourceAtop`, `destinationOver` and
 `destinationOut`, a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.

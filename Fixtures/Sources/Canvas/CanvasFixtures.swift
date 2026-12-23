@@ -363,5 +363,81 @@ public enum CanvasFixtures {
         .probe("canvas")
     }
 
-    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold]
+    /// `clip(to:style:options:)` with `.inverse`: the drawing is kept outside the path. Row 0:
+    /// an ellipse, an even-odd ring, an inverse inside a plain clip, two inverse clips. Row 1:
+    /// a clip made before a translation, a stroke at half opacity, a layer, a clip beside the
+    /// drawing. Row 2: what `clipBoundingRect` reports (a mark's colour names the answer).
+    public static let clipInverse = Fixture("canvas/clip-inverse", size: CGSize(width: 320, height: 180)) {
+        Canvas { context, size in
+            func cell(_ column: Int, _ row: Int) -> CGRect { CGRect(x: 10 + CGFloat(column) * 78, y: 10 + CGFloat(row) * 58, width: 60, height: 40) }
+            func ellipse(_ rect: CGRect) -> Path { Path(ellipseIn: rect.insetBy(dx: 12, dy: 6)) }
+            var hole = context
+            hole.clip(to: ellipse(cell(0, 0)), options: .inverse)
+            hole.fill(Path(cell(0, 0)), with: .color(.red))
+            var ring = context
+            var rings = Path(ellipseIn: cell(1, 0).insetBy(dx: 4, dy: 2))
+            rings.addEllipse(in: cell(1, 0).insetBy(dx: 18, dy: 10))
+            ring.clip(to: rings, style: FillStyle(eoFill: true), options: .inverse)
+            ring.fill(Path(cell(1, 0)), with: .color(.blue))
+            var both = context
+            both.clip(to: ellipse(cell(2, 0)))
+            both.clip(to: Path(cell(2, 0).insetBy(dx: 24, dy: 0)), options: .inverse)
+            both.fill(Path(cell(2, 0)), with: .color(.purple))
+            var twice = context
+            twice.clip(to: Path(cell(3, 0).insetBy(dx: 24, dy: 0)), options: .inverse)
+            twice.clip(to: Path(cell(3, 0).insetBy(dx: 0, dy: 14)), options: .inverse)
+            twice.fill(Path(cell(3, 0)), with: .color(.orange))
+
+            var moved = context
+            moved.clip(to: ellipse(cell(0, 1)), options: .inverse)
+            moved.translateBy(x: 10, y: 0)
+            moved.fill(Path(cell(0, 1).insetBy(dx: 10, dy: 0)), with: .color(.green))
+            var faded = context
+            faded.opacity = 0.5
+            faded.clip(to: Path(cell(1, 1).insetBy(dx: 20, dy: -10)), options: .inverse)
+            faded.stroke(Path(cell(1, 1).insetBy(dx: 4, dy: 4)), with: .color(.black), lineWidth: 8)
+            var layered = context
+            layered.clip(to: ellipse(cell(2, 1)), options: .inverse)
+            layered.opacity = 0.5
+            layered.drawLayer { layer in
+                layer.fill(Path(cell(2, 1).insetBy(dx: 0, dy: 8)), with: .color(.red))
+                layer.fill(Path(cell(2, 1).insetBy(dx: 16, dy: 0)), with: .color(.blue))
+            }
+            var beside = context
+            beside.clip(to: ellipse(cell(3, 2)), options: .inverse)
+            beside.fill(Path(cell(3, 1)), with: .color(.blue))
+
+            func near(_ a: CGRect, _ b: CGRect) -> Bool {
+                abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5 && abs(a.maxX - b.maxX) < 0.5 && abs(a.maxY - b.maxY) < 0.5
+            }
+            func mark(_ column: Int, _ color: Color) { context.fill(Path(cell(column, 2).insetBy(dx: 15, dy: 10)), with: .color(color)) }
+            // An inverse clip alone: the path's box (green), the context's box before it (blue),
+            // an empty or null box (orange), or something else (red).
+            let before = context.clipBoundingRect
+            var alone = context
+            let box = cell(0, 2)
+            alone.clip(to: Path(box), options: .inverse)
+            let after = alone.clipBoundingRect
+            mark(0, near(after, box) ? .green : near(after, before) || after == before ? .blue : after.isEmpty || after.isNull ? .orange : .red)
+            // An inverse clip that overlaps a plain one: the plain clip's box (green), the
+            // overlap (blue), the inverse path's box (orange), or something else (red).
+            var mixed = context
+            let outer = cell(1, 2), cut = cell(1, 2).offsetBy(dx: 20, dy: 0)
+            mixed.clip(to: Path(outer))
+            mixed.clip(to: Path(cut), options: .inverse)
+            let reported = mixed.clipBoundingRect
+            mark(1, near(reported, outer) ? .green : near(reported, outer.intersection(cut)) ? .blue : near(reported, cut) ? .orange : .red)
+            // An inverse clip that covers the whole plain clip: nothing is left to draw in. The
+            // plain clip's box (green), empty or null (blue), or something else (red).
+            var covered = context
+            covered.clip(to: Path(cell(2, 2)))
+            covered.clip(to: Path(cell(2, 2).insetBy(dx: -5, dy: -5)), options: .inverse)
+            let left = covered.clipBoundingRect
+            mark(2, near(left, cell(2, 2)) ? .green : left.isEmpty || left.isNull ? .blue : .red)
+            covered.fill(Path(cell(2, 2)), with: .color(.black))
+        }
+        .probe("canvas")
+    }
+
+    public static let all: [Fixture] = [basic, sizing, images, clipLayer, drawLayer, alphaThreshold, clipInverse]
 }

@@ -209,9 +209,16 @@ public struct GraphicsContext {
 
     // MARK: Clipping
 
-    /// Adds a clip to the context, in the context's current space.
+    /// Adds a clip to the context, in the context's current space. With the `inverse` option
+    /// the drawing is kept outside the path instead: a mask of everything but the path's fill,
+    /// which leaves `clipBoundingRect` as it was, as SwiftUI does (`canvas/clip-inverse`).
     public mutating func clip(to path: Path, style: FillStyle = FillStyle(), options: ClipOptions = ClipOptions()) {
-        clips.append((path.applying(transform), style.isEOFilled))
+        let placed = path.applying(transform)
+        if options.contains(.inverse) {
+            layerMasks.append((commands: [.fillPath(placed, RGBA(r: 0, g: 0, b: 0), eoFill: style.isEOFilled)], inverse: true))
+        } else {
+            clips.append((placed, style.isEOFilled))
+        }
     }
 
     /// Options that affect the use of clip shapes.

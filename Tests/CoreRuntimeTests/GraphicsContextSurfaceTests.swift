@@ -274,6 +274,31 @@ import SwiftUIWebHeadless
         #expect(filters.last?.hasSuffix("(0, 0, 10, 10))") == true, "\(painted)")
     }
 
+    /// `canvas/clip-inverse`: an inverse clip keeps the drawing outside its path, as a mask of
+    /// everything but the path's fill, and leaves the clip's bounding rectangle alone.
+    @Test func anInverseClipMasksByWhatThePathLeavesUncovered() {
+        var before = CGRect.zero, after = CGRect.zero, mixed = CGRect.zero
+        let painted = commands { context, _ in
+            before = context.clipBoundingRect
+            context.clip(to: Path(CGRect(x: 2, y: 2, width: 4, height: 4)), style: FillStyle(eoFill: true), options: .inverse)
+            after = context.clipBoundingRect
+            context.fill(square, with: .color(.black))
+            var both = context
+            both.clip(to: square)
+            mixed = both.clipBoundingRect
+        }
+        #expect(before == after && mixed == CGRect(x: 0, y: 0, width: 10, height: 10))
+        let mask = painted.firstIndex { $0.hasPrefix("beginMask(") }
+        let erase = painted.firstIndex { $0.hasPrefix("beginBlend(destinationOut") }
+        let masked = painted.firstIndex { $0 == "beginMasked" }
+        let fills = painted.indices.filter { painted[$0].hasPrefix("fillPath(") }
+        #expect(!painted.contains { $0.hasPrefix("clipPath(") } && fills.count == 2, "\(painted)")
+        if let mask, let erase, let masked, fills.count == 2 {
+            #expect(mask < erase && erase < fills[0] && fills[0] < masked && masked < fills[1], "\(painted)")
+            #expect(painted[fills[0]].contains(" eo "), "\(painted)")
+        }
+    }
+
     private struct LayerFailed: Error {}
 
     @Test func aLayerThatThrowsLeavesNothingBehind() {
