@@ -56,7 +56,10 @@ struct CustomLanguageModelDataTests {
     }
 
     @Test func exportWritesEveryPhraseWithItsCountAndThePronunciations() async throws {
-        let url = URL(fileURLWithPath: "/tmp/custom-lm-export.json")
+        // A name of its own: on a Mac shared by several users (the CI laptop), a fixed /tmp file
+        // another user left behind can't be overwritten.
+        let url = URL(fileURLWithPath: "/tmp/custom-lm-export-\(Int.random(in: 0..<1_000_000_000)).json")
+        defer { try? FileManager.default.removeItem(at: url) }
         try await built().export(to: url)
         struct Export: Decodable {
             let identifier: String
