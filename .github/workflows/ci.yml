@@ -207,20 +207,18 @@ jobs:
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
-      - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
-        # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
-        # Xcode 27's macOS 27 SDK, so on the laptop the swiftly builds use an older macOS SDK, with
-        # Xcode's toolchain bin first on PATH for its linker. GitHub's macos-15 needs neither.
+      - name: Xcode's macOS SDK and linker (the laptop-sweep Mac)
+        # As in coverage.yml's sweep-objc: the swiftly toolchain has no macOS SDK of its own, so on
+        # the laptop the builds take the selected Xcode's (Swift 6.4.4 reads the macOS 27 SDK, which
+        # 6.3.3 could not), with Xcode's toolchain bin first on PATH for its linker. GitHub's
+        # macos-15 needs neither.
         if: runner.environment == 'self-hosted'
         run: |
           XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
           if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
-          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-            if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
-          done
-          echo "::error::No macOS 15 or 26 SDK on the laptop-sweep Mac; Swift 6.3.3 crashes on the macOS 27 SDK. Label the pull request hosted-ci to run on GitHub's Macs."
+          s="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          echo "::error::xcrun finds no macOS SDK on the laptop-sweep Mac. Label the pull request hosted-ci to run on GitHub's Macs."
           exit 1
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
