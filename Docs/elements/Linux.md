@@ -19,7 +19,14 @@ the runtime knows which one is drawing.
   premultiplied BGRA) and text.
 - Groups: opacity (`cairo_push_group` / `cairo_pop_group_to_source` with `paint_with_alpha`),
   blend modes (`cairo_operator_t`), masks (`cairo_mask`), shadows (an offset mask of the group
-  at 0.6 alpha — an approximation of the blur), filters passed through unchanged.
+  at 0.6 alpha — an approximation of the blur).
+- Filters (2026-12-23): cairo has none, so a filter group's surface is filtered in place when the
+  group ends, through `cairo_surface_map_to_image` (any backend), inside the device box of the
+  group's bounds. A colour matrix runs pixel by pixel over straight components (grayscale,
+  saturation, hue rotation, colour multiply, a canvas's alpha threshold); a Gaussian blur is three
+  box blurs over premultiplied pixels with the widths that fit its sigma, reaching three sigma
+  past the box, and an opaque blur keeps the group's own alpha. Before this a filter group was
+  painted unchanged. The shadow's blur and the backdrop blur are still approximations.
 - Text uses cairo's toy font API (`cairo_select_font_face` with the system family mapped to
   sans-serif, `cairo_show_text`), so glyph shapes and advances are the distribution's; the
   layout comes from the shared `TextLayouter` with `CairoTextEngine` supplying advances from
@@ -29,7 +36,7 @@ the runtime knows which one is drawing.
 - `CairoPainter.image(of:size:scale:background:)` renders a list to an image surface,
   `pixel(of:x:y:)` reads one back, `writePNG` writes a file: the tests paint fixtures' display
   lists and check pixels (`CairoPainterTests`: fills, clips, groups, paths, strokes, gradients,
-  text, blend modes, masks; `CairoTextEngineTests`).
+  text, blend modes, masks, colour matrix and blur filters; `CairoTextEngineTests`).
 
 The system library target `CCairo` asks `pkg-config` for `cairo` (`libcairo2-dev` on Debian,
 `brew install cairo` on macOS, where the painter builds and its tests run too — the macOS CI job
