@@ -160,7 +160,7 @@ public enum DisplayListEncoder {
         let family: String
         switch font.family {
         case "system": family = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif"
-        case "system-rounded": family = "ui-rounded, -apple-system, system-ui, sans-serif"
+        case "system-rounded": family = "ui-rounded, Nunito, -apple-system, system-ui, sans-serif"
         case "system-serif": family = "ui-serif, 'New York', Georgia, serif"
         case "system-monospaced": family = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
         default: family = "'\(font.family)', -apple-system, system-ui, sans-serif"
