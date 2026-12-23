@@ -310,31 +310,26 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
 
     // MARK: Section index
 
-    /// The tops of the sections the index lists, in the index's order.
-    private var indexedSectionTops: [CGFloat] = []
-
-    /// Reports the labelled sections' labels to the list's index and keeps their tops for its
-    /// presses (iOS 26 `sectionIndexLabel`).
+    /// Registers these rows with the list's section index (iOS 26 `sectionIndexLabel`).
     private func updateSectionIndex() {
-        guard let labelsBinding = view.sectionIndexLabels else { indexedSectionTops = []; return }
         view.sectionIndex?.rows = self
-        var labels: [String] = [], tops: [CGFloat] = []
-        for element in elements where element.isSectionStart {
-            guard let label = element.node.layoutValue(for: SectionIndexLabelKey.self) else { continue }
-            labels.append(label.text.resolvedString)
-            tops.append(element.frame.minY)
-        }
-        indexedSectionTops = tops
-        if labelsBinding.wrappedValue != labels { labelsBinding.wrappedValue = labels }
     }
 
-    package func scrollToIndexedSection(_ index: Int) {
-        guard indexedSectionTops.indices.contains(index) else { return }
+    /// Scrolls the entry's section to the top of the viewport: by its place when it has been
+    /// made, else by its `ForEach` identity, which a lazy list makes it from.
+    package func scrollToIndexedSection(_ entry: _SectionIndexEntry) {
         var ancestor = parent
         while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }
         guard let viewport = ancestor, let scrollable = viewport as? _Scrollable else { return }
-        let delta = frameInRoot.minY + indexedSectionTops[index] - viewport.frameInRoot.minY
-        _ = scrollable.scroll(by: CGSize(width: 0, height: delta))
+        let made = elements.first { element in
+            element.isSectionStart && element.node.layoutValue(for: SectionIndexLabelKey.self)?.text.resolvedString == entry.label
+        }
+        if let made {
+            let delta = frameInRoot.minY + made.frame.minY - viewport.frameInRoot.minY
+            _ = scrollable.scroll(by: CGSize(width: 0, height: delta))
+        } else if let id = entry.id, let target = viewport as? _ScrollTarget {
+            _ = target.scrollTo(id: id, anchor: .top)
+        }
     }
 
     override package var paintedChildren: [ViewNode] { elements.map(\.node) }
