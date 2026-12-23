@@ -513,15 +513,19 @@ private func removingDuplicates<P: Publisher>(_ upstream: P, by isDuplicate: @es
         }
         acquired.wait()
         #expect(!lock.tryLock())
+        let secondOut = DispatchSemaphore(value: 0)
         DispatchQueue.global().async {
             lock.lock()
             secondIn.signal()
             lock.unlock()
+            secondOut.signal()
         }
         #expect(secondIn.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
         release.signal()
         #expect(secondIn.wait(timeout: .now() + .seconds(10)) == .success)
         #expect(firstOut.wait(timeout: .now() + .seconds(10)) == .success)
+        // The second thread signals while it still holds the lock; wait for its unlock.
+        #expect(secondOut.wait(timeout: .now() + .seconds(10)) == .success)
         #expect(lock.tryLock())
         lock.unlock()
     }
