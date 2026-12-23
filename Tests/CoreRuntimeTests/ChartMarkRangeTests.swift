@@ -73,5 +73,30 @@ import Charts
         .chartYAxis { AxisMarks().compositingLayer { $0.blur(radius: 1) } })
         #expect(layered.count == 2 * plain.count)
     }
+
+    @Test func areaBandsOfBothOrientationsShareAChart() {
+        // Rows across x and columns up y each keep a filled band, whichever is declared first (#947).
+        func mixed(rowsFirst: Bool) -> [CGRect] {
+            fills(Chart {
+                if rowsFirst {
+                    AreaMark(xStart: .value("Low", 1), xEnd: .value("High", 3), y: .value("Row", 1)).foregroundStyle(.red)
+                    AreaMark(xStart: .value("Low", 2), xEnd: .value("High", 4), y: .value("Row", 2)).foregroundStyle(.red)
+                }
+                AreaMark(x: .value("Column", 3), yStart: .value("Low", 3), yEnd: .value("High", 5)).foregroundStyle(.blue)
+                AreaMark(x: .value("Column", 4), yStart: .value("Low", 4), yEnd: .value("High", 6)).foregroundStyle(.blue)
+                if !rowsFirst {
+                    AreaMark(xStart: .value("Low", 1), xEnd: .value("High", 3), y: .value("Row", 1)).foregroundStyle(.red)
+                    AreaMark(xStart: .value("Low", 2), xEnd: .value("High", 4), y: .value("Row", 2)).foregroundStyle(.red)
+                }
+            })
+        }
+        let rowsFirst = mixed(rowsFirst: true), columnsFirst = mixed(rowsFirst: false)
+        #expect(rowsFirst.count == 2 && columnsFirst.count == 2)
+        #expect(rowsFirst.allSatisfy { $0.width > 0 && $0.height > 0 })
+        let a = rowsFirst.sorted { $0.minX < $1.minX }, b = columnsFirst.sorted { $0.minX < $1.minX }
+        for (p, q) in zip(a, b) {
+            #expect(close(p.minX, q.minX) && close(p.minY, q.minY) && close(p.width, q.width) && close(p.height, q.height))
+        }
+    }
 }
 #endif
