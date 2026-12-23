@@ -133,7 +133,8 @@ group's box takes in the halo of the blurs and shadows inside it (three sigma): 
 a group within its box, so the cut of a blurred shape left an uncut rim in the browser until the
 box grew (1.67 % of this fixture). Tier A exact; Tier C 0.30 %; Tier B in Chromium 0.36 % with
 the Canvas2D and the WebGL painter (an ellipse's antialiased edge comes out stepped where
-SwiftUI's stays smooth, and SwiftUI's cut through a dithered fade is ragged by a pixel).
+SwiftUI's stays smooth, and SwiftUI's cut through a dithered fade is ragged by a pixel). The
+Cairo painter leaves filter groups as they are, so under GTK the threshold does not cut yet.
 
 ## Not yet covered
 
