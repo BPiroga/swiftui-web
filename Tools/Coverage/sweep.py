@@ -41,7 +41,7 @@ OURS = {
     "Network", "Photos", "PhotosUI", "AuthenticationServices", "CoreMotion", "ActivityKit", "BackgroundTasks", "TipKit", "Symbols", "Compression", "zlib", "Translation", "_Translation_SwiftUI", "JavaScriptCore",
     "CoreText", "QuartzCore", "CloudKit", "Accelerate", "PDFKit", "CoreSpotlight", "NaturalLanguage", "QuickLook", "LinkPresentation", "WeatherKit", "MediaPlayer", "CoreTelephony", "WatchConnectivity", "PencilKit", "GameKit", "HealthKit", "SQLite3", "XCTest", "simd",
     "FoundationModels", "CoreTransferable",
-    "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal",
+    "SceneKit", "SpriteKit", "ARKit", "dnssd", "Vision", "Metal", "MetalKit",
 } | SDK_ONLY
 # `Builtin` is the compiler's own module (swift-collections imports it with the BuiltinModule
 # feature). `XCTest` is the shadow's (Packages/Shadows): the wasm SDK's own can't be read beside
@@ -1855,6 +1855,7 @@ WEB_PRODUCTS = [
     ("CoreText", "Shadows"),
     ("QuartzCore", "Shadows"),
     ("Metal", "Shadows"),
+    ("MetalKit", "Shadows"),
     ("Accelerate", "Shadows"),
     ("simd", "Shadows"),
     ("FoundationModels", "SwiftUIWeb"),
