@@ -146,7 +146,9 @@ extension VectorizedChartContent {
         let label = value.label
         return _vectorized { element, record in
             record.seriesLabel = label
-            record.series = value.plottable(element).plotValue.label
+            let plotted = value.plottable(element).plotValue
+            record.series = plotted.label
+            record.seriesValue = plotted
         }
     }
 

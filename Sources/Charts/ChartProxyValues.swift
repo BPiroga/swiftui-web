@@ -63,9 +63,11 @@ extension ChartProxy {
         }
     }
 
-    /// A series name back as a value of the type asked for (a string, or the number it shows).
-    private static func seriesValue<P: Plottable>(_ name: String, as type: P.Type) -> P? {
-        _plottable(type, from: .category(name)) ?? Double(name).flatMap { _plottable(type, from: .number($0)) }
+    /// A series name back as a value of the type asked for: the value it was plotted from (a date
+    /// stays a date), else the string, or the number it shows.
+    private func seriesValue<P: Plottable>(_ name: String, as type: P.Type) -> P? {
+        if let plotted = model.seriesValues[name], let value = _plottable(type, from: plotted) { return value }
+        return _plottable(type, from: .category(name)) ?? Double(name).flatMap { _plottable(type, from: .number($0)) }
     }
 
     /// The colour the chart gave a series value.
@@ -76,7 +78,7 @@ extension ChartProxy {
 
     /// The series values that have colours, in the legend's order.
     public func foregroundStyleDomain<P: Plottable>(dataType: P.Type = P.self) -> [P] {
-        model.series.compactMap { Self.seriesValue($0.name, as: dataType) }
+        model.series.compactMap { seriesValue($0.name, as: dataType) }
     }
 
     /// The symbol the symbol scale gave a series value.
@@ -87,7 +89,7 @@ extension ChartProxy {
 
     /// The series values the symbol scale names, in the legend's order.
     public func symbolDomain<P: Plottable>(dataType: P.Type = P.self) -> [P] {
-        model.series.filter { model.symbolsBySeries[$0.name] != nil }.compactMap { Self.seriesValue($0.name, as: dataType) }
+        model.series.filter { model.symbolsBySeries[$0.name] != nil }.compactMap { seriesValue($0.name, as: dataType) }
     }
 
     /// Line style and symbol size scales are not applied, so there is nothing to report.

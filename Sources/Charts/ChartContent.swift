@@ -45,6 +45,8 @@ public struct _MarkRecord {
     /// The series the mark belongs to (`foregroundStyle(by:)`): the scale's label and the value.
     package var seriesLabel: String?
     package var series: String?
+    /// The series value as plotted, so a date or number comes back as one from the proxy.
+    package var seriesValue: _PlotValue?
     /// `position(by:)`: the value marks are dodged by within a band.
     package var dodge: String?
     package var style: AnyShapeStyle?
@@ -454,8 +456,8 @@ extension ChartContent {
     /// legend entry.
     public func foregroundStyle<D: Plottable>(by value: PlottableValue<D>) -> some ChartContent {
         let label = value.label
-        let series = value.plotValue.label
-        return _modified { $0.seriesLabel = label; $0.series = series }
+        let plotted = value.plotValue, series = plotted.label
+        return _modified { $0.seriesLabel = label; $0.series = series; $0.seriesValue = plotted }
     }
 
     /// Colours the mark with a style (a colour, a gradient, a material).

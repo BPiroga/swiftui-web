@@ -1,5 +1,6 @@
 // ChartProxy (charts/proxy): the span a value covers, the scales' domains, the colour and
 // symbol each series got, and angles around the plot's centre.
+import Foundation
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -63,6 +64,23 @@ import Charts
         let shaped = try #require(capture(points.chartSymbolScale(["Online": BasicChartSymbolShape.square])))
         #expect(shaped.symbol(for: "Online")?._symbol == .square)
         #expect(shaped.symbolDomain(dataType: String.self) == ["Online"])
+    }
+
+    @Test func dateSeriesComeBackAsDates() throws {
+        // Series encoded by a date list those dates in the typed domain, matching their colours (#943).
+        let first = Date(timeIntervalSinceReferenceDate: 0), second = Date(timeIntervalSinceReferenceDate: 86_400 * 31)
+        let proxy = try #require(capture(Chart {
+            PointMark(x: .value("Day", 1), y: .value("Sales", 10)).foregroundStyle(by: .value("Series date", first))
+            PointMark(x: .value("Day", 2), y: .value("Sales", 20)).foregroundStyle(by: .value("Series date", second))
+        }))
+        let domain = proxy.foregroundStyleDomain(dataType: Date.self)
+        #expect(domain == [first, second])
+        #expect(proxy.foregroundStyle(for: first) != nil && proxy.foregroundStyle(for: second) != nil)
+        // A number series still comes back as a number, and strings as strings.
+        let counted = try #require(capture(Chart {
+            PointMark(x: .value("Day", 1), y: .value("Sales", 10)).foregroundStyle(by: .value("Size", 3))
+        }))
+        #expect(counted.foregroundStyleDomain(dataType: Int.self) == [3])
     }
 
     @Test func anglesRunClockwiseFromTwelveOClock() throws {
