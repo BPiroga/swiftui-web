@@ -1027,7 +1027,7 @@
         {
           "api": "background / overlay",
           "status": "partial",
-          "notes": "View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier)",
+          "notes": "View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
           "fixtures": [
             "paint/background-overlay"
           ]
