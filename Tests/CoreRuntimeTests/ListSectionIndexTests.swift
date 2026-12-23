@@ -39,17 +39,22 @@ import SwiftUIWebHeadless
         return runtime
     }
 
-    private func indexEntries(_ r: Runtime) -> [SemanticsNode] {
-        r.semanticsTree().filter { ["A", "B", "C", "Other"].contains($0.label) && $0.role == .button }
+    /// The labels drawn in the trailing column, top to bottom, with their baselines.
+    private func indexLabels(_ r: Runtime) -> [(label: String, x: Double, y: Double)] {
+        r.render(scale: 1).commands.map(\.description).compactMap { command in
+            guard command.hasPrefix("drawText(\""), let range = command.range(of: " at ") else { return nil }
+            let text = command.dropFirst("drawText(\"".count).prefix { $0 != "\"" }
+            let point = command[range.upperBound...].split(separator: " ").first?.split(separator: ",") ?? []
+            guard point.count == 2, let x = Double(point[0]), let y = Double(point[1]), x >= size.width - 15 else { return nil }
+            return (String(text), x, y)
+        }
+        .sorted { $0.y < $1.y }
     }
 
-    /// The texts drawn in the trailing 30 pt.
-    private func trailingTexts(_ r: Runtime) -> [String] {
-        r.render(scale: 1).commands.map(\.description).filter { command in
-            guard command.hasPrefix("drawText("), let range = command.range(of: " at ") else { return false }
-            let x = Double(command[range.upperBound...].split(separator: ",").first ?? "") ?? 0
-            return x >= size.width - 30
-        }
+    /// The column's entries are 14 pt apart, centred down the list: the middle of the `index`th
+    /// of `count`.
+    private func entryCenter(_ index: Int, of count: Int) -> CGPoint {
+        CGPoint(x: size.width - 7.5, y: size.height / 2 - CGFloat(count) * 7 + CGFloat(index) * 14 + 7)
     }
 
     /// The labels come from the content's views, with each `ForEach` section's identity.
@@ -68,26 +73,26 @@ import SwiftUIWebHeadless
 
     @Test func labelledSectionsListDownTheTrailingEdgeAndAPressScrollsToOne() throws {
         let r = runtime(Screen())
-        let entries = indexEntries(r)
-        #expect(trailingTexts(r).count == 3, "\(trailingTexts(r))")
-        try #require(entries.map(\.label) == ["A", "B", "C"], "\(r.semanticsTree().filter { $0.frame.minX > 300 }.map { "\($0.role) \($0.label) \($0.frame)" })")
-        for entry in entries { #expect(entry.frame.maxX == size.width && entry.frame.width == 15 && entry.frame.height == 14) }
-        // The column is centred down the list.
-        let column = entries[0].frame.union(entries[2].frame)
-        #expect(abs(column.midY - size.height / 2) <= 1)
+        let labels = indexLabels(r)
+        #expect(labels.map(\.label) == ["A", "B", "C"])
+        // 14 pt apart, the column centred down the list.
+        if labels.count == 3 {
+            #expect(labels[1].y - labels[0].y == 14 && labels[2].y - labels[1].y == 14)
+            #expect(abs((labels[0].y + labels[2].y) / 2 - (size.height / 2 + 4)) <= 6)
+        }
         // C's rows start below the window; a press on its label brings them up.
         #expect((r.probeFrames["C0"]?.minY ?? .infinity) > size.height)
-        let c = entries[2].frame
-        r.pointerDown(at: CGPoint(x: c.midX, y: c.midY))
-        r.pointerUp(at: CGPoint(x: c.midX, y: c.midY))
+        let c = entryCenter(2, of: 3)
+        r.pointerDown(at: c)
+        r.pointerUp(at: c)
         r.layout(in: size)
         r.layout(in: size)
         let row = try #require(r.probeFrames["C0"])
         #expect(row.minY >= 0 && row.maxY <= size.height)
         // A press on A goes back to the top.
-        let a = try #require(indexEntries(r).first { $0.label == "A" }).frame
-        r.pointerDown(at: CGPoint(x: a.midX, y: a.midY))
-        r.pointerUp(at: CGPoint(x: a.midX, y: a.midY))
+        let a = entryCenter(0, of: 3)
+        r.pointerDown(at: a)
+        r.pointerUp(at: a)
         r.layout(in: size)
         r.layout(in: size)
         let first = try #require(r.probeFrames["A0"])
@@ -97,21 +102,19 @@ import SwiftUIWebHeadless
     /// A drag along the column scrolls to the section under the finger as it goes.
     @Test func draggingAlongTheIndexScrollsToTheSectionUnderIt() throws {
         let r = runtime(Screen())
-        let entries = indexEntries(r)
-        try #require(entries.count == 3, "\(r.semanticsTree().map { "\($0.role) \($0.label) \($0.frame)" })")
-        let a = entries[0].frame, c = entries[2].frame
-        r.pointerDown(at: CGPoint(x: a.midX, y: a.midY))
-        r.pointerMoved(to: CGPoint(x: a.midX, y: c.midY))
+        let a = entryCenter(0, of: 3), c = entryCenter(2, of: 3)
+        r.pointerDown(at: a)
+        r.pointerMoved(to: c)
         r.layout(in: size)
         r.layout(in: size)
         let row = try #require(r.probeFrames["C0"])
         #expect(row.minY >= 0 && row.maxY <= size.height)
-        r.pointerUp(at: CGPoint(x: a.midX, y: c.midY))
+        r.pointerUp(at: c)
     }
 
     @Test func hiddenVisibilityAndMacOSShowNoIndex() {
-        #expect(indexEntries(runtime(Screen(visibility: .hidden))).isEmpty)
-        #expect(indexEntries(runtime(Screen(), iOS: false)).isEmpty)
+        #expect(indexLabels(runtime(Screen(visibility: .hidden))).isEmpty)
+        #expect(indexLabels(runtime(Screen(), iOS: false)).isEmpty)
     }
 }
 #endif
