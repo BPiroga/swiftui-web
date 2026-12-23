@@ -1,0 +1,33 @@
+{
+  "fixture" : "ios\/list\/section-index-crowded",
+  "frames" : {
+    "list" : {
+      "height" : 300,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "rowA" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 50.75
+    },
+    "rowB" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 141.75
+    },
+    "rowC" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 232.75
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

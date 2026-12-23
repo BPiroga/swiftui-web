@@ -133,6 +133,26 @@ circular spinner until the action returns. The spinner's growth is not measured.
 Every row is laid out (no laziness: `pf-perf`). `listRowHoverEffect` and
 `listRowHoverEffectDisabled` are accepted without effect (an iPadOS pointer look).
 
+## Section index (iPhone SE simulator, iOS 27.0, `ios/list/section-index*`, 2026-12-23)
+
+`sectionIndexLabel(_:)` on two or more sections puts their labels down the list's trailing edge;
+`listSectionIndexVisibility(.hidden)` removes them, and one labelled section alone shows no index
+(`ios/list/section-index-partial`). The index takes no room: rows keep their frames
+(`ios/list/section-index` and `section-index-hidden` have the same frames).
+
+| Constant | Value | Fixture |
+|---|---|---|
+| Label | 11 pt semibold in the tint (cap height 8), centred in a 15 pt column at the trailing edge (ink centred on x = 312.5 of 320) and clipped to it | `section-index`, `section-index-plain` |
+| Entry | 14 pt a label, the cap 3 down; the entries centred down the list's frame, below a navigation bar (centre 342.5 in a list from 116.5 to 568) | `section-index`, `section-index-nav` |
+| Capacity | a list holds ⌊height / 13.8⌋ entries (26 labels all show from 359 pt and not at 358; 4 from 56, 3 from 42, 2 from 28: between 13.77 and 13.81); the entries are still 14 pt, so a full index can run past the list's ends (26 labels are 364 pt in a 359 pt list) | `section-index-alphabet`, measured at more heights |
+| Thinning | with more labels than entries, an odd number of slots s alternates labels and bullets: the first label, then after each bullet the label one past the whole part of a running sum of (n − 2) / (s − 2), added once a slot in double precision (the sum of 24/7 seven times falls just short of 24, so 26 labels in 9 slots read A • E • L • S • Y), and the last label is added when the slots did not end on it (… Y Z). 26 labels read A • F • P • Z at 100 pt, A • C • E • H • J • M • O • R • T • W • Z at 300 | `section-index-crowded`; `ListSectionIndexTests` holds the twelve measured rows |
+| Bullet | a 6 pt disc in the tint in a 12 pt entry | `section-index-crowded` |
+| No index | a list under 27.6 pt, or one labelled section | `section-index-partial` |
+
+Not modelled: a Q sits 1 pt lower than the other capitals and pushes the labels after it down
+by that point (its tail; `g` and `y` do not). A press or drag on the index cannot be driven in the
+harness, so the scroll it causes follows UITableView's index and is not measured.
+
 ## Not yet covered
 
 Hover highlight, the pinned header's gradient shadow, the focused selection in dark mode and

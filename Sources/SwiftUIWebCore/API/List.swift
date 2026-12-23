@@ -74,8 +74,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         }
         .background(rowsOnly ? Color.clear : profile.background)
         .overlay(alignment: .top) { _ListPinnedHeader(header: pinnedHeader, profile: profile) }
-        .overlay(alignment: .trailing) {
-            if !indexEntries.isEmpty { _ListSectionIndex(entries: indexEntries, link: sectionIndex) }
+        .overlay {
+            if indexEntries.count > 1 { _ListSectionIndex(entries: indexEntries, link: sectionIndex) }
         }
         .border(profile.borderColor ?? Color.clear, width: profile.borderColor == nil ? 0 : PlatformMetrics.listBorderWidth)
     }
@@ -607,31 +607,97 @@ extension Group: _SectionIndexEntriesProviding {
     package func _sectionIndexEntries(id: AnyHashable?) -> [_SectionIndexEntry] { _sectionIndexEntriesOf(content, id: id) }
 }
 
+/// One slot of a section index: a section's label, or the bullet that stands for the labels
+/// left out between two of them.
+package enum _SectionIndexSlot: Equatable {
+    case title(Int)
+    case bullet
+}
+
+/// The slots iOS shows for `count` labels down a list `height` tall, measured on the iOS 27
+/// simulator (`ios/list/section-index*`, Docs/elements/List.md "Section index"). A list holds
+/// ⌊height / 13.8⌋ entries; with fewer than two entries or labels there is no index. When the
+/// labels fit, all show. Otherwise an odd number of slots alternates labels and bullets: the
+/// label after each bullet is one past the whole part of a running sum of (count − 2) /
+/// (slots − 2), added once per slot in double precision (so 26 labels in 9 slots read
+/// A • E • L • S • Y), and the last label is added when the slots did not end on it.
+package func _sectionIndexSlots(count: Int, height: CGFloat) -> [_SectionIndexSlot] {
+    let capacity = Int((height / _ListSectionIndex.entryCapacity).rounded(.down))
+    guard count >= 2, capacity >= 2 else { return [] }
+    if count <= capacity { return (0..<count).map { .title($0) } }
+    let slots = capacity % 2 == 1 ? capacity : capacity - 1
+    var result: [_SectionIndexSlot] = [.title(0)]
+    var last = 0
+    let step = slots > 2 ? Double(count - 2) / Double(slots - 2) : 0
+    var sum = 0.0
+    for slot in 1..<max(1, slots) {
+        if slot % 2 == 1 {
+            result.append(.bullet)
+        } else {
+            last = min(count - 1, Int(sum.rounded(.down)) + 1)
+            result.append(.title(last))
+        }
+        sum += step
+    }
+    if last != count - 1 { result.append(.title(count - 1)) }
+    return result
+}
+
 /// iOS 26's section index: the sections' labels down the list's trailing edge in the tint, each
 /// a target that scrolls the list to its section, and a drag along the column scrolls to the
-/// section under the finger as it moves. The geometry (11 pt semibold labels in a 15 pt column,
-/// 14 pt apart, centred down the list) follows UITableView's index, unmeasured.
+/// section under the finger as it moves. Measured on the iOS 27 simulator
+/// (`ios/list/section-index*`): 11 pt semibold labels in 14 pt entries, centred in a 15 pt
+/// column at the trailing edge and clipped to it; the entries centred down the list, running
+/// past its ends when it is short; a list too short for every label thins them out with 6 pt
+/// bullets in 12 pt entries (`_sectionIndexSlots`). One label alone shows no index.
 struct _ListSectionIndex: View {
     let entries: [_SectionIndexEntry]
     let link: _SectionIndexLink
-    private static let entryHeight: CGFloat = 14
+    nonisolated static let entryHeight: CGFloat = 14
+    nonisolated static let bulletHeight: CGFloat = 12
+    nonisolated static let bulletDiameter: CGFloat = 6
+    nonisolated static let columnWidth: CGFloat = 15
+    /// A list holds ⌊height / 13.8⌋ entries: 26 labels all show from 359 pt, 4 from 56, 3
+    /// from 42 and 2 from 28 (the measured bound is 13.77 to 13.81).
+    nonisolated static let entryCapacity: CGFloat = 13.8
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(entries.enumerated()), id: \.offset) { entry in
-                Text(verbatim: entry.element.label)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .lineLimit(1)
-                    .frame(width: 15, height: Self.entryHeight)
-                    .contentShape(Rectangle())
-                    .onTapGesture { link.rows?.scrollToIndexedSection(entry.element) }
+        GeometryReader { geometry in
+            let slots = _sectionIndexSlots(count: entries.count, height: geometry.size.height)
+            let heights = slots.map { $0 == .bullet ? Self.bulletHeight : Self.entryHeight }
+            let total = heights.reduce(0, +)
+            VStack(spacing: 0) {
+                ForEach(Array(slots.enumerated()), id: \.offset) { slot in
+                    switch slot.element {
+                    case .title(let index):
+                        Text(verbatim: entries[index].label)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .frame(width: Self.columnWidth, height: Self.entryHeight)
+                            .clipped()
+                            .contentShape(Rectangle())
+                            .onTapGesture { link.rows?.scrollToIndexedSection(entries[index]) }
+                    case .bullet:
+                        Circle().fill(Color.accentColor)
+                            .frame(width: Self.bulletDiameter, height: Self.bulletDiameter)
+                            .frame(width: Self.columnWidth, height: Self.bulletHeight)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { drag in
+                guard !slots.isEmpty else { return }
+                // The finger's place down the column picks among every label, shown or not
+                // (unmeasured: the harness cannot touch the index).
+                let fraction = total > 0 ? drag.location.y / total : 0
+                let index = Int((fraction * CGFloat(entries.count)).rounded(.down))
+                link.rows?.scrollToIndexedSection(entries[min(max(0, index), entries.count - 1)])
+            })
+            .frame(width: Self.columnWidth, height: total)
+            .position(x: geometry.size.width - Self.columnWidth / 2, y: geometry.size.height / 2)
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { drag in
-            let index = Int((drag.location.y / Self.entryHeight).rounded(.down))
-            link.rows?.scrollToIndexedSection(entries[min(max(0, index), entries.count - 1)])
-        })
     }
 }
 

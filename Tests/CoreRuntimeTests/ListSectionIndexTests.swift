@@ -114,6 +114,80 @@ import SwiftUIWebHeadless
         r.pointerUp(at: c)
     }
 
+    /// The labels a list too short for all of them shows, as the iOS 27 simulator drew them
+    /// (26 or more one-letter sections in lists of these heights; "." is a bullet).
+    @Test func aShortListThinsItsLabelsAsMeasured() {
+        func shown(_ count: Int, _ height: CGFloat) -> String {
+            _sectionIndexSlots(count: count, height: height).map { slot in
+                switch slot {
+                case .bullet: return "."
+                case .title(let index): return String(UnicodeScalar(UInt8(65 + index % 26)))
+                }
+            }.joined()
+        }
+        let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        #expect(shown(26, 100) == "A.F.P.Z")
+        #expect(shown(26, 140) == "A.E.L.S.YZ")
+        #expect(shown(26, 180) == "A.D.H.L.Q.U.YZ")
+        #expect(shown(26, 220) == "A.C.G.K.N.R.V.Z")
+        #expect(shown(26, 260) == "A.C.F.J.M.P.S.V.Z")
+        #expect(shown(26, 300) == "A.C.E.H.J.M.O.R.T.W.Z")   // ios/list/section-index-crowded
+        #expect(shown(26, 340) == "A.C.E.G.I.L.N.P.S.U.W.YZ")
+        #expect(shown(26, 358) == "A.C.E.G.I.K.M.O.Q.S.U.W.Z")
+        #expect(shown(22, 300) == "A.C.E.G.I.K.M.O.Q.S.V")
+        #expect(shown(23, 300) == "A.C.E.G.I.K.N.P.R.T.VW")
+        #expect(shown(24, 300) == "A.C.E.G.J.L.N.Q.S.U.X")
+        #expect(shown(60, 667) == "A.C.E.H.K.M.P.R.U.W.Z.C.E.H.J.M.O.R.U.W.Z.B.E.H")
+        #expect(shown(5, 60) == "A.E")
+        #expect(shown(4, 55) == "A.D")
+        #expect(shown(3, 41) == "AC")
+        #expect(shown(26, 30) == "AZ")
+        // Every label shows once the list holds them: 13.8 pt a label.
+        #expect(shown(26, 359) == alphabet)
+        #expect(shown(26, 568) == alphabet)   // ios/list/section-index-alphabet
+        #expect(shown(21, 300) == String(alphabet.prefix(21)))
+        #expect(shown(4, 56) == "ABCD")
+        #expect(shown(3, 42) == "ABC")
+        #expect(shown(2, 28) == "AB")
+        // No index in a list too short for two entries, or for one label alone
+        // (ios/list/section-index-partial).
+        #expect(shown(2, 27) == "")
+        #expect(shown(26, 20) == "")
+        #expect(shown(1, 568) == "")
+    }
+
+    /// ios/list/section-index-crowded: labels are 14 pt entries and bullets 12 pt ones, the
+    /// column centred down the list.
+    @Test func bulletsStandBetweenThinnedLabels() {
+        let crowded = CGSize(width: 320, height: 300)
+        var environment = EnvironmentValues()
+        environment.platformProfile = .iOS
+        let r = Runtime(environment: environment)
+        r.textEngine = IOSToolbarEnvironmentTests.ProportionalTextEngine()
+        r.mount(List {
+            ForEach(Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init), id: \.self) { letter in
+                Section { Text("Row") }.sectionIndexLabel(letter)
+            }
+        })
+        r.layout(in: crowded)
+        r.layout(in: crowded)
+        let commands = r.render(scale: 1).commands.map(\.description)
+        let labels = commands.compactMap { command -> (String, Double)? in
+            guard command.hasPrefix("drawText(\""), let range = command.range(of: " at ") else { return nil }
+            let text = String(command.dropFirst("drawText(\"".count).prefix { $0 != "\"" })
+            let point = command[range.upperBound...].split(separator: " ").first?.split(separator: ",") ?? []
+            guard point.count == 2, let x = Double(point[0]), let y = Double(point[1]), x >= 305 else { return nil }
+            return (text, y)
+        }.sorted { $0.1 < $1.1 }
+        #expect(labels.map(\.0) == ["A", "C", "E", "H", "J", "M", "O", "R", "T", "W", "Z"])
+        // A label and the bullet after it take 26 pt; eleven labels and ten bullets are 274 pt,
+        // 13 from the top of a 300 pt list.
+        for (previous, next) in zip(labels, labels.dropFirst()) { #expect(abs(next.1 - previous.1 - 26) < 1e-9) }
+        let targets = r.semanticsTree().filter { $0.role == .button && $0.frame.minX >= 305 }.map(\.frame).sorted { $0.minY < $1.minY }
+        #expect(targets.first == CGRect(x: 305, y: 13, width: 15, height: 14))
+        #expect(targets.last == CGRect(x: 305, y: 273, width: 15, height: 14))
+    }
+
     @Test func hiddenVisibilityAndMacOSShowNoIndex() {
         #expect(indexLabels(runtime(Screen(visibility: .hidden))).isEmpty)
         #expect(indexLabels(runtime(Screen(), iOS: false)).isEmpty)

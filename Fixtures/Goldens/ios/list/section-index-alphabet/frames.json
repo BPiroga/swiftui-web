@@ -1,0 +1,51 @@
+{
+  "fixture" : "ios\/list\/section-index-alphabet",
+  "frames" : {
+    "list" : {
+      "height" : 568,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    },
+    "rowA" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 50.75
+    },
+    "rowB" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 141.75
+    },
+    "rowC" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 232.75
+    },
+    "rowD" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 323.75
+    },
+    "rowE" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 414.75
+    },
+    "rowF" : {
+      "height" : 24.5,
+      "width" : 32.5,
+      "x" : 32,
+      "y" : 505.75
+    }
+  },
+  "size" : {
+    "height" : 568,
+    "width" : 320
+  }
+}

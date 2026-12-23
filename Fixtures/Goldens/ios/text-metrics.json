@@ -13878,6 +13878,162 @@
       "lastBaseline" : 10.5,
       "width" : 61.5
     },
+    "system:11:600:default||A" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||B" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||C" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8.5
+    },
+    "system:11:600:default||D" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8.5
+    },
+    "system:11:600:default||E" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7
+    },
+    "system:11:600:default||F" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7
+    },
+    "system:11:600:default||G" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8.5
+    },
+    "system:11:600:default||H" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 9
+    },
+    "system:11:600:default||I" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 3.5
+    },
+    "system:11:600:default||J" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 6.5
+    },
+    "system:11:600:default||K" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||L" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 6.5
+    },
+    "system:11:600:default||M" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 10
+    },
+    "system:11:600:default||N" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8.5
+    },
+    "system:11:600:default||O" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 9
+    },
+    "system:11:600:default||P" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7.5
+    },
+    "system:11:600:default||Q" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 9
+    },
+    "system:11:600:default||R" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||S" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7.5
+    },
+    "system:11:600:default||T" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7.5
+    },
+    "system:11:600:default||U" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8.5
+    },
+    "system:11:600:default||V" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||W" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 11
+    },
+    "system:11:600:default||X" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||Y" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 8
+    },
+    "system:11:600:default||Z" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 7.5
+    },
     "system:11:600:default|0.0|Apple" : {
       "firstBaseline" : 10.5,
       "height" : 66,
@@ -13930,6 +14086,162 @@
       "firstBaseline" : 10.5,
       "height" : 131.5,
       "lastBaseline" : 129,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|A" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|B" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|C" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|D" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|E" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|F" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|G" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|H" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|I" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|J" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|K" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|L" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|M" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|N" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|O" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|P" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|Q" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|R" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|S" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|T" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|U" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|V" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|W" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|X" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|Y" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
+      "width" : 0
+    },
+    "system:11:600:default|0.0|Z" : {
+      "firstBaseline" : 10.5,
+      "height" : 13.5,
+      "lastBaseline" : 10.5,
       "width" : 0
     },
     "system:11:700:default||Color" : {
@@ -25180,7 +25492,7 @@
     }
   },
   "host" : "iPhoneSimulator 26.0 SwiftUIWeb SE",
-  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12); the rest from the iOS 26.0 run",
+  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12) and the ios\/list\/section-index labels (2026-12-23); the rest from the iOS 26.0 run",
   "macOS" : "26.0.0",
   "platformProfile" : "iOS"
 }
