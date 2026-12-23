@@ -456,7 +456,7 @@ extension ChartContent {
     /// legend entry.
     public func foregroundStyle<D: Plottable>(by value: PlottableValue<D>) -> some ChartContent {
         let label = value.label
-        let plotted = value.plotValue, series = plotted.label
+        let plotted = value.plotValue, series = plotted.seriesName
         return _modified { $0.seriesLabel = label; $0.series = series; $0.seriesValue = plotted }
     }
 
@@ -538,7 +538,7 @@ extension ChartContent {
 
     /// Dodges marks sharing a band by a category (bars side by side instead of stacked).
     public func position<P: Plottable>(by value: PlottableValue<P>, axis: Axis? = nil, span: MarkDimension = .automatic) -> some ChartContent {
-        let dodge = value.plotValue.label
+        let dodge = value.plotValue.seriesName
         return _modified { $0.dodge = dodge }
     }
 

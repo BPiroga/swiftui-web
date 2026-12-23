@@ -72,7 +72,7 @@ extension ChartProxy {
 
     /// The colour the chart gave a series value.
     public func foregroundStyle<P: Plottable>(for value: P) -> AnyShapeStyle? {
-        let name = value.primitivePlottable._plotValue.label
+        let name = value.primitivePlottable._plotValue.seriesName
         return model.series.first { $0.name == name }?.style
     }
 
@@ -83,7 +83,7 @@ extension ChartProxy {
 
     /// The symbol the symbol scale gave a series value.
     public func symbol<P: Plottable>(for value: P) -> AnyChartSymbolShape? {
-        let name = value.primitivePlottable._plotValue.label
+        let name = value.primitivePlottable._plotValue.seriesName
         return model.symbolsBySeries[name].map { AnyChartSymbolShape(BasicChartSymbolShape(_symbol: $0)) }
     }
 
