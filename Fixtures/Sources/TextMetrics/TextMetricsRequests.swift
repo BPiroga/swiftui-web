@@ -910,6 +910,11 @@ extension TextMetricsRequests {
         let wheelStrings = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "AM", "PM"]
             + (1...31).map { "\($0)" } + (2020...2030).map { "\($0)" } + (0...59).map { $0 < 10 ? "0\($0)" : "\($0)" }
         for string in wheelStrings { requests.append(TextMetricRequest(string, .system(size: 23, weight: "regular", design: "default"))) }
+        // button/looks: the macOS control sizes (10, 11 and 13 pt labels).
+        for size in [9.0, 10.0] { requests.append(TextMetricRequest("Mini", .system(size: size, weight: "regular", design: "default"))) }
+        requests.append(TextMetricRequest("Small", .system(size: 11, weight: "regular", design: "default")))
+        for string in ["Regular", "Large", "Extra"] { requests.append(TextMetricRequest(string, defaultFont)) }
+        for string in ["Large", "Extra"] { requests.append(TextMetricRequest(string, .system(size: 15, weight: "regular", design: "default"))) }
         // ios/button/looks: control sizes (mini and small labels are the subheadline) and roles.
         for string in ["Regular", "Extra", "Mini"] { requests.append(TextMetricRequest(string, .style("body"))) }
         for string in ["Mini", "Small"] { requests.append(TextMetricRequest(string, .style("subheadline"))) }

@@ -220,10 +220,11 @@
         {
           "api": "Button",
           "status": "partial",
-          "notes": "bordered (default), borderedProminent, plain exact in layout; borderless approximate (grey label in a window); custom ButtonStyle; press state; no roles/disabled; Tier B (Chromium) within tolerance; PrimitiveButtonStyle (the style owns the interaction; the standard styles are primitive styles, as SwiftUI's are, so BorderedButtonStyle() satisfies some PrimitiveButtonStyle (2026-11-23); Button(configuration) inside one), controlSize bezels (iOS measured: 31 / 38.5 / 54.5 pt capsules; macOS approximate), the destructive role's red label or capsule, the disabled looks (iOS measured; macOS 26.6's 30 % label), the pressed look unverified (2026-10-04)",
+          "notes": "bordered (default), borderedProminent, plain exact in layout; borderless measured (the label black at 128/255); custom ButtonStyle; press state; no roles/disabled; Tier B (Chromium) within tolerance; PrimitiveButtonStyle (the style owns the interaction; the standard styles are primitive styles, as SwiftUI's are, so BorderedButtonStyle() satisfies some PrimitiveButtonStyle (2026-11-23); Button(configuration) inside one), controlSize bezels (iOS measured: 31 / 38.5 / 54.5 pt capsules; macOS measured on 27.0.1, button/looks, 2026-12-23: 13 / 20 / 24 / 28 / 36 pt bezels with 9 / 11 / 13 pt labels, the large and extra large ones capsules), the destructive role (iOS: a red label or capsule; macOS: no change in the harness's window, measured), the disabled looks (both measured), the pressed look unverified (2026-10-04)",
           "fixtures": [
             "button/basic",
-            "button/styles"
+            "button/styles",
+            "button/looks"
           ]
         },
         {

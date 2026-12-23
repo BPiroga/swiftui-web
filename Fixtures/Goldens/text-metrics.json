@@ -546,6 +546,12 @@
       "lastBaseline" : 14,
       "width" : 24.5
     },
+    "style:body:w600||Add" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 25.5
+    },
     "style:body:w600||Alerts content" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -852,6 +858,12 @@
       "lastBaseline" : 14,
       "width" : 35
     },
+    "style:body:w600||Show sheet" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 73.5
+    },
     "style:body:w600||Size" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -919,6 +931,12 @@
       "width" : 0
     },
     "style:body:w600|0.0|Ada" : {
+      "firstBaseline" : 14,
+      "height" : 56.5,
+      "lastBaseline" : 52,
+      "width" : 0
+    },
+    "style:body:w600|0.0|Add" : {
       "firstBaseline" : 14,
       "height" : 56.5,
       "lastBaseline" : 52,
@@ -1228,6 +1246,12 @@
       "firstBaseline" : 14,
       "height" : 94.5,
       "lastBaseline" : 90,
+      "width" : 0
+    },
+    "style:body:w600|0.0|Show sheet" : {
+      "firstBaseline" : 14,
+      "height" : 170.5,
+      "lastBaseline" : 166,
       "width" : 0
     },
     "style:body:w600|0.0|Size" : {
@@ -2340,6 +2364,12 @@
       "lastBaseline" : 14,
       "width" : 21.5
     },
+    "style:body||Daily Scrum" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 72.5
+    },
     "style:body||Date" : {
       "firstBaseline" : 14,
       "height" : 18.5,
@@ -2381,6 +2411,12 @@
       "height" : 18.5,
       "lastBaseline" : 14,
       "width" : 53
+    },
+    "style:body||Dismiss" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 47
     },
     "style:body||Done" : {
       "firstBaseline" : 14,
@@ -3372,6 +3408,12 @@
       "lastBaseline" : 52,
       "width" : 0
     },
+    "style:body|0.0|Daily Scrum" : {
+      "firstBaseline" : 14,
+      "height" : 189.5,
+      "lastBaseline" : 185,
+      "width" : 0
+    },
     "style:body|0.0|Date" : {
       "firstBaseline" : 14,
       "height" : 75.5,
@@ -3412,6 +3454,12 @@
       "firstBaseline" : 14,
       "height" : 151.5,
       "lastBaseline" : 147,
+      "width" : 0
+    },
+    "style:body|0.0|Dismiss" : {
+      "firstBaseline" : 14,
+      "height" : 132.5,
+      "lastBaseline" : 128,
       "width" : 0
     },
     "style:body|0.0|Done" : {
@@ -4199,6 +4247,12 @@
       "height" : 37.5,
       "lastBaseline" : 33,
       "width" : 274.5
+    },
+    "style:body|311.0|Daily Scrum" : {
+      "firstBaseline" : 14,
+      "height" : 18.5,
+      "lastBaseline" : 14,
+      "width" : 72.5
     },
     "style:body|311.0|First" : {
       "firstBaseline" : 14,
@@ -12612,6 +12666,18 @@
       "lastBaseline" : 17,
       "width" : 100.5
     },
+    "system:9:400:default||Mini" : {
+      "firstBaseline" : 9,
+      "height" : 11,
+      "lastBaseline" : 9,
+      "width" : 18.5
+    },
+    "system:9:400:default|0.0|Mini" : {
+      "firstBaseline" : 9,
+      "height" : 44,
+      "lastBaseline" : 42,
+      "width" : 0
+    },
     "system:10:400:default||Apple" : {
       "firstBaseline" : 10,
       "height" : 13,
@@ -12647,6 +12713,12 @@
       "height" : 13,
       "lastBaseline" : 10,
       "width" : 17.5
+    },
+    "system:10:400:default||Mini" : {
+      "firstBaseline" : 10,
+      "height" : 13,
+      "lastBaseline" : 10,
+      "width" : 20
     },
     "system:10:400:default||Star" : {
       "firstBaseline" : 10,
@@ -12694,6 +12766,12 @@
       "firstBaseline" : 10,
       "height" : 39,
       "lastBaseline" : 36,
+      "width" : 0
+    },
+    "system:10:400:default|0.0|Mini" : {
+      "firstBaseline" : 10,
+      "height" : 52,
+      "lastBaseline" : 49,
       "width" : 0
     },
     "system:10:400:default|0.0|Star" : {
@@ -13320,6 +13398,12 @@
       "lastBaseline" : 11,
       "width" : 30.5
     },
+    "system:11:400:default||Small" : {
+      "firstBaseline" : 11,
+      "height" : 14,
+      "lastBaseline" : 11,
+      "width" : 29
+    },
     "system:11:400:default||Star" : {
       "firstBaseline" : 11,
       "height" : 14,
@@ -13642,6 +13726,12 @@
       "firstBaseline" : 11,
       "height" : 56,
       "lastBaseline" : 53,
+      "width" : 0
+    },
+    "system:11:400:default|0.0|Small" : {
+      "firstBaseline" : 11,
+      "height" : 70,
+      "lastBaseline" : 67,
       "width" : 0
     },
     "system:11:400:default|0.0|Star" : {
@@ -15552,6 +15642,12 @@
       "lastBaseline" : 13,
       "width" : 97.5
     },
+    "system:13:400:default||Extra" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 31.5
+    },
     "system:13:400:default||F" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -16385,6 +16481,12 @@
       "height" : 16,
       "lastBaseline" : 13,
       "width" : 84.5
+    },
+    "system:13:400:default||Regular" : {
+      "firstBaseline" : 13,
+      "height" : 16,
+      "lastBaseline" : 13,
+      "width" : 46.5
     },
     "system:13:400:default||Rest" : {
       "firstBaseline" : 13,
@@ -18024,6 +18126,12 @@
       "lastBaseline" : 221,
       "width" : 0
     },
+    "system:13:400:default|0.0|Extra" : {
+      "firstBaseline" : 13,
+      "height" : 80,
+      "lastBaseline" : 77,
+      "width" : 0
+    },
     "system:13:400:default|0.0|F" : {
       "firstBaseline" : 13,
       "height" : 16,
@@ -18856,6 +18964,12 @@
       "firstBaseline" : 13,
       "height" : 192,
       "lastBaseline" : 189,
+      "width" : 0
+    },
+    "system:13:400:default|0.0|Regular" : {
+      "firstBaseline" : 13,
+      "height" : 112,
+      "lastBaseline" : 109,
       "width" : 0
     },
     "system:13:400:default|0.0|Rest" : {
@@ -21018,11 +21132,23 @@
       "lastBaseline" : 15,
       "width" : 17
     },
+    "system:15:400:default||Extra" : {
+      "firstBaseline" : 15,
+      "height" : 19,
+      "lastBaseline" : 15,
+      "width" : 35.5
+    },
     "system:15:400:default||Fresh" : {
       "firstBaseline" : 15,
       "height" : 19,
       "lastBaseline" : 15,
       "width" : 38.5
+    },
+    "system:15:400:default||Large" : {
+      "firstBaseline" : 15,
+      "height" : 19,
+      "lastBaseline" : 15,
+      "width" : 39
     },
     "system:15:400:default||Red" : {
       "firstBaseline" : 15,
@@ -21042,7 +21168,19 @@
       "lastBaseline" : 53,
       "width" : 0
     },
+    "system:15:400:default|0.0|Extra" : {
+      "firstBaseline" : 15,
+      "height" : 95,
+      "lastBaseline" : 91,
+      "width" : 0
+    },
     "system:15:400:default|0.0|Fresh" : {
+      "firstBaseline" : 15,
+      "height" : 95,
+      "lastBaseline" : 91,
+      "width" : 0
+    },
+    "system:15:400:default|0.0|Large" : {
       "firstBaseline" : 15,
       "height" : 95,
       "lastBaseline" : 91,
@@ -24521,6 +24659,20 @@
       "underlineThickness" : 1.6650348901748657,
       "unroundedLineHeight" : 21.666666666666671,
       "xHeight" : 8.15185546875
+    },
+    "system:9:400:default" : {
+      "capHeight" : 6.34130859375,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 11,
+      "linePitch" : 11,
+      "spacingAbove" : 3.3984375,
+      "spacingBelow" : 5.75830078125,
+      "textToText" : 0,
+      "underlinePosition" : -1.3623046875,
+      "underlineThickness" : 0.52734375,
+      "unroundedLineHeight" : 11,
+      "xHeight" : 4.7373046875
     },
     "system:10:400:default" : {
       "capHeight" : 7.0458984375,

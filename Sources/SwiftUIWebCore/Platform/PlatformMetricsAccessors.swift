@@ -29,6 +29,9 @@ extension PlatformMetrics {
     package static var buttonPlainDisabledAlpha: Double { current.buttonPlainDisabledAlpha }
     package static var buttonDisabledFillAlpha: Double { current.buttonDisabledFillAlpha }
     package static var buttonProminentDisabledUsesPlainFill: Bool { current.buttonProminentDisabledUsesPlainFill }
+    package static var buttonProminentDisabledFillAlpha: Double { current.buttonProminentDisabledFillAlpha }
+    package static var buttonProminentDisabledKeepsTint: Bool { current.buttonProminentDisabledKeepsTint }
+    package static var buttonBorderlessLabel: Color { current.buttonBorderlessLabel }
     package static var buttonDestructiveTintsLabel: Bool { current.buttonDestructiveTintsLabel }
     package static var checkboxSize: CGFloat { current.checkboxSize }
     package static var checkboxBaseline: CGFloat { current.checkboxBaseline }

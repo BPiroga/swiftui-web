@@ -1,0 +1,105 @@
+{
+  "fixture" : "button\/looks",
+  "frames" : {
+    "destructiveBordered" : {
+      "height" : 24,
+      "width" : 63.5,
+      "x" : 2,
+      "y" : 124
+    },
+    "destructiveBorderless" : {
+      "height" : 16,
+      "width" : 39.5,
+      "x" : 145,
+      "y" : 128
+    },
+    "destructiveProminent" : {
+      "height" : 24,
+      "width" : 63.5,
+      "x" : 73.5,
+      "y" : 124
+    },
+    "disabledBordered" : {
+      "height" : 24,
+      "width" : 80,
+      "x" : 2,
+      "y" : 160
+    },
+    "disabledPlain" : {
+      "height" : 16,
+      "width" : 29.5,
+      "x" : 184,
+      "y" : 164
+    },
+    "disabledProminent" : {
+      "height" : 24,
+      "width" : 86,
+      "x" : 90,
+      "y" : 160
+    },
+    "disabledRow" : {
+      "height" : 24,
+      "width" : 211.5,
+      "x" : 2,
+      "y" : 160
+    },
+    "extraLarge" : {
+      "height" : 36,
+      "width" : 67.5,
+      "x" : 250.5,
+      "y" : 76
+    },
+    "large" : {
+      "height" : 28,
+      "width" : 62.5,
+      "x" : 180,
+      "y" : 80
+    },
+    "mini" : {
+      "height" : 13,
+      "width" : 34.5,
+      "x" : 2,
+      "y" : 89
+    },
+    "prominentLarge" : {
+      "height" : 28,
+      "width" : 62.5,
+      "x" : 2,
+      "y" : 196
+    },
+    "regular" : {
+      "height" : 24,
+      "width" : 70.5,
+      "x" : 101.5,
+      "y" : 82
+    },
+    "rolesRow" : {
+      "height" : 24,
+      "width" : 182.5,
+      "x" : 2,
+      "y" : 124
+    },
+    "sizesRow" : {
+      "height" : 36,
+      "width" : 316,
+      "x" : 2,
+      "y" : 76
+    },
+    "small" : {
+      "height" : 20,
+      "width" : 49,
+      "x" : 44.5,
+      "y" : 85
+    },
+    "stack" : {
+      "height" : 148,
+      "width" : 316,
+      "x" : 2,
+      "y" : 76
+    }
+  },
+  "size" : {
+    "height" : 300,
+    "width" : 320
+  }
+}

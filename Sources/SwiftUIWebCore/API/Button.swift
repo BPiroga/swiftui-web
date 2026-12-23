@@ -285,8 +285,10 @@ struct _PlatformButtonBody: View {
             case .automatic, .bordered: _MacBorderedButtonBody(configuration: configuration)
             case .prominent: _MacProminentButtonBody(configuration: configuration)
             case .borderless:
+                // The label is the ink at half strength, whatever the role (button/styles,
+                // button/looks); disabled, the bordered label's dimming.
                 configuration.label
-                    .foregroundStyle((_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics) ?? Color.accentColor)
+                    .foregroundStyle((_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics) ?? profile.metrics.buttonBorderlessLabel)
                         .opacity(configuration.isPressed ? 0.6 : 1))
             }
         }
@@ -300,12 +302,14 @@ func _iosButtonTint(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetrics
     return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
 }
 
-/// The geometry a control size gives a bordered button (ios/button/looks; macOS approximate).
+/// The geometry a control size gives a bordered button (ios/button/looks, button/looks).
 struct _ButtonSizeMetrics {
     var font: Font
     var height: CGFloat
     var horizontal: CGFloat
     var vertical: CGFloat
+    /// macOS: the bezel's corner radius, or nil for the large and extra large capsules.
+    var cornerRadius: CGFloat?
 
     init(_ size: ControlSize, metrics: PlatformMetricsTable, isIOS: Bool) {
         func systemFont(_ size: CGFloat) -> Font { isIOS && metrics.buttonSmallUsesTextStyle ? .subheadline : .system(size: size) }
@@ -315,29 +319,41 @@ struct _ButtonSizeMetrics {
             height = metrics.buttonMiniHeight
             horizontal = metrics.buttonMiniHorizontalPadding
             vertical = metrics.buttonMiniVerticalPadding
+            cornerRadius = metrics.buttonMiniCornerRadius
         case .small:
             font = systemFont(metrics.buttonSmallFontSize)
             height = metrics.buttonSmallHeight
             horizontal = metrics.buttonSmallHorizontalPadding
             vertical = metrics.buttonSmallVerticalPadding
+            cornerRadius = metrics.buttonSmallCornerRadius
         case .large, .extraLarge:
-            // macOS has no extra large: it is the regular; iOS gives it the large's capsule.
+            font = isIOS ? .body : .system(size: metrics.buttonLargeFontSize)
+            // iOS gives the extra large the large's capsule; macOS a 36 pt one.
             if size == .extraLarge && !isIOS {
-                font = isIOS ? .body : .system(size: metrics.buttonLabelSize)
-                height = metrics.buttonHeight
-                horizontal = metrics.buttonHorizontalPadding
-                vertical = metrics.buttonVerticalPadding
+                height = metrics.buttonExtraLargeHeight
+                horizontal = metrics.buttonExtraLargeHorizontalPadding
+                vertical = metrics.buttonExtraLargeVerticalPadding
             } else {
-                font = isIOS ? .body : .system(size: metrics.buttonLargeFontSize)
                 height = metrics.buttonLargeHeight
                 horizontal = metrics.buttonLargeHorizontalPadding
                 vertical = metrics.buttonLargeVerticalPadding
             }
+            cornerRadius = nil
         case .regular:
             font = isIOS ? .body : .system(size: metrics.buttonLabelSize)
             height = metrics.buttonHeight
             horizontal = metrics.buttonHorizontalPadding
             vertical = metrics.buttonVerticalPadding
+            cornerRadius = metrics.buttonCornerRadius
+        }
+    }
+
+    /// macOS: the bezel for this size, filled.
+    @MainActor @ViewBuilder func bezel(_ fill: Color) -> some View {
+        if let cornerRadius {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .circular).fill(fill)
+        } else {
+            Capsule().fill(fill)
         }
     }
 }
@@ -391,8 +407,8 @@ public struct _PlainSpacingModifier: ViewModifier {
     }
 }
 
-/// macOS: the label's colour for a role and state: red for a destructive role (unverified: the
-/// inactive window of button/looks shows the label colour), dimmed when disabled.
+/// macOS: the label's colour for a role and state: dimmed when disabled; a destructive role
+/// leaves it alone (button/looks) unless the metrics say otherwise.
 func _macButtonLabel(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetricsTable) -> Color? {
     guard enabled else { return Color.primary.opacity(metrics.buttonDisabledLabelAlpha) }
     guard role == .destructive, metrics.buttonDestructiveTintsLabel else { return nil }
@@ -415,9 +431,7 @@ struct _MacBorderedButtonBody: View {
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
-            .background(
-                RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular)
-                    .fill(fill.opacity(isEnabled ? 1 : PlatformMetrics.buttonDisabledFillAlpha)))
+            .background(size.bezel(fill.opacity(isEnabled ? 1 : PlatformMetrics.buttonDisabledFillAlpha)))
     }
 }
 
@@ -429,17 +443,22 @@ struct _MacProminentButtonBody: View {
 
     var body: some View {
         let size = _ButtonSizeMetrics(controlSize, metrics: profile.metrics, isIOS: false)
-        let red = profile.metrics.destructiveColor
-        let tint: Color = configuration.role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+        let metrics = profile.metrics
+        let red = metrics.destructiveColor
+        let tint: Color = configuration.role == .destructive && metrics.buttonDestructiveTintsLabel
+            ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+        // Disabled (button/looks): the accent at 69 % under a white label at half strength.
+        let disabledFill = metrics.buttonProminentDisabledKeepsTint
+            ? tint.opacity(metrics.buttonProminentDisabledFillAlpha) : metrics.buttonFill.opacity(metrics.buttonDisabledFillAlpha)
+        let disabledLabel = metrics.buttonProminentDisabledKeepsTint
+            ? Color.white.opacity(metrics.buttonProminentDisabledLabelAlpha) : Color.primary.opacity(metrics.buttonProminentDisabledLabelAlpha)
         configuration.label
             .font(size.font)
-            .foregroundStyle(isEnabled ? Color.white : Color.primary.opacity(PlatformMetrics.buttonProminentDisabledLabelAlpha))
+            .foregroundStyle(isEnabled ? Color.white : disabledLabel)
             .padding(.horizontal, size.horizontal)
             .padding(.vertical, size.vertical)
             .frame(minHeight: size.height)
-            .background(
-                RoundedRectangle(cornerRadius: PlatformMetrics.buttonCornerRadius, style: .circular)
-                    .fill(isEnabled ? tint.opacity(configuration.isPressed ? 0.8 : 1) : PlatformMetrics.buttonFill.opacity(PlatformMetrics.buttonDisabledFillAlpha)))
+            .background(size.bezel(isEnabled ? tint.opacity(configuration.isPressed ? 0.8 : 1) : disabledFill))
     }
 }
 
@@ -468,8 +487,8 @@ extension BorderedProminentButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// A button style that doesn't apply a border. On macOS the label uses the accent colour
-/// (approximate: Apple's ImageRenderer cannot draw this AppKit-backed style).
+/// A button style that doesn't apply a border. On macOS the label is the ink at half strength
+/// (button/styles `borderless`).
 public struct BorderlessButtonStyle {
     @preconcurrency nonisolated public init() {}
 }

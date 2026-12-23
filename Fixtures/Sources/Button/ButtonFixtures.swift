@@ -26,10 +26,8 @@ public enum ButtonFixtures {
         }
     }
 
-    /// Control sizes, roles and the disabled look. Out of the golden set: macOS 26.6 draws every
-    /// bordered button 20 tall in a white bezel (mini 13, small 16, large 28) and an inactive
-    /// window shows no accent, so the 26.2 goldens above would not agree; its measurements are in
-    /// Docs/elements/Button.md ("macOS 26.6") and `ios/button/looks` carries the iOS ones.
+    /// Control sizes, roles and the disabled look (Docs/elements/Button.md); `ios/button/looks`
+    /// carries the iOS ones.
     public static let looks = Fixture("button/looks", size: CGSize(width: 320, height: 300)) {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -57,5 +55,5 @@ public enum ButtonFixtures {
         .probe("stack")
     }
 
-    public static let all: [Fixture] = [basic, styles]
+    public static let all: [Fixture] = [basic, styles, looks]
 }

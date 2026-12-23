@@ -43,13 +43,13 @@ private struct PrimitiveStyled<S: PrimitiveButtonStyle>: View {
 
 @Suite @MainActor struct ButtonLooksTests {
     private static let size13 = ResolvedFont(family: "system", size: 13, weight: .regular, italic: false, textStyle: nil)
-    private static let size10 = ResolvedFont(family: "system", size: 10, weight: .regular, italic: false, textStyle: nil)
-    private static let size15 = ResolvedFont(family: "system", size: 15, weight: .regular, italic: false, textStyle: nil)
+    private static let size9 = ResolvedFont(family: "system", size: 9, weight: .regular, italic: false, textStyle: nil)
+    private static let size11 = ResolvedFont(family: "system", size: 11, weight: .regular, italic: false, textStyle: nil)
 
     private func runtime<V: View>(_ view: V) -> Runtime {
         var entries: [String: RecordedTextEngine.Entry] = [:]
-        for (font, height) in [(Self.size13, 16.0), (Self.size10, 12.0), (Self.size15, 18.0)] {
-            for word in ["OK", "Delete", "Mini", "Large"] {
+        for (font, height) in [(Self.size13, 16.0), (Self.size9, 11.0), (Self.size11, 14.0)] {
+            for word in ["OK", "Delete", "Mini", "Small", "Large"] {
                 entries[RecordedTextEngine.key(font: font, width: nil, string: word)] = .init(width: 40, height: height, firstBaseline: height - 3, lastBaseline: height - 3)
             }
         }
@@ -103,35 +103,58 @@ private struct PrimitiveStyled<S: PrimitiveButtonStyle>: View {
         #expect(counter.taps == 5)
     }
 
+    /// button/looks (macOS 27.0.1): 13, 20, 24, 28 and 36 pt bezels around 9, 11 and 13 pt labels
+    /// padded 8, 10, 12, 14 and 18; corners 4, 5 and 6, then capsules.
     @Test func controlSizesChangeTheBezel() {
         let runtime = runtime(VStack(spacing: 8) {
             Button("Mini") {}.controlSize(.mini)._probe("mini")
+            Button("Small") {}.controlSize(.small)._probe("small")
             Button("OK") {}._probe("regular")
             Button("Large") {}.controlSize(.large)._probe("large")
             Button("OK") {}.controlSize(.extraLarge)._probe("extra")
         })
-        #expect(runtime.probeFrames["mini"]?.height == 17 && runtime.probeFrames["mini"]?.width == 40 + 16)
-        #expect(runtime.probeFrames["regular"]?.height == 24 && runtime.probeFrames["regular"]?.width == 64)
-        #expect(runtime.probeFrames["large"]?.height == 32 && runtime.probeFrames["large"]?.width == 64)
-        // macOS has no extra large: the regular bezel.
-        #expect(runtime.probeFrames["extra"]?.size == runtime.probeFrames["regular"]?.size)
+        // Every label here measures 40 wide; the mini one's line is 11 tall, the small one's 14.
+        #expect(runtime.probeFrames["mini"]?.size == CGSize(width: 40 + 16, height: 13))
+        #expect(runtime.probeFrames["small"]?.size == CGSize(width: 40 + 20, height: 20))
+        #expect(runtime.probeFrames["regular"]?.size == CGSize(width: 40 + 24, height: 24))
+        #expect(runtime.probeFrames["large"]?.size == CGSize(width: 40 + 28, height: 28))
+        #expect(runtime.probeFrames["extra"]?.size == CGSize(width: 40 + 36, height: 36))
+        let all = runtime.render(scale: 2).commands.map(\.description)
+        let bezels = all.filter { $0.hasPrefix("fill") }
+        #expect(bezels.count == 5, "\(all)")
+        if bezels.count == 5 {
+            #expect(bezels[0].contains(" r=4 ") && bezels[1].contains(" r=5 ") && bezels[2].contains(" r=6 "), "\(bezels)")
+            // The large and extra large bezels are capsules (paths).
+            #expect(bezels[3].hasPrefix("fillPath(") && bezels[4].hasPrefix("fillPath("), "\(bezels)")
+        }
     }
 
+    /// button/looks: in the harness's window a destructive role changes nothing on macOS; the
+    /// disabled labels are dimmed.
     @Test func destructiveAndDisabledLooks() {
         let runtime = runtime(VStack(spacing: 8) {
             Button("Delete", role: .destructive) {}._probe("destructive")
             Button("Delete", role: .destructive) {}.buttonStyle(.borderedProminent)._probe("prominent")
             Button("OK") {}.disabled(true)._probe("disabled")
             Button("OK") {}.buttonStyle(.plain).disabled(true)._probe("plain")
+            Button("OK") {}.buttonStyle(.borderedProminent).disabled(true)._probe("disabledProminent")
+            Button("Delete", role: .destructive) {}.buttonStyle(.borderless)._probe("borderless")
         })
         let commands = runtime.render(scale: 2).commands.map(\.description)
         let texts = commands.filter { $0.hasPrefix("drawText(") }
-        // The destructive labels and the prominent fill are red; the disabled labels dimmed (the
-        // bordered one to 30 % of the 85 % label, the plain one to 50 %).
-        #expect(texts.count == 4)
-        #expect(texts[0].hasSuffix("#FF393B)") && texts[1].hasSuffix("#FFFFFF)"))
-        #expect(commands.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#FF393B") })
-        #expect(texts[2].hasSuffix("@0.255)") && commands.contains("beginGroup(opacity: 0.5)"))
+        #expect(texts.count == 6)
+        // No red anywhere: the bordered label is the label colour, the prominent fill the accent.
+        #expect(!commands.contains { $0.contains("#FF393B") }, "\(commands)")
+        #expect(texts[1].hasSuffix("#FFFFFF)"))
+        #expect(commands.contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#0088FF") }, "\(commands)")
+        // Disabled: the bordered label at a third of the 85 % label, the plain one at 50 %, the
+        // prominent one white at 50 % over the accent at 69 %.
+        #expect(texts[2].contains("#000000@0.2833"), "\(texts[2])")
+        #expect(commands.contains("beginGroup(opacity: 0.5)"))
+        #expect(texts[4].hasSuffix("#FFFFFF@0.5)"), "\(texts[4])")
+        #expect(commands.contains { $0.hasPrefix("fill") && $0.contains("#0088FF@0.69") }, "\(commands.filter { $0.hasPrefix("fill") })")
+        // Borderless: the ink at half strength.
+        #expect(texts[5].contains("#000000@0.5019"), "\(texts[5])")
     }
 
     @Test func focusDrawsARing() {
