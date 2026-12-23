@@ -1,5 +1,5 @@
 // Chart symbols (charts/symbols): type-erased symbol shapes, basic symbols outlined inside their
-// frame with `strokeBorder(lineWidth:)`, and chart content erased with `AnyChartContent(erasing:)`.
+// frame with `strokeBorder(lineWidth:)` or `strokeBorder(style:)` (erased and generic shapes too), and chart content erased with `AnyChartContent(erasing:)`.
 import Testing
 import SwiftUI
 import SwiftUIWebCore
@@ -30,6 +30,15 @@ import Charts
         }
     }
 
+    private func dashes(_ chart: some View) -> [[CGFloat]] {
+        render(chart).render(scale: 2).commands.compactMap { command in
+            if case .strokePath(_, let style, _) = command { return style.dash }
+            return nil
+        }
+    }
+
+    private func outlined<S: ChartSymbolShape>(_ shape: S) -> some ChartSymbolShape { shape.strokeBorder(lineWidth: 3) }
+
     private func point() -> PointMark { PointMark(x: .value("Day", "Mon"), y: .value("Sales", 4)) }
 
     @Test func erasedSymbolShapesDrawAsWhatTheyWrap() throws {
@@ -55,6 +64,21 @@ import Charts
         #expect(!fills(stroked).contains { atSymbol($0) })
         let erased = strokes(Chart { point().symbol(AnyChartSymbolShape(BasicChartSymbolShape.square.strokeBorder())) })
         #expect(erased.contains { atSymbol($0.0) && $0.1 == 1 })
+    }
+
+    @Test func erasedAndGenericSymbolsOutlineToo() throws {
+        // strokeBorder works on an erased shape and in generic code, by width or by style (#949).
+        let filled = try #require(fills(Chart { point().symbol(.circle) }).first)
+        func atSymbol(_ r: CGRect) -> Bool { abs(r.midX - filled.midX) < 0.01 && abs(r.midY - filled.midY) < 0.01 }
+        let erased = AnyChartSymbolShape(BasicChartSymbolShape.circle)
+        let fromErased = strokes(Chart { point().symbol(erased.strokeBorder(lineWidth: 2)) })
+        #expect(fromErased.contains { atSymbol($0.0) && $0.1 == 2 })
+        let generic = strokes(Chart { point().symbol(outlined(BasicChartSymbolShape.square)) })
+        #expect(generic.contains { atSymbol($0.0) && $0.1 == 3 })
+        let styled = Chart { point().symbol(erased.strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [2, 1]))) }
+        #expect(strokes(styled).contains { atSymbol($0.0) && $0.1 == 2 })
+        #expect(dashes(styled).contains([2, 1]))
+        #expect(!fills(styled).contains { atSymbol($0) })
     }
 
     @Test func erasingInitWrapsContent() {
