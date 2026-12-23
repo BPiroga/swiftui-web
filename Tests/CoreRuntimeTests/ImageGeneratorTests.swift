@@ -9,6 +9,7 @@ import AVFoundation
 import AVCaptureHost
 import Foundation
 import Testing
+import WebGraphics
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif

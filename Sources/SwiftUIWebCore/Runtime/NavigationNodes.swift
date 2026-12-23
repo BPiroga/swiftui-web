@@ -169,6 +169,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var rename: Binding<String>? = nil
         /// The screen's `toolbarTitleMenu`.
         var menu: AnyView? = nil
+        /// The screen's `navigationSubtitle`, drawn under the inline title.
+        var subtitle: String? = nil
         var showsLargeTitle: Bool { large && !collapsed }
         /// Whether the inline title is a control (a chevron that opens the title menu), mounted
         /// as `titleBar` rather than drawn (#649). A large title stays text.
@@ -231,9 +233,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let principal = items.contains { $0.placement.iOSGroup == .principal }
         if principal { large = false }
         let showsLarge = large && !collapsed
+        let subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
         return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back,
                    height: (showsLarge ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items,
-                   rename: titleProvider?._navigationTitleBinding, menu: menu)
+                   rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle)
     }
 
     /// The bars over `screens`, bottom to top.
@@ -924,8 +927,20 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 let font = Font.headline.resolve(profile: profile)
                 let metrics = profile.systemFontMetrics(for: font)
                 let width = runtime.layoutText(title, font: font, width: nil).size.width
-                let origin = CGPoint(x: bounds.midX - width / 2, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
-                list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                if let subtitle = bar.subtitle {
+                    // `navigationSubtitle` (unmeasured): the title and a footnote subtitle in the
+                    // secondary colour stack as one block, centred where the title alone sits.
+                    let subFont = Font.footnote.resolve(profile: profile)
+                    let subMetrics = profile.systemFontMetrics(for: subFont)
+                    let top = bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight - subMetrics.lineHeight) / 2
+                    list.append(.drawText(title, DisplayFont(font), origin: CGPoint(x: bounds.midX - width / 2, y: top + metrics.baseline), color))
+                    let subWidth = runtime.layoutText(subtitle, font: subFont, width: nil).size.width
+                    let secondary = Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)
+                    list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: top + metrics.lineHeight + subMetrics.baseline), secondary))
+                } else {
+                    let origin = CGPoint(x: bounds.midX - width / 2, y: bounds.minY + (PlatformMetrics.navigationBarInlineHeight - metrics.lineHeight) / 2 + metrics.baseline)
+                    list.append(.drawText(title, DisplayFont(font), origin: origin, color))
+                }
             }
         }
         if bar.back { backButton.paintLook(into: &list, at: bounds.origin, opacity: opacity, context: context) }
@@ -1106,6 +1121,18 @@ package protocol _NavigationTitleProviding: AnyObject {
     var _navigationTitle: String { get }
     /// The binding a `navigationTitle(_: Binding<String>)` renames (nil for a fixed title).
     var _navigationTitleBinding: Binding<String>? { get }
+}
+
+/// A `navigationSubtitle` in a screen's subtree (iOS bar).
+@MainActor
+package protocol _NavigationSubtitleProviding: AnyObject {
+    var _navigationSubtitle: String { get }
+}
+
+/// Records a `navigationSubtitle`; transparent for layout.
+@MainActor
+package final class NavigationSubtitleNode<Content: View>: UnaryLayoutModifierNode<Content, _NavigationSubtitleModifier>, _NavigationSubtitleProviding {
+    package var _navigationSubtitle: String { modifier.subtitle }
 }
 
 @MainActor

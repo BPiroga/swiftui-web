@@ -45,8 +45,14 @@ SCRATCH=.build/wasm; [[ "$SDK" != "$STOCK_SDK" ]] && SCRATCH=".build/wasm-${SDK#
 # cannot compress, and some of them changed from one clean build to the next (the drift of
 # Counter's compressed size around the decision 0006 budget).
 NO_MODHASH=(-Xswiftc -Xfrontend -Xswiftc -disable-incremental-llvm-codegen)
+# The Objective-C runtime SDK builds with SwiftPM's native build system. Swift 6.4 builds with
+# Swift Build by default, which with this SDK's toolset compiles the host's macro tools against
+# the wrong headers and leaves `-package-name` off its wasm modules (the 6.4.4 landing deploy:
+# "module '_stddef' requires feature ...", "the package access level used on '_runs' requires
+# a package name"); the stock SDK builds with Swift Build.
+BUILD_SYSTEM=(); [[ "$SDK" != "$STOCK_SDK" ]] && BUILD_SYSTEM=(--build-system native)
 if [[ $DEBUG == 1 ]]; then
-  swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
+  swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" "${NO_MODHASH[@]}" js $PRODUCT_FLAG --use-cdn --debug-info-format dwarf
 else
   # `-internalize-at-link`: without it the compiler marks every public declaration as used, so
   # the linker keeps each library's whole public surface whether or not the app calls it (an
@@ -54,7 +60,7 @@ else
   # that `--gc-sections` drops when nothing references them. An executable is the end of the
   # line, so nothing outside the bundle can need them (decision 0006: Counter 3,145,362 →
   # 3,050,901 bytes brotli).
-  swift package --disable-sandbox --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
+  swift package --disable-sandbox ${BUILD_SYSTEM[@]+"${BUILD_SYSTEM[@]}"} --swift-sdk "$SDK" --scratch-path "$SCRATCH" -c release -Xswiftc -Osize "${NO_MODHASH[@]}" \
     -Xswiftc -Xfrontend -Xswiftc -internalize-at-link js $PRODUCT_FLAG --use-cdn
 fi
 # Asset catalogs (decision 0011): every *.xcassets of the package becomes assets/manifest.js plus

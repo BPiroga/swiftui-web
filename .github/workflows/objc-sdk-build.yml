@@ -7,7 +7,7 @@ name: Objective-C SDK build
 # The build reuses the Mac's swift-source checkout and build tree (SWIFT_SOURCE, the scripts'
 # default ~/Development/swift-source) when there is one, so only what the new patches touch is
 # rebuilt; the two apply scripts patch by anchor text and skip what is already patched. With no
-# checkout it clones swiftlang/swift at swift-6.3.3-RELEASE and applies the patch series.
+# checkout it clones swiftlang/swift at swift-6.4.4-RELEASE and applies the patch series.
 #
 # The bundle is kept as this run's artifact and in ~/swift-objc-wasm-releases/<version> on the
 # Mac, with its checksum and release notes. When the build passes every check and what it built
@@ -37,10 +37,10 @@ concurrency:
   group: objc-sdk-build
   cancel-in-progress: false
 env:
-  SWIFT_VERSION: "6.3.3"
-  WASM_SDK_URL: https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz
-  WASM_SDK_CHECKSUM: cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
-  OBJC_SDK: swift-6.3.3-RELEASE_wasm-objc
+  SWIFT_VERSION: "6.4.4"
+  WASM_SDK_URL: https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz
+  WASM_SDK_CHECKSUM: 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+  OBJC_SDK: swift-6.4.4-RELEASE_wasm-objc
 jobs:
   build:
     runs-on: [self-hosted, laptop-sweep]
@@ -67,7 +67,7 @@ jobs:
             echo "The latest tag is $latest; this build is $version."
           fi
           echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
-      - name: Tools, Swift 6.3.3 and the stock wasm SDK
+      - name: Tools, Swift 6.4.4 and the stock wasm SDK
         run: |
           case "$VERSION_NAME" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::version must look like v0.1.3"; exit 1;; esac
           for d in /opt/homebrew/bin /usr/local/bin; do [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"; done
@@ -78,21 +78,23 @@ jobs:
           # The runner's job-start hook removes the wasm SDKs; the assembly copies WASI.sdk and
           # the clang resource dir from the stock one.
           swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
-          stock=$(ls -d ~/Library/org.swift.swiftpm/swift-sdks/swift-6.3.3-RELEASE_wasm.artifactbundle ~/.swiftpm/swift-sdks/swift-6.3.3-RELEASE_wasm.artifactbundle 2>/dev/null | head -1)
+          stock=$(ls -d ~/Library/org.swift.swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle ~/.swiftpm/swift-sdks/swift-6.4.4-RELEASE_wasm.artifactbundle 2>/dev/null | head -1)
           [ -n "$stock" ] || { echo "::error::the stock wasm SDK is not where swift sdk install puts it"; exit 1; }
           echo "STOCK_BUNDLE=$stock" >> "$GITHUB_ENV"
-          echo "STOCK_WASI=$stock/swift-6.3.3-RELEASE_wasm/wasm32-unknown-wasip1" >> "$GITHUB_ENV"
+          echo "STOCK_WASI=$stock/swift-6.4.4-RELEASE_wasm/wasm32-unknown-wasip1" >> "$GITHUB_ENV"
           sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk
           [ -d "$sdk" ] || { echo "::error::$sdk is missing: the LLVM 21 sources build only against the Command Line Tools' macOS 26 SDK"; exit 1; }
-          echo "SWIFT_SOURCE=${SWIFT_SOURCE:-$HOME/Development/swift-source}" >> "$GITHUB_ENV"
+          # Its own tree, so the 6.3.3 tree that main's builds reuse stays as it is.
+          echo "SWIFT_SOURCE=${SWIFT_SOURCE:-$HOME/Development/swift-source-6.4.4}" >> "$GITHUB_ENV"
           df -h "$HOME" | tail -1
       - name: The patched swift and llvm-project sources
         working-directory: swift-objc-wasm
         run: |
           if [ -d "$SWIFT_SOURCE/swift/.git" ] && [ -d "$SWIFT_SOURCE/llvm-project/.git" ]; then
             echo "Reusing $SWIFT_SOURCE"
-            git -C "$SWIFT_SOURCE/swift" log --oneline -1 swift-6.3.3-RELEASE
-            git -C "$SWIFT_SOURCE/swift" log --oneline swift-6.3.3-RELEASE..HEAD
+            git -C "$SWIFT_SOURCE/swift" merge-base --is-ancestor swift-6.4.4-RELEASE HEAD || { echo "::error::$SWIFT_SOURCE/swift is not on swift-6.4.4-RELEASE"; exit 1; }
+            git -C "$SWIFT_SOURCE/swift" log --oneline -1 swift-6.4.4-RELEASE
+            git -C "$SWIFT_SOURCE/swift" log --oneline swift-6.4.4-RELEASE..HEAD
             git -C "$SWIFT_SOURCE/swift" status --short | head -20
           else
             toolchain/checkout.sh

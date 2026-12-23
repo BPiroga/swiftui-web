@@ -2812,7 +2812,10 @@ def cmd_run(args):
     adds = {}  # module -> what those dependencies brought in that did build, named directly
 
     def build(target, timeout):
-        cmd = ["swift", "build", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
+        # SwiftPM's native build system, as the sweeps before Swift 6.4 built: Swift Build (6.4's
+        # default) mishandles the Objective-C runtime SDK's toolset (scripts/build-wasm.sh), and
+        # the native one keeps the counts comparable with earlier sweeps.
+        cmd = ["swift", "build", "--build-system", "native", "--package-path", str(pkg), "--scratch-path", str(pkg / ".build"),
                "--swift-sdk", args.sdk, "--target", target,
                "-Xcc", "-idirafter", "-Xcc", str(WASI_INCLUDE)]
         try:

@@ -45,6 +45,8 @@ public struct _ScaleDomainSpec {
     package var automatic = false
     package var includesZero: Bool? = nil
     package var reversed: Bool? = nil
+    /// `.automatic(dataType:modifyInferredDomain:)`: changes the domain inferred from the data.
+    package var modifyInferred: (([_PlotValue]) -> [_PlotValue])? = nil
 }
 
 /// A type that configures the domain of a chart scale.
@@ -57,12 +59,13 @@ extension ScaleDomain {
 }
 
 /// A domain the chart infers from its data.
-public struct AutomaticScaleDomain: ScaleDomain, Sendable {
+public struct AutomaticScaleDomain: ScaleDomain, @unchecked Sendable {
     package var includesZero: Bool?
     package var reversed: Bool?
+    package var modifyInferred: (([_PlotValue]) -> [_PlotValue])? = nil
 
     public var _scaleDomain: _ScaleDomainSpec {
-        _ScaleDomainSpec(automatic: true, includesZero: includesZero, reversed: reversed)
+        _ScaleDomainSpec(automatic: true, includesZero: includesZero, reversed: reversed, modifyInferred: modifyInferred)
     }
 }
 
@@ -76,10 +79,17 @@ extension ScaleDomain where Self == AutomaticScaleDomain {
         AutomaticScaleDomain(includesZero: includesZero, reversed: reversed)
     }
 
-    /// A domain inferred from the data, then changed by a function (accepted; the inferred
-    /// domain is used as it is).
+    /// A domain inferred from the data, then changed by a function: it gets the inferred
+    /// domain (a numeric or date scale's two ends, or the categories in order) and the scale
+    /// spans what it leaves, as a domain given as an array would.
     public static func automatic<DataValue: Plottable>(includesZero: Bool? = nil, reversed: Bool? = nil, dataType: DataValue.Type, modifyInferredDomain: @escaping (inout [DataValue]) -> Void) -> AutomaticScaleDomain {
-        AutomaticScaleDomain(includesZero: includesZero, reversed: reversed)
+        var domain = AutomaticScaleDomain(includesZero: includesZero, reversed: reversed)
+        domain.modifyInferred = { inferred in
+            var typed = inferred.compactMap { _plottable(DataValue.self, from: $0) }
+            modifyInferredDomain(&typed)
+            return typed.map { $0.primitivePlottable._plotValue }
+        }
+        return domain
     }
 }
 
@@ -123,6 +133,7 @@ extension _ChartConfiguration {
     package mutating func _setDomain(_ spec: _ScaleDomainSpec, horizontal: Bool) {
         if spec.automatic {
             if horizontal { xIncludesZero = spec.includesZero } else { yIncludesZero = spec.includesZero }
+            if horizontal { xModifyInferred = spec.modifyInferred } else { yModifyInferred = spec.modifyInferred }
         } else if let values = spec.values, let domain = _ScaleDomain(values: values) {
             if horizontal { xDomain = domain } else { yDomain = domain }
         }

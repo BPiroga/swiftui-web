@@ -7,7 +7,7 @@ on:
     paths: ['Tools/Size/**', '.github/workflows/size-repro.yml']
   workflow_dispatch:
 env:
-  SWIFT_VERSION: 6.3.3
+  SWIFT_VERSION: "6.4.4"
 jobs:
   counter-twice:
     # On the laptop's laptop-ci runner (no GitHub Macs since Dec 23). Only a push to this
@@ -17,10 +17,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install toolchain and wasm SDK
         run: |
-          scripts/ci-mac-setup.sh binaryen brotli   # on the laptop, also a macOS SDK that Swift 6.3.3 reads
+          scripts/ci-mac-setup.sh binaryen brotli   # on the laptop, also Xcode's macOS SDK and linker
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
-            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - name: Build Counter twice from clean
         run: |
           . ~/.swiftly/env.sh

@@ -127,4 +127,54 @@ import Foundation
         #expect(UIControl.State.application.intersection(.reserved).isEmpty)
         #expect(!UIControl.State.application.contains(.highlighted))
     }
+
+    /// A page control's indicator images replace its dots, the current page's own image first.
+    @Test func pageIndicatorImagesReplaceDots() {
+        func dots(_ configure: (UIPageControl) -> Void) -> Int {
+            let scene = UIKitScene.shared
+            scene.removeAllWindows()
+            scene.textEngine = try! Goldens.textEngine()
+            scene.configureScreen(size: CGSize(width: 320, height: 100), scale: 2)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 100))
+            let pages = UIPageControl()
+            pages.numberOfPages = 3
+            pages.sizeToFit()
+            configure(pages)
+            window.addSubview(pages)
+            window.makeKeyAndVisible()
+            scene.layout(in: CGSize(width: 320, height: 100))
+            return scene.render(scale: 2, background: false).commands.filter { if case .fillRRect(_, let r, _) = $0 { return r == UIPageControl.dot / 2 } else { return false } }.count
+        }
+        #expect(dots { _ in } == 3)
+        let star = UIImage(name: "star", isSystemSymbol: true, size: CGSize(width: 20, height: 20)), heart = UIImage(name: "heart", isSystemSymbol: true, size: CGSize(width: 20, height: 20))
+        #expect(dots { $0.setIndicatorImage(star, forPage: 1) } == 2)
+        #expect(dots { $0.preferredIndicatorImage = star } == 0)
+        let pages = UIPageControl()
+        pages.numberOfPages = 3
+        pages.preferredIndicatorImage = star
+        pages.setIndicatorImage(heart, forPage: 2)
+        #expect(pages.indicatorImage(forPage: 0) === star && pages.indicatorImage(forPage: 2) === heart)
+        #expect(pages.currentPageIndicatorImage(forPage: 2) === heart)
+        pages.preferredCurrentPageIndicatorImage = heart
+        #expect(pages.currentPageIndicatorImage(forPage: 0) === heart)
+        pages.setIndicatorImage(nil, forPage: 2)
+        #expect(pages.indicatorImage(forPage: 2) === star)
+    }
+
+    /// Unselected tab items take the bar's unselected tint; the selected one keeps the tint.
+    @Test func unselectedTabItemsTakeTheBarsTint() {
+        let bar = UITabBar(frame: CGRect(x: 0, y: 0, width: 320, height: 83))
+        let one = UITabBarItem(title: "One", image: nil, tag: 0)
+        let two = UITabBarItem(title: "Two", image: nil, tag: 1)
+        bar.items = [one, two]
+        bar.selectedItem = one
+        func titleColour(_ title: String) -> UIColor? {
+            bar.setNeedsLayout(); bar.layoutIfNeeded()
+            for button in bar.subviews { button.layoutIfNeeded() }
+            return bar.subviews.flatMap(\.subviews).compactMap { $0 as? UILabel }.first { $0.text == title }?.textColor
+        }
+        #expect(titleColour("Two") == .label)
+        bar.unselectedItemTintColor = .systemRed
+        #expect(titleColour("Two") == .systemRed && titleColour("One") != .systemRed)
+    }
 }

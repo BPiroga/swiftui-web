@@ -207,7 +207,8 @@ open class UITabBar: UIView {
     open var selectedItem: UITabBarItem? { didSet { setNeedsDisplay() } }
     open weak var delegate: (any UITabBarDelegate)?
     open var tintColor2: UIColor?
-    open var unselectedItemTintColor: UIColor?
+    /// The colour of the unselected items' images and titles (the label colour without one).
+    open var unselectedItemTintColor: UIColor? { didSet { refreshButtons() } }
     open var isTranslucent = true
     open var standardAppearance = UITabBarAppearance()
     open var scrollEdgeAppearance: UITabBarAppearance?
@@ -224,6 +225,10 @@ open class UITabBar: UIView {
             return button
         }
         setNeedsLayout()
+    }
+
+    private func refreshButtons() {
+        for button in buttons { button.setNeedsLayout(); button.setNeedsDisplay() }
     }
 
     private func select(_ index: Int) {
@@ -338,7 +343,7 @@ final class TabButton: UIControl {
         super.layoutSubviews()
         label.text = item.title
         label.font = .systemFont(ofSize: 10, weight: isSelected ? .semibold : .medium)
-        label.textColor = isSelected ? tintColor : .label
+        label.textColor = isSelected ? tintColor : unselectedInk
         let width = label.intrinsicContentSize.width
         label.frame = CGRect(x: ((bounds.width - width) / 2 * 2).rounded() / 2, y: 35, width: width, height: 12)
         if let value = item.badgeValue, !value.isEmpty {
@@ -367,13 +372,16 @@ final class TabButton: UIControl {
             let lens: RGBA = style == .dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.08) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.075)
             list.append(.fillRRect(rect, cornerRadius: rect.height / 2, lens))
         }
-        let ink = (isSelected ? tintColor ?? .tintColor : .label).rgba(for: style)
+        let ink = (isSelected ? tintColor ?? .tintColor : unselectedInk).rgba(for: style)
         let image = (isSelected ? item.selectedImage : nil) ?? item.image
         let imageBox = CGRect(x: (bounds.width - 28) / 2, y: 5.5, width: 28, height: 28)
         if let image, image.isSystemSymbol {
             SymbolPainter.paint(name: image.name, in: context.absoluteRect(imageBox), color: ink, weight: isSelected ? 600 : 500, into: &list)
         }
     }
+
+    /// The bar's unselected item tint, or the label colour.
+    private var unselectedInk: UIColor { (superview as? UITabBar)?.unselectedItemTintColor ?? .label }
 
     override func decorateSemantics(_ node: inout SemanticsNode) {
         node.role = .button
