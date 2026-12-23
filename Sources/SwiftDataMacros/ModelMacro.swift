@@ -346,7 +346,12 @@ public struct QueryMacro: AccessorMacro, PeerMacro {
         if let generic = type.as(IdentifierTypeSyntax.self), generic.name.text == "Array", let element = generic.genericArgumentClause?.arguments.first?.argument.trimmedDescription {
             return (name, element, type.trimmedDescription)
         }
-        context.diagnose(Diagnostic(node: Syntax(type), message: ModelMessage("'@Query' needs an array of a model type")))
+        // A sectioned query's results: `SectionedResults<Element, String>`.
+        if let generic = type.as(IdentifierTypeSyntax.self), generic.name.text == "SectionedResults",
+           let element = generic.genericArgumentClause?.arguments.first?.argument.trimmedDescription {
+            return (name, element, type.trimmedDescription)
+        }
+        context.diagnose(Diagnostic(node: Syntax(type), message: ModelMessage("'@Query' needs an array of a model type, or SectionedResults of one")))
         return nil
     }
 

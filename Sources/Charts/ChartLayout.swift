@@ -95,13 +95,55 @@ package struct _ChartModel {
     package static let defaultColor = Color(red: 0, green: 122 / 255, blue: 1)
 
     package init(records: [_MarkRecord], configuration: _ChartConfiguration) {
-        self.records = records
+        self.records = Self.sampleFunctions(records, configured: configuration.xDomain)
         resolveSeries(configuration)
         stack()
         x = Self.makeScale(records: self.records, axis: .horizontal, configured: configuration.xDomain, includesZero: configuration.xIncludesZero, marks: configuration.xAxis.marks)
         y = Self.makeScale(records: self.records, axis: .vertical, configured: configuration.yDomain, includesZero: configuration.yIncludesZero, marks: configuration.yAxis.marks)
         y.reversed = y.isNominal
     }
+
+    /// Replaces each function plot's record with its samples: over the plot's own domain, else
+    /// the chart's fixed x domain, else the x extent of the other marks (0 to 1 with none).
+    static func sampleFunctions(_ records: [_MarkRecord], configured: _ScaleDomain?) -> [_MarkRecord] {
+        guard records.contains(where: { $0.sampler != nil }) else { return records }
+        var fallback: ClosedRange<Double> = 0...1
+        if case .numbers(let range)? = configured {
+            fallback = range
+        } else {
+            let xs = records.filter { $0.sampler == nil }.flatMap { [$0.x, $0.xStart, $0.xEnd].compactMap { $0?.number } }
+            if let low = xs.min(), let high = xs.max(), low < high { fallback = low...high }
+        }
+        var out: [_MarkRecord] = []
+        for (n, record) in records.enumerated() {
+            guard let sampler = record.sampler else {
+                var copy = record
+                copy.index = out.count
+                out.append(copy)
+                continue
+            }
+            for point in sampler.sample(sampler.domain ?? fallback, _functionSamples) where point.x.isFinite && point.y.isFinite {
+                var sample = record
+                sample.sampler = nil
+                sample.lineGroup = n
+                sample.index = out.count
+                sample.x = .number(point.x)
+                if let end = point.yEnd {
+                    guard end.isFinite else { continue }
+                    sample.y = nil
+                    sample.yStart = .number(point.y)
+                    sample.yEnd = .number(end)
+                } else {
+                    sample.y = .number(point.y)
+                }
+                out.append(sample)
+            }
+        }
+        return out
+    }
+
+    /// How many intervals a function plot is sampled at.
+    static let _functionSamples = 200
 
     private mutating func resolveSeries(_ configuration: _ChartConfiguration) {
         var names: [String] = []

@@ -76,8 +76,34 @@ public struct _MarkRecord {
     package var angularInset: CGFloat?
     /// Where the record came from, for stable annotation ids.
     package var index = 0
+    /// A function plot's samples, made once the chart knows its x domain
+    /// (`LinePlot(x:y:domain:function:)`): the record stands for the whole curve until then.
+    package var sampler: _FunctionSampler?
+    /// The samples of one function plot join into their own line or area.
+    package var lineGroup: Int?
+    /// What assistive technology reads for the mark (`accessibilityLabel`, `accessibilityValue`,
+    /// `accessibilityIdentifier`, `accessibilityHidden`).
+    package var accessibility = _MarkAccessibility()
 
     package init(kind: _MarkKind) { self.kind = kind }
+}
+
+/// A mark's accessibility element: given a label, value or identifier and not hidden, the
+/// chart lays an element for it over the mark.
+package struct _MarkAccessibility {
+    package var label: String?
+    package var value: String?
+    package var identifier: String?
+    package var hidden = false
+
+    package var isElement: Bool { !hidden && (label != nil || value != nil || identifier != nil) }
+}
+
+/// How a function plot is sampled: over its own domain, or the chart's x domain when it has none.
+package struct _FunctionSampler {
+    package let domain: ClosedRange<Double>?
+    /// The samples over a domain, at the given count: x, and y (or yStart) with yEnd for a band.
+    package let sample: (ClosedRange<Double>, Int) -> [(x: Double, y: Double, yEnd: Double?)]
 }
 
 /// An annotation a mark carries: a view placed against the mark's frame.
@@ -557,15 +583,23 @@ extension ChartContent {
         annotation(position: position, alignment: alignment, spacing: spacing, overflowResolution: overflowResolution) { content(AnnotationContext()) }
     }
 
-    /// Accepted; the hosts do not shade by a second style yet.
-    public func accessibilityLabel(_ label: String) -> some ChartContent { _modified { _ in } }
-    public func accessibilityValue(_ value: String) -> some ChartContent { _modified { _ in } }
-    public func accessibilityLabel(_ label: LocalizedStringKey) -> some ChartContent { _modified { _ in } }
-    public func accessibilityValue(_ value: LocalizedStringKey) -> some ChartContent { _modified { _ in } }
-    public func accessibilityLabel(_ label: Text) -> some ChartContent { _modified { _ in } }
-    public func accessibilityValue(_ value: Text) -> some ChartContent { _modified { _ in } }
-    public func accessibilityHidden(_ hidden: Bool) -> some ChartContent { _modified { _ in } }
-    public func accessibilityIdentifier(_ identifier: String) -> some ChartContent { _modified { _ in } }
+    /// The label assistive technology reads for the mark.
+    public func accessibilityLabel(_ label: String) -> some ChartContent { _modified { $0.accessibility.label = label } }
+    /// The value assistive technology reads after the mark's label.
+    public func accessibilityValue(_ value: String) -> some ChartContent { _modified { $0.accessibility.value = value } }
+    public func accessibilityLabel(_ label: LocalizedStringKey) -> some ChartContent { accessibilityLabel(Text(label)) }
+    public func accessibilityValue(_ value: LocalizedStringKey) -> some ChartContent { accessibilityValue(Text(value)) }
+    public func accessibilityLabel(_ label: Text) -> some ChartContent {
+        let text = label.resolvedString
+        return _modified { $0.accessibility.label = text }
+    }
+    public func accessibilityValue(_ value: Text) -> some ChartContent {
+        let text = value.resolvedString
+        return _modified { $0.accessibility.value = text }
+    }
+    /// Leaves the mark out of what assistive technology reads.
+    public func accessibilityHidden(_ hidden: Bool) -> some ChartContent { _modified { $0.accessibility.hidden = hidden } }
+    public func accessibilityIdentifier(_ identifier: String) -> some ChartContent { _modified { $0.accessibility.identifier = identifier } }
     public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some ChartContent { _modified { _ in } }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some ChartContent { _modified { _ in } }
     public func blur(radius: CGFloat) -> some ChartContent { _modified { _ in } }
