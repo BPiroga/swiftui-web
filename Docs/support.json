@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-01",
+  "generated": "2026-12-23",
   "sections": [
     {
       "title": "App lifecycle",
@@ -385,8 +385,10 @@
         {
           "api": "GraphicsContext.BlendMode / GraphicsContext.clipToLayer / Filter.projectionTransform, colorShader, distortionShader, layerShader / Shading.meshGradient, palette, shader, backdrop / ResolvedText.shading, lastBaseline(in:) / ColorMatrix entries",
           "status": "partial",
-          "notes": "A context's blend mode is Core Graphics' set: the modes a view's blendMode has composite exactly, clear erases as destinationOut does, and copy, sourceIn, sourceOut, destinationIn, destinationAtop and xor draw normally, as a UIKit context's do here. clipToLayer masks each later operation by the layer its content draws, at its opacity (inverse ignored); a layer whose content throws masks nothing and leaves nothing drawn. A projection filter moves each later operation by its affine part; shader filters and the backdrop shading change nothing, a palette fills with its first shading, a mesh or shader shading fills as that style. A resolved text's shading replaces its runs' colours; lastBaseline(in:) measures the last line. ColorMatrix() is the identity, with r1 to a5 as its entries (2026-12-10).",
-          "noFixture": "Display-list structure checked without new pixels: GraphicsContextSurfaceTests checks the blend modes' mapping, the projection concat, the mask around a clipped operation, a text shading's colour and ColorMatrix's entries."
+          "notes": "A context's blend mode is Core Graphics' set: the modes a view's blendMode has composite exactly, clear erases as destinationOut does, and copy, sourceIn, sourceOut, destinationIn, destinationAtop and xor draw normally, as a UIKit context's do here. clipToLayer masks each later operation by the layer its content draws, at its opacity, and with the inverse option by one minus the layer's alpha times the opacity, as measured on macOS 27 (canvas/clip-layer: pixels equal Apple's in the CoreGraphics painter; gradient, half-transparent, stroked, nested and rotated layers; 2026-12-23); a layer whose content throws masks nothing and leaves nothing drawn. A projection filter moves each later operation by its affine part; shader filters and the backdrop shading change nothing, a palette fills with its first shading, a mesh or shader shading fills as that style. A resolved text's shading replaces its runs' colours; lastBaseline(in:) measures the last line. ColorMatrix() is the identity, with r1 to a5 as its entries (2026-12-10). GraphicsContextSurfaceTests checks the blend modes' mapping, the projection concat, the masks' structure, a text shading's colour and ColorMatrix's entries.",
+          "fixtures": [
+            "canvas/clip-layer"
+          ]
         },
         {
           "api": "Gradient / LinearGradient / RadialGradient / AngularGradient / EllipticalGradient / MeshGradient / HierarchicalShapeStyle / AnyShapeStyle / LinkShapeStyle / PlaceholderTextShapeStyle / SelectionShapeStyle / WindowBackgroundShapeStyle, ShapeStyle.in / opacity / levels (fills, strokes, backgrounds, text, symbols, template images, Canvas shading) / TintShapeStyle (.tint)",

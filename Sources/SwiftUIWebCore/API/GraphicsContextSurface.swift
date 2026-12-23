@@ -154,8 +154,9 @@ extension GraphicsContext.ResolvedText {
 }
 
 extension GraphicsContext {
-    /// Clips what follows to the alpha of a layer that `content` draws, scaled by `opacity`. The
-    /// `inverse` option is accepted; the layer always masks by its own alpha.
+    /// Clips what follows to the alpha of a layer that `content` draws, scaled by `opacity`. With
+    /// the `inverse` option the drawing shows where the layer is clear instead: it is masked by
+    /// one minus the layer's alpha times `opacity`, as SwiftUI does (`canvas/clip-layer`).
     public mutating func clipToLayer(opacity: Double = 1, options: GraphicsContext.ClipOptions = ClipOptions(),
                                      content: (inout GraphicsContext) throws -> Void) rethrows {
         let mark = _runOnMainActor(recorder) { $0.list.commands.count }
@@ -177,10 +178,13 @@ extension GraphicsContext {
             pair.0.list.commands.removeSubrange(pair.1...)
             return commands
         }
+        let inverse = options.contains(.inverse)
+        // An inverse layer with no opacity erases nothing from its mask.
+        if inverse && opacity <= 0 { return }
         guard opacity < 1 else {
-            layerMasks.append(recorded)
+            layerMasks.append((recorded, inverse))
             return
         }
-        layerMasks.append([.beginGroup(opacity: max(opacity, 0))] + recorded + [.endGroup])
+        layerMasks.append(([.beginGroup(opacity: max(opacity, 0))] + recorded + [.endGroup], inverse))
     }
 }

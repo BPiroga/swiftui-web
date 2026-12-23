@@ -19,7 +19,7 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `resolveSymbol(id:)`, `ResolvedSymbol` (`size`), `draw(_ symbol, at:anchor:)`, `draw(_ symbol, in:)` | implemented: the tagged `symbols` child (a `ForEach` id stands in for a missing tag), painted at its ideal size or resized |
 | `addFilter(_:options:)`, `Filter.blur`, `.shadow`, `.colorMatrix`, `.colorMultiply`, `.grayscale`, `.saturation`, `.brightness`, `.contrast`, `.colorInvert`, `.hueRotation`, `.luminanceToAlpha` | implemented: filters wrap each later operation on its own (`beginFilter`/`beginShadow` groups); `.alphaThreshold` accepted without effect; `FilterOptions`, `BlurOptions`, `ShadowOptions` accepted |
 | `GraphicsContext.BlendMode` (Core Graphics' 28 modes) | implemented (2026-12-10): the modes a view's `blendMode` has composite exactly; `clear` erases as `destinationOut` does, and `copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop` and `xor` draw normally, as a UIKit context's do here |
-| `clipToLayer(opacity:options:content:)` | implemented (2026-12-10): the layer `content` draws becomes a mask (`beginMask`) around each later operation, at `opacity`; `ClipOptions.inverse` ignored |
+| `clipToLayer(opacity:options:content:)` | implemented (2026-12-10): the layer `content` draws becomes a mask (`beginMask`) around each later operation, at `opacity`; with `ClipOptions.inverse` the mask is the operation's box with the layer erased from it (2026-12-23, `canvas/clip-layer`) |
 | `Filter.projectionTransform`, `.colorShader`, `.distortionShader`, `.layerShader` | projection: the affine part wraps each later operation in a `concat`; the shader filters are accepted without effect (shaders don't run in a browser) |
 | `Shading.meshGradient`, `.palette`, `.shader(_:bounds:)`, `.backdrop` | a mesh fills as a mesh style; a palette fills with its first shading; a shader fills as a shader style; the backdrop fills with nothing (a canvas records, it doesn't read pixels back) |
 | `ResolvedText.shading`, `lastBaseline(in:)` | implemented: a shading other than `.foreground` replaces the runs' colours |
@@ -57,6 +57,27 @@ a shadowed and a greyscaled rect, and a tiled image at half scale: Tier A exact,
 (the symbol glyph and the blur's spread differ a little). `CanvasImagesTests` cover the symbol
 and effect groups, the catalog lookups and the renderer's observation.
 
+## Layer clips (macOS 27.0.1, `canvas/clip-layer`, 2026-12-23)
+
+Fifteen 60 × 40 cells, each filled after one or two `clipToLayer` calls, rendered by SwiftUI 8.
+
+| Property | Value | Probe |
+|---|---|---|
+| Plain layer | the fill shows with the layer's alpha times `opacity`: an opaque ellipse layer at 0.5 leaves the red at alpha 128 inside it and nothing outside | pixels, cells (0, 0) and (3, 0) |
+| `.inverse` | the fill shows with one minus the layer's alpha: clear (alpha 0) under an opaque ellipse layer, whole in the cell's corners | cell (1, 0) |
+| `.inverse` with `opacity` | one minus the layer's alpha times `opacity`: an opaque layer at 0.5 and a 50 % black layer at 1 both leave the blue at alpha 127 under the ellipse | cells (2, 0) and (0, 1) |
+| Gradient layer | the inverse follows the alpha point by point: a black-to-clear gradient across the cell leaves the red at alpha 9, 66, 128, 193, 248 at x = 2, 15, 30, 45, 58 of 60 | cell (0, 2) |
+| Several layers | the masks multiply: a plain ellipse then an inverse bar draws the ellipse without the bar; two inverse bars leave the four corners | cells (2, 1) and (3, 1) |
+| Reach | an inverse layer hides nothing it does not cover: a fill beside the layer, and a later fill of the same context elsewhere, are whole | cells (1, 2) and (2, 3) |
+| Space | the layer draws in the context's space at the time of the call (a rotated context's layer is rotated with its fill); the context's own `opacity` applies after the mask | cells (0, 3) and (3, 2) |
+
+Here an inverse layer is recorded with ops every painter already has: `beginMask`, a black
+`fillRect` over the operation's bounds grown by a point, the layer inside a
+`beginBlend(.destinationOut)` group, `beginMasked`. An inverse layer at `opacity` 0 records no
+mask. Tier A exact; Tier C (CoreGraphics painter) 0.00 % of the pixels differ; Tier B in
+Chromium 0.18 % with the Canvas2D painter and 0.16 % with the WebGL painter; `CairoPainterTests`
+paints the same ops through cairo (`inverseLayerMask`).
+
 ## Verification (2026-09-03)
 
 Tier A: 2 fixtures exact. Tier B 2/2 in Chromium (≤ 0.11 %) and WebKit (≤ 0.03 %); Firefox 1/2
@@ -66,7 +87,7 @@ and flexibility. wasm js tests pass.
 
 ## Not yet covered
 
-`tiledImage`'s `sourceRect`, `ClipOptions.inverse`, `Filter.alphaThreshold`, perspective in
+`tiledImage`'s `sourceRect`, `ClipOptions.inverse` on `clip(to:)`, `Filter.alphaThreshold`, perspective in
 projection filters, the Porter-Duff blend modes beyond `sourceAtop`, `destinationOver` and
 `destinationOut`, a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.
