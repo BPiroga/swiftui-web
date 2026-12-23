@@ -218,7 +218,7 @@ struct VisualFormatParser {
                 guard let superview = (view as? UIView)?.superview else { throw Fault(description: "\(name) has no superview for '|'") }
                 let standard = connection.isStandard
                 for predicate in connection.predicates(standardSpacing: 0) {
-                    let constraint = NSLayoutConstraint(item: view, attribute: leading, relatedBy: predicate.relation, toItem: superview, attribute: standard ? leadingMargin : leading, multiplier: 1, constant: predicate.constant ?? 0)
+                    let constraint = gap(view, leading, predicate.relation, superview, standard ? leadingMargin : leading, predicate.constant ?? 0)
                     constraint.priority = predicate.priority
                     constraints.append(constraint)
                 }
@@ -227,7 +227,7 @@ struct VisualFormatParser {
             if let previous {
                 // `[previous]-x-[view]`: the view's leading is the previous view's trailing plus x (8 for `-`).
                 for predicate in pendingConnection.predicates(standardSpacing: 8) {
-                    let constraint = NSLayoutConstraint(item: view, attribute: leading, relatedBy: predicate.relation, toItem: previous.view, attribute: trailing, multiplier: 1, constant: predicate.constant ?? 0)
+                    let constraint = gap(view, leading, predicate.relation, previous.view, trailing, predicate.constant ?? 0)
                     constraint.priority = predicate.priority
                     constraints.append(constraint)
                 }
@@ -240,7 +240,7 @@ struct VisualFormatParser {
                 guard let superview = (view as? UIView)?.superview else { throw Fault(description: "\(name) has no superview for '|'") }
                 let standard = pendingConnection.isStandard
                 for predicate in pendingConnection.predicates(standardSpacing: 0) {
-                    let constraint = NSLayoutConstraint(item: superview, attribute: standard ? trailingMargin : trailing, relatedBy: predicate.relation, toItem: view, attribute: trailing, multiplier: 1, constant: predicate.constant ?? 0)
+                    let constraint = gap(superview, standard ? trailingMargin : trailing, predicate.relation, view, trailing, predicate.constant ?? 0)
                     constraint.priority = predicate.priority
                     constraints.append(constraint)
                 }
@@ -257,10 +257,37 @@ struct VisualFormatParser {
         return constraints
     }
 
-    private var leading: NSLayoutConstraint.Attribute { horizontal ? (options.contains(.directionLeftToRight) ? .left : .leading) : .top }
-    private var trailing: NSLayoutConstraint.Attribute { horizontal ? (options.contains(.directionLeftToRight) ? .right : .trailing) : .bottom }
-    private var leadingMargin: NSLayoutConstraint.Attribute { horizontal ? (options.contains(.directionLeftToRight) ? .leftMargin : .leadingMargin) : .topMargin }
-    private var trailingMargin: NSLayoutConstraint.Attribute { horizontal ? (options.contains(.directionLeftToRight) ? .rightMargin : .trailingMargin) : .bottomMargin }
+    /// A gap of `constant` from `second`'s edge to `first`'s, `first` after `second` in the
+    /// format's order. Right to left, the format's order runs leftwards on screen, so the
+    /// constraint reads the other way round (`second.left == first.right + constant`), as
+    /// UIKit's does, and the gap stays positive.
+    private func gap(_ first: Any, _ firstAttribute: NSLayoutConstraint.Attribute, _ relation: NSLayoutConstraint.Relation,
+                     _ second: Any, _ secondAttribute: NSLayoutConstraint.Attribute, _ constant: CGFloat) -> NSLayoutConstraint {
+        if horizontal, direction == .directionRightToLeft {
+            return NSLayoutConstraint(item: second, attribute: secondAttribute, relatedBy: relation, toItem: first, attribute: firstAttribute, multiplier: 1, constant: constant)
+        }
+        return NSLayoutConstraint(item: first, attribute: firstAttribute, relatedBy: relation, toItem: second, attribute: secondAttribute, multiplier: 1, constant: constant)
+    }
+
+    /// The format's direction: leading to trailing (the default), or fixed left to right or
+    /// right to left, where an `H:` format lays its views out from the right edge.
+    private var direction: NSLayoutConstraint.FormatOptions { options.intersection(.directionMask) }
+    private var leading: NSLayoutConstraint.Attribute {
+        guard horizontal else { return .top }
+        switch direction { case .directionLeftToRight: return .left; case .directionRightToLeft: return .right; default: return .leading }
+    }
+    private var trailing: NSLayoutConstraint.Attribute {
+        guard horizontal else { return .bottom }
+        switch direction { case .directionLeftToRight: return .right; case .directionRightToLeft: return .left; default: return .trailing }
+    }
+    private var leadingMargin: NSLayoutConstraint.Attribute {
+        guard horizontal else { return .topMargin }
+        switch direction { case .directionLeftToRight: return .leftMargin; case .directionRightToLeft: return .rightMargin; default: return .leadingMargin }
+    }
+    private var trailingMargin: NSLayoutConstraint.Attribute {
+        guard horizontal else { return .bottomMargin }
+        switch direction { case .directionLeftToRight: return .rightMargin; case .directionRightToLeft: return .leftMargin; default: return .trailingMargin }
+    }
 
     private static let alignments: [(NSLayoutConstraint.FormatOptions, NSLayoutConstraint.Attribute)] = [
         (.alignAllLeft, .left), (.alignAllRight, .right), (.alignAllTop, .top), (.alignAllBottom, .bottom), (.alignAllLeading, .leading),

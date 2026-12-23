@@ -537,6 +537,19 @@ open class WKWebView: UIView, _UIHostElementProviding {
         DispatchQueue.main.async { completionHandler?(nil, error) }
     }
 
+    /// Evaluates JavaScript in a frame and content world, which a page of another origin refuses
+    /// as the one-argument form does: the completion gets the refusal as a failure.
+    open func evaluateJavaScript(_ javaScriptString: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld,
+                                 completionHandler: (@MainActor (Result<Any, any Error>) -> Void)? = nil) {
+        let error = WKError(.javaScriptExceptionOccurred, message: "WKWebView: the page's origin is not the app's; a script cannot run in it")
+        DispatchQueue.main.async { completionHandler?(.failure(error)) }
+    }
+
+    @discardableResult
+    open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld) async throws -> Any? {
+        throw WKError(.javaScriptExceptionOccurred, message: "WKWebView: the page's origin is not the app's; a script cannot run in it")
+    }
+
     @discardableResult
     open func evaluateJavaScript(_ javaScript: String) async throws -> Any? {
         throw WKError(.javaScriptExceptionOccurred, message: "WKWebView: the page's origin is not the app's; a script cannot run in it")

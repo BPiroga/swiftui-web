@@ -104,6 +104,14 @@ public final class Runtime {
             requestFullLayout()
         }
     }
+    /// Changes the root environment as a host sees fit (a UIKit host's traits for the keys that
+    /// bridge to them), re-applying the root view so every node reads the new values.
+    package func updateRootEnvironment(_ change: (inout EnvironmentValues) -> Void) {
+        change(&rootEnvironment)
+        root.environment = rootEnvironment
+        root.reapply?(rootEnvironment)
+        requestFullLayout()
+    }
     /// Whether the page is visible and focused, set by hosts; `scenePhase` follows (active while
     /// visible and focused, inactive while visible, background while hidden).
     public var hostIsVisible = true {

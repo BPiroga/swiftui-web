@@ -56,6 +56,17 @@ final class RepresentableTree: _PlatformViewTree {
     /// is the appearance, the dynamic type size the content size category, the layout direction
     /// and the size classes theirs) and the safe area its window's insets.
     func layout(size: CGSize, safeAreaInsets: EdgeInsets, environment: EnvironmentValues) {
+        applyTraits(environment: environment)
+        // A controller dismissing with no presenter of UIKit's closes the presentation the
+        // representable sits in (SwiftUI's sheet over an `SFSafariViewController`'s Done).
+        let dismiss = environment.dismiss
+        hosted.dismissHandler = { dismiss() }
+        hosted.safeAreaInsets = UIEdgeInsets(top: safeAreaInsets.top, left: safeAreaInsets.leading, bottom: safeAreaInsets.bottom, right: safeAreaInsets.trailing)
+        hosted.layout(size: size)
+    }
+
+    /// The environment's traits on the tree's window (unchanged traits change nothing).
+    func applyTraits(environment: EnvironmentValues) {
         var traits = UITraitOverrides()
         traits.userInterfaceStyle = environment.colorScheme == .dark ? .dark : .light
         traits.preferredContentSizeCategory = Self.contentSizeCategory(for: environment.dynamicTypeSize)
@@ -64,13 +75,9 @@ final class RepresentableTree: _PlatformViewTree {
         traits.verticalSizeClass = environment.verticalSizeClass.map { $0 == .compact ? .compact : .regular }
         traits.accessibilityContrast = environment.colorSchemeContrast == .increased ? .high : .normal
         traits.legibilityWeight = environment.legibilityWeight == .bold ? .bold : .regular
+        // The app's own traits: those the UIKit host above passed in, and the bridged keys'.
+        environment._applyBridgedTraits(to: &traits)
         hosted.traitOverrides = traits
-        // A controller dismissing with no presenter of UIKit's closes the presentation the
-        // representable sits in (SwiftUI's sheet over an `SFSafariViewController`'s Done).
-        let dismiss = environment.dismiss
-        hosted.dismissHandler = { dismiss() }
-        hosted.safeAreaInsets = UIEdgeInsets(top: safeAreaInsets.top, left: safeAreaInsets.leading, bottom: safeAreaInsets.bottom, right: safeAreaInsets.trailing)
-        hosted.layout(size: size)
     }
 
     static func contentSizeCategory(for size: DynamicTypeSize) -> UIContentSizeCategory {

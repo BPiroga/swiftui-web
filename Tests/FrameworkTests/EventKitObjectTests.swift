@@ -21,6 +21,21 @@ import WebFoundation
         #expect(event.title == "Standup")
     }
 
+    /// Calendars and sources are objects too (#956), and a calendar stays equal only to itself.
+    @Test func calendarsAndSourcesAreObjects() {
+        func needsRefresh(_ object: EKObject) -> Bool { object.hasChanges }
+        let store = EKEventStore()
+        let work = EKCalendar(for: .event, eventStore: store), home = EKCalendar(for: .event, eventStore: store)
+        work.title = "Work"
+        #expect(needsRefresh(work) && work.isNew)
+        let asSource: (EKSource) -> EKObject = { $0 }
+        _ = asSource
+        #expect(work == work && work != home)
+        #expect(Set([work, home, work]).count == 2)
+        let calendars: Set<EKCalendar> = [work]
+        #expect(calendars.contains(work) && !calendars.contains(home))
+    }
+
     @Test func descriptorsKeepWhatTheyAreGiven() throws {
         let url = try #require(URL(string: "https://example.com/room/42"))
         let link = EKVirtualConferenceURLDescriptor(title: "Join", url: url)

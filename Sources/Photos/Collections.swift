@@ -117,9 +117,17 @@ open class PHAssetCollection: PHCollection, @unchecked Sendable {
     package func _assets(options: PHFetchOptions?) -> [PHAsset] {
         if let transient = _transient { return _PhotoLibraryStore.limited(transient, options) }
         if assetCollectionType == .album {
-            let all = _PhotoLibraryStore.assets(where: { _ in true }, options: options)
-            let ordered = _assetIdentifiers.compactMap { id in all.first { $0.localIdentifier == id } }
-            return _PhotoLibraryStore.limited(ordered, options)
+            // Membership first, then the options: an explicit sort orders the album's assets,
+            // else they keep the album's order, and the limit counts only its assets.
+            let members = Set(_assetIdentifiers)
+            let unlimited = PHFetchOptions()
+            unlimited.includeHiddenAssets = options?.includeHiddenAssets ?? false
+            unlimited.sortDescriptors = options?.sortDescriptors
+            var found = _PhotoLibraryStore.assets(where: { members.contains($0.localIdentifier) }, options: unlimited)
+            if (options?.sortDescriptors ?? []).isEmpty {
+                found = _assetIdentifiers.compactMap { id in found.first { $0.localIdentifier == id } }
+            }
+            return _PhotoLibraryStore.limited(found, options)
         }
         let recent = Date().addingTimeInterval(-30 * 24 * 3600)
         var options = options
