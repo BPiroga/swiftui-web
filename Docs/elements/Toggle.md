@@ -19,7 +19,7 @@ Apple docs: [Toggle](https://developer.apple.com/documentation/swiftui/toggle),
 | Space, Return | implemented: the focused toggle flips (the runtime's generic activation) |
 | Focus ring | implemented, approximate: the accent ring around the checkbox or switch, not the label (`_FocusRingProviding`) |
 | Hover | no change, as on macOS |
-| `controlSize` | implemented, approximate: 12 / 14 / 16 / 18 pt checkboxes for mini / small / regular / large with 9 / 11 / 13 / 13 pt labels, 36 × 16 and 45 × 20 mini and small switches (from macOS 26.6's differences, "macOS 26.6" below); iOS keeps its one switch |
+| `controlSize` | implemented, measured (`toggle/sizes`, "Control sizes" below): 12 / 14 / 16 / 18 / 18 pt checkboxes for mini to extra large with 9 / 11 / 13 / 13 / 13 pt labels; 36 × 16, 44 × 20, 54 × 24, 64 × 28 and 80 × 36 switches whose label stays the body font; iOS keeps its one switch |
 | `tint` | implemented: the iOS switch's on track; on macOS the checkbox and switch of an active window (`Runtime.windowIsActive`, off by default as the goldens are inactive windows: the accent fill with a white mark, approximate) |
 | Switch knob shadow | implemented: two 1 pt rings of black at 4.5 % around the knob (toggle/styles pixels: the track reads 51/255 next to the knob, 44 two points away, over its 36) |
 
@@ -65,10 +65,34 @@ is the regular); a tint shows nothing in an inactive window. The runtime keeps t
 goldens' 16 pt checkbox and 54 × 24 switch and shifts the other sizes by 26.6's differences;
 `ToggleLooksTests` hold the behaviour.
 
+## Control sizes (macOS 27.0.1, `toggle/sizes`, 2026-12-23)
+
+A checkbox and a switch at each `controlSize`, with the label and alone, on and off.
+
+| | mini | small | regular | large | extraLarge |
+|---|---|---|---|---|---|
+| Checkbox box | 12 | 14 | 16 | 18 | 18 |
+| Checkbox label | 9 pt, 1 from the box | 11 pt, 4 from the box | 13 pt (body), 5 | body, 5 | body, 5 |
+| Checkbox with "Enabled" | 48.5 × 12 | 60.5 × 14.125 | 70 × 18.5 | 72 × 18.5 | 72 × 18.5 |
+| Switch track | 36 × 16 | 44 × 20 | 54 × 24 | 64 × 28 | 80 × 36 |
+| Switch knob (inset) | 21 × 13 (1.5) | 26 × 16 (2) | 32 × 20 (2) | 38 × 24 (2) | 47 × 30 (3) |
+| Switch with "Enabled" | 93 × 18.5 | 101 × 20 | 111 × 24 | 121 × 28 | 137 × 36 |
+
+A switch's label is the body font at every size, 8 pt before the track (the label is 49 × 18.5,
+so a mini switch with its label is 18.5 tall around a 16 pt track). The small checkbox is 14.125
+tall: the 11 pt label's cap-height centre sits on the box's centre and its 14 pt line reaches an
+eighth of a point above the box. Tier A exact; Tier C 0.86 % (the native text engine lays the
+9 pt line 12 tall, so `miniCheckbox` is allowed there).
+
+Open: on macOS 27 the checked box keeps the accent fill in the harness's inactive window (the
+macOS 26.2 goldens, `toggle/basic` among them, draw it grey; regenerated here their frames are
+the same and only the checked boxes differ). The runtime still draws the 26.2 grey there, which
+is the 0.86 %.
+
 ## Not yet covered
 
-The pressed look, the macOS control sizes, tint and active-window accent against an active
-26.2 window, a mixed switch (iOS has none), `ToggleStyle` for the mixed state in custom styles.
+The pressed look, tint and active-window accent against an active window, macOS 27's accent
+fill on a checked box in an inactive window, a mixed switch (iOS has none), `ToggleStyle` for the mixed state in custom styles.
 
 2026-09-04 (`groupbox/basic` `content`): a checkbox directly under a text sits 6 below it, its own
 spacing replacing the text's 8.15, so the toggle declares that value in the text-to-text category

@@ -1,0 +1,195 @@
+{
+  "fixture" : "toggle\/sizes",
+  "frames" : {
+    "extraLargeBox" : {
+      "height" : 18,
+      "width" : 18,
+      "x" : 106.5,
+      "y" : 196.25
+    },
+    "extraLargeCheckbox" : {
+      "height" : 18.5,
+      "width" : 72,
+      "x" : 22.5,
+      "y" : 196
+    },
+    "extraLargeKnob" : {
+      "height" : 36,
+      "width" : 80,
+      "x" : 285.5,
+      "y" : 187.25
+    },
+    "extraLargeOff" : {
+      "height" : 36,
+      "width" : 80,
+      "x" : 377.5,
+      "y" : 187.25
+    },
+    "extraLargeRow" : {
+      "height" : 36,
+      "width" : 435,
+      "x" : 22.5,
+      "y" : 187.25
+    },
+    "extraLargeSwitch" : {
+      "height" : 36,
+      "width" : 137,
+      "x" : 136.5,
+      "y" : 187.25
+    },
+    "largeBox" : {
+      "height" : 18,
+      "width" : 18,
+      "x" : 106.5,
+      "y" : 154.25
+    },
+    "largeCheckbox" : {
+      "height" : 18.5,
+      "width" : 72,
+      "x" : 22.5,
+      "y" : 154
+    },
+    "largeKnob" : {
+      "height" : 28,
+      "width" : 64,
+      "x" : 269.5,
+      "y" : 149.25
+    },
+    "largeOff" : {
+      "height" : 28,
+      "width" : 64,
+      "x" : 345.5,
+      "y" : 149.25
+    },
+    "largeRow" : {
+      "height" : 28,
+      "width" : 387,
+      "x" : 22.5,
+      "y" : 149.25
+    },
+    "largeSwitch" : {
+      "height" : 28,
+      "width" : 121,
+      "x" : 136.5,
+      "y" : 149.25
+    },
+    "miniBox" : {
+      "height" : 12,
+      "width" : 12,
+      "x" : 83,
+      "y" : 60
+    },
+    "miniCheckbox" : {
+      "height" : 12,
+      "width" : 48.5,
+      "x" : 22.5,
+      "y" : 60
+    },
+    "miniKnob" : {
+      "height" : 16,
+      "width" : 36,
+      "x" : 212,
+      "y" : 58
+    },
+    "miniOff" : {
+      "height" : 16,
+      "width" : 36,
+      "x" : 260,
+      "y" : 58
+    },
+    "miniRow" : {
+      "height" : 18.5,
+      "width" : 273.5,
+      "x" : 22.5,
+      "y" : 56.75
+    },
+    "miniSwitch" : {
+      "height" : 18.5,
+      "width" : 93,
+      "x" : 107,
+      "y" : 56.75
+    },
+    "regularBox" : {
+      "height" : 16,
+      "width" : 16,
+      "x" : 104.5,
+      "y" : 119.25
+    },
+    "regularCheckbox" : {
+      "height" : 18.5,
+      "width" : 70,
+      "x" : 22.5,
+      "y" : 118
+    },
+    "regularKnob" : {
+      "height" : 24,
+      "width" : 54,
+      "x" : 255.5,
+      "y" : 115.25
+    },
+    "regularOff" : {
+      "height" : 24,
+      "width" : 54,
+      "x" : 321.5,
+      "y" : 115.25
+    },
+    "regularRow" : {
+      "height" : 24,
+      "width" : 353,
+      "x" : 22.5,
+      "y" : 115.25
+    },
+    "regularSwitch" : {
+      "height" : 24,
+      "width" : 111,
+      "x" : 132.5,
+      "y" : 115.25
+    },
+    "smallBox" : {
+      "height" : 14,
+      "width" : 14,
+      "x" : 95,
+      "y" : 88.25
+    },
+    "smallCheckbox" : {
+      "height" : 14.124755859375,
+      "width" : 60.5,
+      "x" : 22.5,
+      "y" : 88.1876220703125
+    },
+    "smallKnob" : {
+      "height" : 20,
+      "width" : 44,
+      "x" : 234,
+      "y" : 85.25
+    },
+    "smallOff" : {
+      "height" : 20,
+      "width" : 44,
+      "x" : 290,
+      "y" : 85.25
+    },
+    "smallRow" : {
+      "height" : 20,
+      "width" : 311.5,
+      "x" : 22.5,
+      "y" : 85.25
+    },
+    "smallSwitch" : {
+      "height" : 20,
+      "width" : 101,
+      "x" : 121,
+      "y" : 85.25
+    },
+    "stack" : {
+      "height" : 166.5,
+      "width" : 435,
+      "x" : 22.5,
+      "y" : 56.75
+    }
+  },
+  "size" : {
+    "height" : 280,
+    "width" : 480
+  }
+}

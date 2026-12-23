@@ -42,6 +42,7 @@ private struct Item {
     }
 
     private func commands(_ runtime: Runtime) -> [String] { runtime.render(scale: 2).commands.map(\.description) }
+    private static func number(_ value: CGFloat) -> String { value == value.rounded() ? "\(Int(value))" : "\(Double(value))" }
 
     @Test func sourcesShareTheirStateAndDisagreeIntoAMixedDash() {
         let model = Sources()
@@ -78,16 +79,38 @@ private struct Item {
     }
 
     @Test func controlSizesAndTint() {
+        let sizes: [(ControlSize, String)] = [(.mini, "mini"), (.small, "small"), (.regular, "regular"), (.large, "large"), (.extraLarge, "extraLarge")]
         let runtime = runtime(VStack(alignment: .leading, spacing: 8) {
             Toggle("Mini", isOn: .constant(true)).controlSize(.mini)._probe("mini")
             Toggle("Enabled", isOn: .constant(true)).controlSize(.large)._probe("large")
-            Toggle("Enabled", isOn: .constant(true)).toggleStyle(.switch).controlSize(.mini).labelsHidden()._probe("switchMini")
+            Toggle("Enabled", isOn: .constant(true)).controlSize(.extraLarge)._probe("extraLarge")
+            Toggle("Mini", isOn: .constant(true)).toggleStyle(.switch).controlSize(.mini)._probe("switchMiniLabelled")
+            ForEach(sizes, id: \.1) { size in
+                Toggle("Enabled", isOn: .constant(true)).toggleStyle(.switch).controlSize(size.0).labelsHidden()._probe("switch-\(size.1)")
+            }
         })
-        // Mini: a 12 pt box, a 9 pt label (28 wide); large: an 18 pt box with the body label.
+        // toggle/sizes. Mini: a 12 pt box and a 9 pt label (28 wide) 1 pt from it; large and
+        // extra large: an 18 pt box with the body label 5 pt from it.
         let mini = runtime.probeFrames["mini"], large = runtime.probeFrames["large"]
-        #expect(mini?.size == CGSize(width: 45, height: 12), "\(String(describing: mini))")
+        #expect(mini?.size == CGSize(width: 41, height: 12), "\(String(describing: mini))")
         #expect(large?.size == CGSize(width: 63, height: 18), "\(String(describing: large))")
-        #expect(runtime.probeFrames["switchMini"]?.size == CGSize(width: 36, height: 16))
+        #expect(runtime.probeFrames["extraLarge"]?.size == CGSize(width: 63, height: 18))
+        // A switch's label stays the body font at every size: 40 wide, 8 from the 36 pt track.
+        #expect(runtime.probeFrames["switchMiniLabelled"]?.size == CGSize(width: 84, height: 16))
+        // The tracks, and the knobs inside them (the last fillRRect of each switch).
+        let tracks = [CGSize(width: 36, height: 16), CGSize(width: 44, height: 20), CGSize(width: 54, height: 24), CGSize(width: 64, height: 28), CGSize(width: 80, height: 36)]
+        let knobs: [(CGSize, CGFloat)] = [(CGSize(width: 21, height: 13), 1.5), (CGSize(width: 26, height: 16), 2), (CGSize(width: 32, height: 20), 2),
+                                          (CGSize(width: 38, height: 24), 2), (CGSize(width: 47, height: 30), 3)]
+        let drawn = commands(runtime)
+        for (index, size) in sizes.enumerated() {
+            let frame = runtime.probeFrames["switch-\(size.1)"] ?? .zero
+            #expect(frame.size == tracks[index], "\(size.1): \(frame)")
+            // On: the knob at the trailing end, inset from the track.
+            let knob = CGRect(x: frame.maxX - knobs[index].1 - knobs[index].0.width, y: frame.minY + knobs[index].1,
+                              width: knobs[index].0.width, height: knobs[index].0.height)
+            let command = "fillRRect(\(Self.number(knob.minX)), \(Self.number(knob.minY)), \(Self.number(knob.width)), \(Self.number(knob.height))) r=\(Self.number(knob.height / 2)) "
+            #expect(drawn.contains { $0.hasPrefix(command) }, "\(size.1): no knob \(command) in \(drawn.filter { $0.hasPrefix("fillRRect") })")
+        }
         // iOS: the tint colours the switch's on track.
         let ios = self.runtime(Toggle("Enabled", isOn: .constant(true)).tint(Color(red: 1, green: 0, blue: 0)).labelsHidden(), iOS: true)
         #expect(commands(ios).contains { $0.hasPrefix("fillRRect") && $0.hasSuffix("#FF0000") })

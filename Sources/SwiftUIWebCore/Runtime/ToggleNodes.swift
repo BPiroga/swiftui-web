@@ -144,9 +144,11 @@ package final class SwitchNode: LeafNode<_SwitchControl> {
     private var macSizes: (track: CGSize, knob: CGSize, inset: CGFloat) {
         if view.small { return (PlatformMetrics.formGroupedSwitchSize, PlatformMetrics.formGroupedSwitchKnobSize, 1) }
         switch view.size {
-        case .mini: return (PlatformMetrics.switchMiniSize, PlatformMetrics.switchMiniKnobSize, 1)
+        case .mini: return (PlatformMetrics.switchMiniSize, PlatformMetrics.switchMiniKnobSize, PlatformMetrics.switchMiniKnobInset)
         case .small: return (PlatformMetrics.switchSmallSize, PlatformMetrics.switchSmallKnobSize, PlatformMetrics.switchKnobInset)
-        default: return (PlatformMetrics.switchSize, PlatformMetrics.switchKnobSize, PlatformMetrics.switchKnobInset)
+        case .regular: return (PlatformMetrics.switchSize, PlatformMetrics.switchKnobSize, PlatformMetrics.switchKnobInset)
+        case .large: return (PlatformMetrics.switchLargeSize, PlatformMetrics.switchLargeKnobSize, PlatformMetrics.switchKnobInset)
+        case .extraLarge: return (PlatformMetrics.switchExtraLargeSize, PlatformMetrics.switchExtraLargeKnobSize, PlatformMetrics.switchExtraLargeKnobInset)
         }
     }
 

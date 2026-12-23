@@ -51,6 +51,31 @@ public enum ToggleFixtures {
         .probe("stack")
     }
 
+    /// The control sizes: a checkbox and a switch at each, with the label and with the control
+    /// alone, on and off.
+    public static let sizes = Fixture("toggle/sizes", size: CGSize(width: 480, height: 280)) {
+        VStack(alignment: .leading, spacing: 10) {
+            sizeRow("mini", .mini)
+            sizeRow("small", .small)
+            sizeRow("regular", .regular)
+            sizeRow("large", .large)
+            sizeRow("extraLarge", .extraLarge)
+        }
+        .probe("stack")
+    }
+
+    @MainActor private static func sizeRow(_ name: String, _ size: ControlSize) -> some View {
+        HStack(spacing: 12) {
+            Toggle("Enabled", isOn: .constant(true)).probe("\(name)Checkbox")
+            Toggle("Enabled", isOn: .constant(false)).labelsHidden().probe("\(name)Box")
+            Toggle("Enabled", isOn: .constant(true)).toggleStyle(.switch).probe("\(name)Switch")
+            Toggle("Enabled", isOn: .constant(true)).toggleStyle(.switch).labelsHidden().probe("\(name)Knob")
+            Toggle("Enabled", isOn: .constant(false)).toggleStyle(.switch).labelsHidden().probe("\(name)Off")
+        }
+        .controlSize(size)
+        .probe("\(name)Row")
+    }
+
     /// Behaviour: the checkbox and a text follow the model.
     public static let steps = Fixture(
         "toggle/steps", size: CGSize(width: 240, height: 120),
@@ -67,7 +92,7 @@ public enum ToggleFixtures {
         .probe("row")
     }
 
-    public static let all: [Fixture] = [basic, styles, steps]
+    public static let all: [Fixture] = [basic, styles, steps, sizes]
 }
 
 /// A source for `Toggle(sources:isOn:)`.

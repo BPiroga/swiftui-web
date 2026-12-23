@@ -41,6 +41,8 @@ extension PlatformMetrics {
     package static var checkboxMiniSize: CGFloat { current.checkboxMiniSize }
     package static var checkboxSmallSize: CGFloat { current.checkboxSmallSize }
     package static var checkboxLargeSize: CGFloat { current.checkboxLargeSize }
+    package static var checkboxMiniLabelSpacing: CGFloat { current.checkboxMiniLabelSpacing }
+    package static var checkboxSmallLabelSpacing: CGFloat { current.checkboxSmallLabelSpacing }
     package static var controlMiniFontSize: CGFloat { current.controlMiniFontSize }
     package static var controlSmallFontSize: CGFloat { current.controlSmallFontSize }
     package static var checkboxMixedDashInset: CGFloat { current.checkboxMixedDashInset }
@@ -49,6 +51,12 @@ extension PlatformMetrics {
     package static var switchMiniKnobSize: CGSize { current.switchMiniKnobSize }
     package static var switchSmallSize: CGSize { current.switchSmallSize }
     package static var switchSmallKnobSize: CGSize { current.switchSmallKnobSize }
+    package static var switchMiniKnobInset: CGFloat { current.switchMiniKnobInset }
+    package static var switchLargeSize: CGSize { current.switchLargeSize }
+    package static var switchLargeKnobSize: CGSize { current.switchLargeKnobSize }
+    package static var switchExtraLargeSize: CGSize { current.switchExtraLargeSize }
+    package static var switchExtraLargeKnobSize: CGSize { current.switchExtraLargeKnobSize }
+    package static var switchExtraLargeKnobInset: CGFloat { current.switchExtraLargeKnobInset }
     package static var switchKnobShadowRingAlpha: Double { current.switchKnobShadowRingAlpha }
     package static var switchKnobShadowRingSpread: CGFloat { current.switchKnobShadowRingSpread }
     package static var checkboxAccentCheckAlpha: Double { current.checkboxAccentCheckAlpha }

@@ -229,11 +229,12 @@
         {
           "api": "Toggle (isOn:label:, title, image, systemImage, configuration) / ToggleStyle / ToggleStyleConfiguration / toggleStyle",
           "status": "partial",
-          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (approximate from macOS 26.6), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18)",
+          "notes": "Checkbox (default), switch and button styles measured in layout and on/off pixels; activation on release inside; checkbox semantics (aria-checked); no pressed/hover/focus looks, keyboard, mixed state or Toggle(sources:); Toggle(sources:isOn:) with the mixed dash, Space, the focus ring on the control, controlSize (measured on macOS 27.0.1, toggle/sizes, 2026-12-23: 12 / 14 / 16 / 18 / 18 pt boxes with 9 / 11 / 13 pt labels, 36 × 16 to 80 × 36 switches with their knobs, a switch's label the body font at every size), tint (the iOS switch; macOS with Runtime.windowIsActive), the switch knob's shadow (2026-10-04) Right-to-left (2026-10-09): the switch sits left of its label with the on knob at its left end (RTLTests).; Toggle(_:image:sources:isOn:) and Toggle(_:systemImage:sources:isOn:) (2026-12-18)",
           "fixtures": [
             "toggle/basic",
             "toggle/styles",
-            "toggle/steps"
+            "toggle/steps",
+            "toggle/sizes"
           ]
         },
         {

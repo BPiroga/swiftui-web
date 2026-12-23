@@ -59,22 +59,33 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var checkboxFillOff = 25.0 / 255
     package var checkboxDisabledFillOn = 18.0 / 255              // approximate
     package var checkboxDisabledFillOff = 13.0 / 255
-    // Control sizes and the mixed state (toggle/looks on macOS 26.6: 10 / 12 / 14 / 16 pt boxes for
-    // mini / small / regular / large with 9 / 11 / 13 / 13 pt labels, a 2 pt dash across the box's
-    // middle when mixed; the 26.2 goldens' 16 pt regular shifts the others; approximate).
+    // Control sizes (toggle/sizes, macOS 27.0.1): 12 / 14 / 16 / 18 / 18 pt boxes for mini to
+    // extra large with 9 / 11 / 13 / 13 / 13 pt labels. The mixed state (toggle/looks on macOS
+    // 26.6): a 2 pt dash across the box's middle.
     package var checkboxMiniSize: CGFloat = 12
     package var checkboxSmallSize: CGFloat = 14
     package var checkboxLargeSize: CGFloat = 18
+    // The label sits 1 pt from a mini box and 4 from a small one (5 from the others): the
+    // toggles are 48.5 and 60.5 wide around 35.5 and 42.5 pt labels.
+    package var checkboxMiniLabelSpacing: CGFloat = 1
+    package var checkboxSmallLabelSpacing: CGFloat = 4
     package var controlMiniFontSize: CGFloat = 9
     package var controlSmallFontSize: CGFloat = 11
     package var checkboxMixedDashInset: CGFloat = 4                 // the dash from 4 to 12 of a 16 pt box
     package var checkboxMixedDashWidth: CGFloat = 2
-    // Switch sizes (toggle/looks, 26.6: the mini and small switches 15 and 18 tall with 13 and 16 pt
-    // knobs next to a 22 pt regular; the 26.2 regular is 24 with a 32 × 20 pill knob; approximate).
+    // Switch sizes (toggle/sizes, macOS 27.0.1): tracks 36 × 16, 44 × 20, 54 × 24, 64 × 28 and
+    // 80 × 36 for mini to extra large; pill knobs 21 × 13 inset 1.5, 26 × 16, 32 × 20 and 38 × 24
+    // inset 2, and 47 × 30 inset 3.
     package var switchMiniSize = CGSize(width: 36, height: 16)
-    package var switchMiniKnobSize = CGSize(width: 22, height: 14)
-    package var switchSmallSize = CGSize(width: 45, height: 20)
-    package var switchSmallKnobSize = CGSize(width: 27, height: 16)
+    package var switchMiniKnobSize = CGSize(width: 21, height: 13)
+    package var switchMiniKnobInset: CGFloat = 1.5
+    package var switchSmallSize = CGSize(width: 44, height: 20)
+    package var switchSmallKnobSize = CGSize(width: 26, height: 16)
+    package var switchLargeSize = CGSize(width: 64, height: 28)
+    package var switchLargeKnobSize = CGSize(width: 38, height: 24)
+    package var switchExtraLargeSize = CGSize(width: 80, height: 36)
+    package var switchExtraLargeKnobSize = CGSize(width: 47, height: 30)
+    package var switchExtraLargeKnobInset: CGFloat = 3
     // The knob's soft shadow (toggle/styles pixels: the track reads 51 / 255 next to the knob and
     // 44 two points away, over its 36): two rings around the knob.
     package var switchKnobShadowRingAlpha = 0.045
