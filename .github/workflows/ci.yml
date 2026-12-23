@@ -100,8 +100,7 @@ jobs:
           fi
   macos:
     # GitHub's Xcode 27 image: Swift 6.4.4 builds against Xcode 27's macOS SDK, as apps built
-    # with Xcode 27 do. On macos-15, 6.4.4 with Xcode 16.4's SDK made Foundation's ASCII decoding
-    # take bytes over 0x7F, which 6.3.3 there rejects.
+    # with Xcode 27 do.
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
