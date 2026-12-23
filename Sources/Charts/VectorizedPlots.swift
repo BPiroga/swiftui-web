@@ -196,20 +196,39 @@ extension VectorizedChartContent {
         _vectorized { _, _ in }
     }
 
+    /// Leaves out of what assistive technology reads each mark whose element says so.
     public func accessibilityHidden(_ keyPath: KeyPath<DataElement, Bool>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.accessibility.hidden = element[keyPath: keyPath] }
     }
 
     public func accessibilityIdentifier(_ keyPath: KeyPath<DataElement, String>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.accessibility.identifier = element[keyPath: keyPath] }
     }
 
+    /// Each mark's label for assistive technology, read from its element.
     public func accessibilityLabel(_ keyPath: KeyPath<DataElement, some StringProtocol>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.accessibility.label = String(element[keyPath: keyPath]) }
     }
 
+    public func accessibilityLabel(_ keyPath: KeyPath<DataElement, Text>) -> some VectorizedChartContent<DataElement> {
+        _vectorized { element, record in record.accessibility.label = element[keyPath: keyPath].resolvedString }
+    }
+
+    public func accessibilityLabel(_ keyPath: KeyPath<DataElement, LocalizedStringKey>) -> some VectorizedChartContent<DataElement> {
+        _vectorized { element, record in record.accessibility.label = Text(element[keyPath: keyPath]).resolvedString }
+    }
+
+    /// Each mark's value for assistive technology, read from its element.
     public func accessibilityValue(_ keyPath: KeyPath<DataElement, some StringProtocol>) -> some VectorizedChartContent<DataElement> {
-        _vectorized { _, _ in }
+        _vectorized { element, record in record.accessibility.value = String(element[keyPath: keyPath]) }
+    }
+
+    public func accessibilityValue(_ keyPath: KeyPath<DataElement, Text>) -> some VectorizedChartContent<DataElement> {
+        _vectorized { element, record in record.accessibility.value = element[keyPath: keyPath].resolvedString }
+    }
+
+    public func accessibilityValue(_ keyPath: KeyPath<DataElement, LocalizedStringKey>) -> some VectorizedChartContent<DataElement> {
+        _vectorized { element, record in record.accessibility.value = Text(element[keyPath: keyPath]).resolvedString }
     }
 }
 
