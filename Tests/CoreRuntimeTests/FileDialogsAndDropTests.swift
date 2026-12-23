@@ -394,6 +394,11 @@ private struct Modern: View {
             .tabItem { Text("One") }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Mlem's navigation layer (iOS 27), and the bars' other minimization settings.
+        .toolbarMinimizationSafeAreaAdjustment(.disabled, for: .navigationBar)
+        .toolbarMinimizationSafeAreaAdjustment(.enabled, for: .navigationBar, .bottomBar)
+        .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
+        .toolbarMinimizationRestoration(.atScrollEdge, for: .navigationBar, .bottomBar)
     }
 }
 
