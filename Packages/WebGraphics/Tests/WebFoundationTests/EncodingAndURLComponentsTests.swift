@@ -35,7 +35,11 @@ import Foundation
         let bad: [[UInt8]] = [[0xC3], [0xFF, 0xFE, 0x00], [0x80], [0xED, 0xA0, 0x80], [0xD8, 0x00]]
         for bytes in bad {
             #expect(_TextEncoding.decode(bytes, as: .utf8) == String(data: Data(bytes), encoding: .utf8), "utf8 \(bytes)")
-            #expect(_TextEncoding.decode(bytes, as: .ascii) == String(data: Data(bytes), encoding: .ascii), "ascii \(bytes)")
+            // Every one of these holds a byte over 0x7F, which ASCII rejects. Foundation on Darwin
+            // rejects it too for a current binary, but keeps NSString's older answer (the bytes
+            // read as ISO Latin 1) on a compatibility path for some binaries, and the test binary
+            // Swift 6.4.4 links takes that path; apps built with a current SDK get nil.
+            #expect(_TextEncoding.decode(bytes, as: .ascii) == nil, "ascii \(bytes)")
         }
         // A byte-order mark picks the order; without one UTF-16 reads big-endian.
         #expect(_TextEncoding.decode([0xFE, 0xFF, 0x00, 0x41], as: .utf16) == String(data: Data([0xFE, 0xFF, 0x00, 0x41]), encoding: .utf16))

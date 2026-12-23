@@ -88,6 +88,77 @@ import WebGraphicsCairo
         #expect(pixel(surface, 45, 10) == (255, 0, 0, 1), "inside the mask")
         #expect(pixel(surface, 45, 50) == (200, 200, 200, 1), "outside the mask")
     }
+
+    /// A colour matrix filters its group's pixels inside the group's box: at scale 2 and under
+    /// a clip, where the group's surface starts at the clip's corner.
+    @Test func colourMatrixFilters() {
+        var list = DisplayList()
+        list.append(.save)
+        list.append(.clipRect(CGRect(x: 20, y: 20, width: 60, height: 60)))
+        // Red and green swapped, blue and alpha kept.
+        let swap = ColorMatrix([0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0])
+        list.append(.beginFilter(.colorMatrix(swap), bounds: CGRect(x: 20, y: 20, width: 40, height: 40)))
+        list.append(.fillRect(CGRect(x: 10, y: 10, width: 80, height: 80), RGBA(r: 255, g: 0, b: 0)))
+        list.append(.endGroup)
+        list.append(.restore)
+        // A threshold as a canvas records one: the colour where the alpha is over a half.
+        let cut = ColorMatrix([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 128, -63])
+        for (x, alpha) in [(0.0, 0.3), (10.0, 0.7)] {
+            list.append(.beginFilter(.colorMatrix(cut), bounds: CGRect(x: x, y: 90, width: 10, height: 10)))
+            list.append(.fillRect(CGRect(x: x, y: 90, width: 10, height: 10), RGBA(r: 255, g: 0, b: 0, a: alpha)))
+            list.append(.endGroup)
+        }
+        let painter = CairoPainter()
+        let (surface, _, _) = painter.image(of: list, size: CGSize(width: 100, height: 100), scale: 2)
+        #expect(pixel(surface, 80, 80) == (0, 255, 0, 1), "inside the filter's box: red became green")
+        #expect(pixel(surface, 118, 118) == (0, 255, 0, 1), "just inside the box's far corner")
+        #expect(pixel(surface, 140, 140) == (255, 0, 0, 1), "inside the clip, outside the box: as drawn")
+        #expect(pixel(surface, 30, 30).3 == 0, "outside the clip")
+        #expect(pixel(surface, 10, 190).3 == 0, "under the threshold: nothing")
+        #expect(pixel(surface, 30, 190) == (0, 0, 255, 1), "over it: the colour, opaque")
+    }
+
+    /// A blur spreads its group about three sigma and keeps what it had: the middle of a
+    /// square stays solid, its edge is half covered, and an opaque blur keeps the square's alpha.
+    @Test func blurFilters() {
+        var list = DisplayList()
+        list.append(.beginFilter(.blur(radius: 4, opaque: false), bounds: CGRect(x: 30, y: 30, width: 40, height: 40)))
+        list.append(.fillRect(CGRect(x: 30, y: 30, width: 40, height: 40), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.endGroup)
+        list.append(.beginFilter(.blur(radius: 4, opaque: true), bounds: CGRect(x: 100, y: 30, width: 40, height: 40)))
+        list.append(.fillRect(CGRect(x: 100, y: 30, width: 20, height: 40), RGBA(r: 255, g: 0, b: 0)))
+        list.append(.fillRect(CGRect(x: 120, y: 30, width: 20, height: 40), RGBA(r: 0, g: 0, b: 255)))
+        list.append(.endGroup)
+        let painter = CairoPainter()
+        let (surface, _, _) = painter.image(of: list, size: CGSize(width: 160, height: 100), scale: 1)
+        #expect(pixel(surface, 50, 50).3 > 0.99, "the middle stays solid")
+        let edge = pixel(surface, 30, 50).3, near = pixel(surface, 26, 50).3, far = pixel(surface, 14, 50).3
+        #expect(abs(edge - 0.5) < 0.08, "the edge is half covered: \(edge)")
+        // A Gaussian of sigma 4 leaves about 16 % one sigma out and nothing visible past three.
+        #expect(abs(near - 0.16) < 0.06 && far < 0.01, "\(near) \(far)")
+        #expect(pixel(surface, 8, 50).3 == 0, "past the group's box and its reach")
+        // The opaque blur: alpha as drawn, the colours mixed across the seam.
+        let seam = pixel(surface, 120, 50), outside = pixel(surface, 98, 50)
+        #expect(seam.3 == 1 && seam.0 > 90 && seam.0 < 165 && seam.2 > 90 && seam.2 < 165, "\(seam)")
+        #expect(outside.3 == 0 && pixel(surface, 101, 50) == (255, 0, 0, 1), "\(outside)")
+    }
+
+    /// The gooey look: a threshold around a blur joins two squares that almost touch.
+    @Test func thresholdOverBlurJoinsShapes() {
+        var list = DisplayList()
+        let cut = ColorMatrix([0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 128, -63])
+        list.append(.beginFilter(.colorMatrix(cut), bounds: CGRect(x: 8, y: 8, width: 84, height: 44)))
+        list.append(.beginFilter(.blur(radius: 4, opaque: false), bounds: CGRect(x: 20, y: 20, width: 60, height: 20)))
+        list.append(.fillRect(CGRect(x: 20, y: 20, width: 28, height: 20), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.fillRect(CGRect(x: 52, y: 20, width: 28, height: 20), RGBA(r: 0, g: 0, b: 0)))
+        list.append(.endGroup)
+        list.append(.endGroup)
+        let painter = CairoPainter()
+        let (surface, _, _) = painter.image(of: list, size: CGSize(width: 100, height: 60), scale: 1)
+        #expect(pixel(surface, 50, 30) == (255, 128, 0, 1), "the gap between the squares is filled")
+        #expect(pixel(surface, 50, 14).3 == 0 && pixel(surface, 14, 30).3 == 0, "the halo is cut away")
+        #expect(pixel(surface, 30, 30) == (255, 128, 0, 1))
+    }
 }
 #endif
 

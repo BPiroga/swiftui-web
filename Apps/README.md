@@ -26,7 +26,7 @@ blocked on speech until decision 0022's recogniser, 2026-10-23; all eight apps p
 
 To run an app by hand: `scripts/build-wasm.sh Apps --debug --product <SwiftUI2048|Scrumdinger|Ember|ChartsExamples|Buttoncraft|Pompaddo|SimpleScores|SimpleToDo>`
 (the last product built is what `Apps/index.html` loads; SwiftUI2048 and Pompaddo need the Objective-C
-runtime SDK, `SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc`, decision 0023; Ember is
+runtime SDK, `SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc`, decision 0023; Ember is
 built in release, `--debug` lays out a comment thread in tens of seconds), serve `Apps/` and
 open `index.html?platform=ios`.
 

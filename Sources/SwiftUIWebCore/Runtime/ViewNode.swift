@@ -624,6 +624,9 @@ package final class ObservationToken: Sendable {
 
 /// Whether two view values differ. Equatable types compare with `==`; plain-old-data types
 /// compare bitwise; anything else (closures, existentials) is assumed to have changed.
+/// Never specialized: Swift 6.4.4's optimizer crashes (SILCombine) on the specialization for
+/// `Text` in release builds, and the generic body does the same work.
+@_semantics("optimize.sil.specialize.generic.never")
 package func _valuesDiffer<T>(_ old: T, _ new: T) -> Bool {
     if let equatable = T.self as? any Equatable.Type {
         return !_openEquatable(equatable, old, new)

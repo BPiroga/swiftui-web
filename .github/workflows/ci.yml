@@ -15,15 +15,14 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  SWIFT_VERSION: "6.3.3"
+  SWIFT_VERSION: "6.4.4"
 jobs:
   pick:
     # Where the browser job runs. A pull request from a claude/ branch of this repository runs it
     # on the self-hosted Mac labelled laptop-sweep when that Mac is up and idle, so the longest
     # job skips the queue for GitHub's five macOS runners; everything else, a fork's pull request
-    # and main's push included, stays on GitHub's macos-15. (The macos job stays there: its
-    # native builds need the macOS 15 SDK, and the laptop has only 26 and 27, where UndoManager
-    # is main-actor isolated.) The Mac is up when the laptop heartbeat's latest run passed within
+    # and main's push included, stays on GitHub's macos-15. (The macos job runs on the laptop: the
+    # laptop-ci runner when this picks it, else laptop-sweep.) The Mac is up when the laptop heartbeat's latest run passed within
     # 45 minutes, and idle when no job is waiting for it or running on it (an Objective-C sweep's
     # batches, another pull request's browser job). The label hosted-ci on a pull request keeps it
     # on GitHub's Macs; laptop-ci sends it to the Mac even while the Mac is busy (it waits).
@@ -100,7 +99,12 @@ jobs:
             echo "::notice::If the browser job never starts (the Mac went offline), add the label hosted-ci to the pull request: that starts a new run on GitHub's macos-15 and cancels this one."
           fi
   macos:
-    runs-on: macos-15
+    # On the laptop, never GitHub's Macs (Corey, Dec 23): the Mac's laptop-ci runner when the pick
+    # chose it, else the laptop-sweep Mac. Swift 6.4.4 builds against the selected Xcode 27's
+    # macOS SDK, as apps built with Xcode 27 do.
+    needs: pick
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.mac == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || fromJSON('["self-hosted", "laptop-sweep"]') }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -109,12 +113,28 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Install toolchain
         run: |
-          brew install swiftly binaryen cairo   # cairo: the Cairo painter's tests (pf-linux)
-          swiftly init --assume-yes --skip-install --no-modify-profile
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          # As in the browser job: each tool from PATH or Homebrew first (the laptop-ci runner's
+          # user can't write Homebrew's prefix). cairo: the Cairo painter's tests (pf-linux).
+          for t in swiftly:swiftly wasm-opt:binaryen; do
+            command -v "${t%%:*}" >/dev/null || brew list --formula "${t##*:}" >/dev/null 2>&1 || brew install "${t##*:}"
+          done
+          pkg-config --exists cairo 2>/dev/null || brew list --formula cairo >/dev/null 2>&1 || brew install cairo
+          [ -f ~/.swiftly/env.sh ] || swiftly init --assume-yes --skip-install --no-modify-profile
           . ~/.swiftly/env.sh
           # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
           swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
+      - name: Xcode's macOS SDK and linker
+        # The swiftly toolchain has no macOS SDK of its own: the builds take the selected Xcode's,
+        # with Xcode's toolchain bin first on PATH for its linker (as the browser job does).
+        run: |
+          XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
+          if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
+          s="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          echo "::error::xcrun finds no macOS SDK on this Mac."
+          exit 1
       - name: Progress outputs are current (Docs/TODO.md from Docs/todo.json)
         run: python3 scripts/gen-progress.py --check
       - name: iOS-mode rewrite leaves literals alone, and the app build and the sweep agree
@@ -135,7 +155,7 @@ jobs:
         run: cd Tools/Host && /usr/bin/swift build
   linux:
     runs-on: ubuntu-24.04
-    container: swift:6.3.3
+    container: swift:6.4.4
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -162,14 +182,14 @@ jobs:
         run: cd Packages/WebKitHost && swift build
       - name: Install wasm SDK
         run: |
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
-            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
       - name: wasm build
-        run: swift build --swift-sdk swift-6.3.3-RELEASE_wasm --scratch-path .build/wasm --target SwiftUIWebCanvas
+        run: swift build --swift-sdk swift-6.4.4-RELEASE_wasm --scratch-path .build/wasm --target SwiftUIWebCanvas
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: wasm tests (swift-testing under Node via PackageToJS)
-        run: swift package --disable-sandbox --swift-sdk swift-6.3.3-RELEASE_wasm js test
+        run: swift package --disable-sandbox --swift-sdk swift-6.4.4-RELEASE_wasm js test
       - name: wasm size report
         run: du -h .build/wasm/wasm32-unknown-wasip1/debug/*.wasm 2>/dev/null || true
   browser:
@@ -205,22 +225,20 @@ jobs:
           # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
           swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
           swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
-          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
-            --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
-      - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
-        # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
-        # Xcode 27's macOS 27 SDK, so on the laptop the swiftly builds use an older macOS SDK, with
-        # Xcode's toolchain bin first on PATH for its linker. GitHub's macos-15 needs neither.
+          scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - name: Xcode's macOS SDK and linker (the laptop-sweep Mac)
+        # As in coverage.yml's sweep-objc: the swiftly toolchain has no macOS SDK of its own, so on
+        # the laptop the builds take the selected Xcode's (Swift 6.4.4 reads the macOS 27 SDK, which
+        # 6.3.3 could not), with Xcode's toolchain bin first on PATH for its linker. GitHub's
+        # macos-15 needs neither.
         if: runner.environment == 'self-hosted'
         run: |
           XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
           if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
-          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-            if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
-          done
-          echo "::error::No macOS 15 or 26 SDK on the laptop-sweep Mac; Swift 6.3.3 crashes on the macOS 27 SDK. Label the pull request hosted-ci to run on GitHub's Macs."
+          s="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          echo "::error::xcrun finds no macOS SDK on the laptop-sweep Mac. Label the pull request hosted-ci to run on GitHub's Macs."
           exit 1
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
@@ -401,21 +419,21 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8785}/index.html >/dev/null && break; sleep 1; done
           (cd Playwright && node simpletodo-probe.mjs "http://127.0.0.1:${PORT_8785}/index.html?platform=ios" --out ../.build/apps/simpletodo)
       # SwiftUI-2048 needs `@objc`/`#selector`, which the stock wasm SDK cannot compile: it is
-      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.9
+      # built with the Objective-C runtime SDK of decision 0023 (swift-objc-wasm's v0.1.10
       # release, pinned by URL and checksum; its own patched compilers over the same swiftly
-      # 6.3.3 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
+      # 6.4.4 toolchain, macOS arm64 only). It goes last: the Apps scratch path is shared, and
       # the other apps keep building with the stock SDK.
-      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.9, decision 0023)
+      - name: Apps — the Objective-C runtime wasm SDK (swift-objc-wasm v0.1.10, decision 0023)
         run: |
           . ~/.swiftly/env.sh
-          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.9/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz \
-            --checksum 83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325
+          scripts/swift-retry-crash.sh swift sdk install https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz \
+            --checksum 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
           scripts/objc-sdk/add-api-notes.sh
           swift sdk list
       - name: Apps — SwiftUI-2048 compiles for wasm from its unmodified sources (@UIApplicationMain, @objc newGame, #selector; the runtime SDK)
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product SwiftUI2048
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product SwiftUI2048
       - name: Apps — SwiftUI-2048 in Chromium (the delegate launches, two starting tiles, swipes move them, ⌘N's selector key command starts a new game)
         id: swiftui2048
         run: |
@@ -429,7 +447,7 @@ jobs:
         id: swiftui2048release
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --product SwiftUI2048
           # The debug step's server on this port still serves Apps; start one if it is gone.
           curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null || { python3 -m http.server ${PORT_8775} --bind 127.0.0.1 --directory Apps >/dev/null 2>&1 & }
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:${PORT_8775}/index.html >/dev/null && break; sleep 1; done
@@ -440,7 +458,7 @@ jobs:
       - name: Apps — PomPadDo compiles for wasm from its unmodified sources (SwiftData models and queries, typed Tabs, #colorLiteral; the runtime SDK)
         run: |
           . ~/.swiftly/env.sh
-          SWIFTUIWEB_WASM_SDK=swift-6.3.3-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product Pompaddo
+          SWIFTUIWEB_WASM_SDK=swift-6.4.4-RELEASE_wasm-objc scripts/build-wasm.sh Apps --debug --product Pompaddo
       - name: Apps — PomPadDo in Chromium (the tab bar, a task added from the Add to Inbox tab, the Inbox lists it, the focus timer counts down, the task is still there after a reload)
         id: pompaddo
         run: |

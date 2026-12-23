@@ -37,13 +37,8 @@ jobs:
           # Chrome's WebGL hands back no frames outside a login session: the runner must start from
           # ghci's LaunchAgent, with ghci logged in (fast user switching; again after a restart).
           launchctl print "gui/$(id -u)" >/dev/null 2>&1 || missing+=("a login session for $(whoami) (log in as $(whoami) with fast user switching, then switch back)")
-          sdk=
-          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-            if [ -d "$s" ]; then sdk=$s; break; fi
-          done
-          [ -n "$sdk" ] || missing+=("a macOS 15 or 26 SDK (Command Line Tools or Xcode)")
+          sdk="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          [ -d "$sdk" ] || { sdk=; missing+=("a macOS SDK that xcrun finds (Xcode or the Command Line Tools)"); }
           echo "user $(whoami), macOS $(sw_vers -productVersion), SDK ${sdk:-none}, Chrome $(defaults read '/Applications/Google Chrome.app/Contents/Info.plist' CFBundleShortVersionString 2>/dev/null || echo none)"
           if [ ${#missing[@]} -gt 0 ]; then
             for m in "${missing[@]}"; do echo "::error::laptop-ci runner is missing $m"; done
