@@ -40,6 +40,32 @@ import SwiftUIWebHeadless
         #expect(log.events == ["add"])
     }
 
+    @Test func aScrollOverAnOverlayWithNothingToPressMovesTheContentUnderIt() throws {
+        let r = runtime(
+            ScrollView { VStack(spacing: 0) { ForEach(0..<20, id: \.self) { Text("Row \($0)").frame(height: 40)._probe("row\($0)") } } }
+                .overlay {
+                    // A full-size fade with a caption: it covers the list but takes no presses.
+                    VStack { Spacer(); Text("Fade") }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+        )
+        let before = try #require(r.probeFrames["row0"]).minY
+        r.scrollWheel(by: CGSize(width: 0, height: 120), at: CGPoint(x: 150, y: 150))
+        r.layout(in: size)
+        #expect(try #require(r.probeFrames["row0"]).minY == before - 120)
+    }
+
+    @Test func aScrollThatStartsOnAnOverlaysButtonLeavesTheContentAlone() throws {
+        let r = runtime(
+            ScrollView { VStack(spacing: 0) { ForEach(0..<20, id: \.self) { Text("Row \($0)").frame(height: 40)._probe("row\($0)") } } }
+                .overlay(alignment: .bottomTrailing) { Button("Add") {}.frame(width: 60, height: 40) }
+        )
+        let add = try #require(r.semanticsTree().first { $0.label == "Add" })
+        let before = try #require(r.probeFrames["row0"]).minY
+        r.scrollWheel(by: CGSize(width: 0, height: 120), at: CGPoint(x: add.frame.midX, y: add.frame.midY))
+        r.layout(in: size)
+        #expect(try #require(r.probeFrames["row0"]).minY == before)
+    }
+
     @Test func aButtonInABackgroundTakesPressesWhereNothingCoversIt() throws {
         let log = Log()
         let r = runtime(
