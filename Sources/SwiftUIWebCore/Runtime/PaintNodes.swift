@@ -13,11 +13,18 @@ package final class ShapeNode<V: _ShapePainting>: LeafNode<V> {
     }
 }
 
+/// A modifier whose background or overlay views paint beside its content.
+@MainActor
+package protocol _LayerHosting: AnyObject {
+    /// The layer views among `node`'s painted children (`node` is the modifier or its proxy).
+    func layerNodes(under node: ViewNode) -> [ViewNode]
+}
+
 /// Background / overlay: a second subtree laid out against the content's size. When the content
 /// is a list, every element gets its own layer instance (`Group { A; B }.background(...)` draws
 /// two backgrounds), created when the element is first placed and dropped when it goes away.
 @MainActor
-package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: View>: UnaryLayoutModifierNode<Content, Modifier> {
+package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: View>: UnaryLayoutModifierNode<Content, Modifier>, _LayerHosting {
     private struct Slot {
         weak var target: ViewNode?
         let layer: TypedNode<Layer>
@@ -103,16 +110,30 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
         }
     }
 
-    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
+    /// A background's or overlay's views are painted, hit tested and exposed beside their target,
+    /// behind it or in front of it: a button in an overlay takes presses and reads to assistive
+    /// technology (the floating button over a list). A mask is only painted, with the target.
+    override package func paintedChildren(of target: ViewNode) -> [ViewNode] {
+        let own = super.paintedChildren(of: target)
+        guard mode != .mask, !own.isEmpty else { return own }
         let layerNodes = layer(for: target).layoutChildren
+        return mode == .background ? layerNodes + own : own + layerNodes
+    }
+
+    package func layerNodes(under node: ViewNode) -> [ViewNode] {
+        guard mode != .mask else { return [] }
+        if let proxy = node as? LayoutModifierProxy { return layer(for: proxy.target).layoutChildren }
+        return targets.flatMap { layer(for: $0).layoutChildren }
+    }
+
+    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
         switch mode {
-        case .background:
-            for layerNode in layerNodes { layerNode.paint(into: &list, context: context.child(at: layerNode.presentedFrame)) }
+        case .background, .overlay:
+            // The layer's views come through `paintedChildren(of:)` in their order; each, like
+            // the target, paints at its frame.
             super.paintTarget(target, in: node, into: &list, context: context)
-        case .overlay:
-            super.paintTarget(target, in: node, into: &list, context: context)
-            for layerNode in layerNodes { layerNode.paint(into: &list, context: context.child(at: layerNode.presentedFrame)) }
         case .mask:
+            let layerNodes = layer(for: target).layoutChildren
             // The mask draws free of the distributed effects (they act on the masked result);
             // the content keeps them.
             var maskContext = context

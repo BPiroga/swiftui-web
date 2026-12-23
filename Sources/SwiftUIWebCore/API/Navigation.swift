@@ -487,6 +487,18 @@ public enum NavigationBarItem {
     }
 }
 
+public struct _NavigationSubtitleModifier {
+    package let subtitle: String
+    package init(subtitle: String) { self.subtitle = subtitle }
+}
+
+extension _NavigationSubtitleModifier: ViewModifier {
+    public typealias Body = Never
+    public static func _makeNode<Content: View>(_ context: _NodeContext<ModifiedContent<Content, Self>>) -> TypedNode<ModifiedContent<Content, Self>> {
+        NavigationSubtitleNode(context)
+    }
+}
+
 public struct _NavigationTitleDisplayModeModifier {
     package let mode: NavigationBarItem.TitleDisplayMode
     package init(mode: NavigationBarItem.TitleDisplayMode) { self.mode = mode }
@@ -542,10 +554,17 @@ extension View {
         modifier(_NavigationTitleBindingModifier(title: title))
     }
 
-    /// Configures the view's subtitle for purposes of navigation. Stored only.
-    nonisolated public func navigationSubtitle<S: StringProtocol>(_ subtitle: S) -> some View { self }
-    nonisolated public func navigationSubtitle(_ subtitleKey: LocalizedStringKey) -> some View { self }
-    nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { self }
+    /// Configures the view's subtitle for purposes of navigation: the iOS inline bar shows it
+    /// under the title.
+    nonisolated public func navigationSubtitle<S: StringProtocol>(_ subtitle: S) -> some View {
+        modifier(_NavigationSubtitleModifier(subtitle: String(subtitle)))
+    }
+    nonisolated public func navigationSubtitle(_ subtitleKey: LocalizedStringKey) -> some View {
+        modifier(_NavigationSubtitleModifier(subtitle: Text(subtitleKey).resolvedString))
+    }
+    nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View {
+        modifier(_NavigationSubtitleModifier(subtitle: subtitle.resolvedString))
+    }
 
     /// Hides the navigation bar back button (the iOS bar; macOS has no painted back button).
     nonisolated public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View {

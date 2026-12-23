@@ -1027,7 +1027,7 @@
         {
           "api": "background / overlay",
           "status": "partial",
-          "notes": "View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier)",
+          "notes": "View, style and shape forms, and background() and background(in:) with the background style that backgroundStyle(_:) sets (2026-11-17, BackyardBirds); layout exact, display-list painting; Tier B (Chromium) within tolerance; one layer per element when applied to a list (foreach/modifier, section/modifier). A background's or overlay's views are hit tested and exposed to assistive technology like any others, behind or in front of the content: a button in an overlay over a scroll view takes presses (2026-12-23, LayerInteractionTests)",
           "fixtures": [
             "paint/background-overlay"
           ]
@@ -1186,7 +1186,7 @@
         {
           "api": "navigationSubtitle / navigationBarBackButtonHidden",
           "status": "partial",
-          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle stored only",
+          "notes": "navigationBarBackButtonHidden hides the iOS bar's back button (a screen with neither title nor back button has no bar); navigationSubtitle shows under the title in the iOS inline bar (footnote, secondary, the two centred as one block; unmeasured); a large-title bar and macOS do not show it yet (2026-12-23, IOSNavigationTests)",
           "fixtures": [
             "ios/nav/push-noback"
           ]
@@ -1819,7 +1819,7 @@
         {
           "api": "UIPageControl",
           "status": "partial",
-          "notes": "Dots for numberOfPages with the current page filled; taps step back or forward by half, a drag scrubs with allowsContinuousInteraction (2026-10-12); open: custom indicator images, the interaction style's expanded look",
+          "notes": "Dots for numberOfPages with the current page filled; taps step back or forward by half, a drag scrubs with allowsContinuousInteraction (2026-10-12); custom indicator images (preferredIndicatorImage, per-page and current-page images) drawn as templates in the dot colours (2026-12-23); open: the interaction style's expanded look",
           "fixtures": [
             "uikit/controls/more"
           ]
@@ -2078,7 +2078,7 @@
         {
           "api": "UITabBarController / UITabBar / UITabBarItem",
           "status": "approximate",
-          "notes": "Tabs with symbol images and titles in the floating bar, selection, the safe area below; the glass pill over coloured content is opaque where iOS 26 tints what lies beneath. Badges and More (2026-10-12, uikit/tabs/more on iOS 27): red 21.5 pt badge capsules beside the symbol, five tabs at most with More's list pushing the rest (moreNavigationController), the buttons shrinking from 94 to 70 to keep the platter 21 in; open: the Edit screen, UITabBarAppearance colours",
+          "notes": "Tabs with symbol images and titles in the floating bar, selection, the safe area below; the glass pill over coloured content is opaque where iOS 26 tints what lies beneath. Badges and More (2026-10-12, uikit/tabs/more on iOS 27): red 21.5 pt badge capsules beside the symbol, five tabs at most with More's list pushing the rest (moreNavigationController), the buttons shrinking from 94 to 70 to keep the platter 21 in; unselectedItemTintColor colours the other tabs' symbols and titles (2026-12-23); open: the Edit screen, UITabBarAppearance colours",
           "fixtures": [
             "uikit/tabs/basic",
             "uikit/tabs/more",
@@ -2704,7 +2704,7 @@
         {
           "api": "SwiftData: @Model / @Attribute(.unique) / @Relationship(inverse:) / #Predicate / @ModelActor / @Query / ModelContainer / ModelContext / FetchDescriptor",
           "status": "partial",
-          "notes": "decision 0021, pf-swiftdata (2026-10-13): the macros (SwiftDataMacros), containers and contexts over an in-memory table of rows persisted as one JSON document per store through the host (localStorage in the browser); insert as an upsert by the unique attribute, inverses kept from either side, predicates as closures over the models, sort/limit/offset (a string key through a String.StandardComparator, .localizedStandard by default as on Apple platforms, .lexical on Linux), transactions and autosave, a model actor's own context synced to the main context and its @Query; a store of another schema version, corrupt bytes, missing storage or a refused write are explicit errors, never an in-memory stand-in. Not done: SQL, faulting, migration plans, CloudKit, undo, batch/enumerate APIs ModelContainer.erase() (iOS 18, Gem) empties the store from any isolation; models a context already fetched stay in memory. 2026-12-22: #Unique constraints (one key path or several together) make an insert that matches a stored model update it, as @Attribute(.unique) does; #Index in either form and Schema.Index and Schema.Unique compile, the index changing nothing for a store held in memory (SwiftDataUniqueTests). 2026-12-22 sectioned queries: @Query with sectionBy: (a String or String? key path, with every sort and filter form) and its sections, a SectionedResults of ResultsSection in the order of each section's first model, looked up by title; models with no title share the section titled \"\" (SwiftDataSectionedQueryTests). A query can also be typed as its sections (`var rooms: SectionedResults<Chore, String>`), and a query made without sectionBy has no sections (#976). ResultsObserver is not done yet.",
+          "notes": "decision 0021, pf-swiftdata (2026-10-13): the macros (SwiftDataMacros), containers and contexts over an in-memory table of rows persisted as one JSON document per store through the host (localStorage in the browser); insert as an upsert by the unique attribute, inverses kept from either side, predicates as closures over the models, sort/limit/offset (a string key through a String.StandardComparator, .localizedStandard by default as on Apple platforms, .lexical on Linux), transactions and autosave, a model actor's own context synced to the main context and its @Query; a store of another schema version, corrupt bytes, missing storage or a refused write are explicit errors, never an in-memory stand-in. Not done: SQL, faulting, migration plans, CloudKit, undo, batch/enumerate APIs ModelContainer.erase() (iOS 18, Gem) empties the store from any isolation; models a context already fetched stay in memory. 2026-12-22: #Unique constraints (one key path or several together) make an insert that matches a stored model update it, as @Attribute(.unique) does; #Index in either form and Schema.Index and Schema.Unique compile, the index changing nothing for a store held in memory (SwiftDataUniqueTests). 2026-12-22 sectioned queries: @Query with sectionBy: (a String or String? key path, with every sort and filter form) and its sections, a SectionedResults of ResultsSection in the order of each section's first model, looked up by title; models with no title share the section titled \"\" (SwiftDataSectionedQueryTests). A query can also be typed as its sections (`var rooms: SectionedResults<Chore, String>`), and a query made without sectionBy has no sections (#976). ResultsObserver is not done yet. History (2026-12-22): each save that changes rows records a DefaultHistoryTransaction (author from ModelContext.author, a DefaultHistoryToken that orders it, inserts, updates naming the changed properties by key path, deletes with a tombstone of the attribute values); fetchHistory and deleteHistory take a HistoryDescriptor with predicate, sort and fetchLimit. History lasts while the container is open (not written with the rows), and a tombstone keeps every attribute rather than only .preserveValueOnDeletion ones.",
           "noFixture": "No pixels: SwiftDataTests (the Countries models and repository flows) and the Launches reload probe in Chromium"
         },
         {
@@ -2794,7 +2794,7 @@
         {
           "api": "CairoPainter / CairoTextEngine (Packages/WebGraphics, WebGraphicsCairo)",
           "status": "partial",
-          "notes": "The display list painted into a cairo_t: fills, strokes with caps, joins and dashes, path and rounded clips, transforms, linear and radial gradients (angular approximated radially), PNG and bitmap images, opacity and blend groups, masks, shadows as an offset mask at 0.6 alpha (no blur), text through cairo's toy fonts over the shared TextLayouter with the San Francisco line metrics, so the layout matches the other hosts while the glyphs are the distribution's; builds on Linux (libcairo2-dev) and macOS (brew cairo) (Docs/elements/Linux.md, 2026-10-12)",
+          "notes": "The display list painted into a cairo_t: fills, strokes with caps, joins and dashes, path and rounded clips, transforms, linear and radial gradients (angular approximated radially), PNG and bitmap images, opacity and blend groups, masks, colour matrix and blur filter groups filtered in place (three box blurs for the Gaussian; 2026-12-23), shadows as an offset mask at 0.6 alpha (no blur), text through cairo's toy fonts over the shared TextLayouter with the San Francisco line metrics, so the layout matches the other hosts while the glyphs are the distribution's; builds on Linux (libcairo2-dev) and macOS (brew cairo) (Docs/elements/Linux.md, 2026-10-12)",
           "noFixture": "No Linux goldens: CairoPainterTests paints lists into image surfaces and reads pixels back."
         },
         {
@@ -2848,7 +2848,7 @@
         {
           "api": "foregroundStyle(by:) / foregroundStyle / opacity / cornerRadius / lineStyle / interpolationMethod / symbol / symbolSize / position(by:) / offset / zIndex / annotation",
           "status": "partial",
-          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; monotone and cardinal interpolation drawn as Catmull-Rom; clipShape, shadow and blur accepted; an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, basic symbols outlined inside their frame with strokeBorder(lineWidth:), and chart content erased with AnyChartContent(erasing:) (2026-12-21)",
+          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; monotone and cardinal interpolation drawn as Catmull-Rom; clipShape, shadow and blur accepted; an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, symbols outlined inside their frame with strokeBorder(lineWidth:) or strokeBorder(style:), erased and generic ones included (#949), and chart content erased with AnyChartContent(erasing:) (2026-12-21)",
           "fixtures": [
             "charts/line",
             "charts/area",
@@ -2867,7 +2867,7 @@
         {
           "api": "chartXScale / chartYScale / chartForegroundStyleScale / chartSymbolScale / chartLegend / chartXAxisLabel / chartYAxisLabel / chartPlotStyle / chartOverlay / chartBackground / ChartProxy",
           "status": "partial",
-          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic), symbol and colour scales from a domain and a mapping; scale types, position ranges, line style and symbol size scales, selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
+          "notes": "Fixed domains, colour mappings and palettes, the legend's visibility and side, axis titles (approximate), the plot styled by a closure, overlays with a proxy whose geometry estimates label widths and whose plotFrame is an Anchor a GeometryProxy reads and which reports position ranges, scale domains, series colours and symbols (a series encoded by dates or numbers comes back typed, and dates are named in full so two days never share a series, #943) and angles; domains given as ScaleDomain values (ranges, arrays, .automatic, with modifyInferredDomain changing the inferred domain, #937), symbol and colour scales from a domain and a mapping; scale types, position ranges, line style and symbol size scales, selection, scrolling and gesture modifiers accepted without effect 2026-12-22: the z-axis modifiers of 3D charts (chartZAxis, chartZAxisLabel, chartZScale, chartZSelection) are accepted and change nothing on a 2D chart, as on Apple's.",
           "fixtures": [
             "charts/scales"
           ]

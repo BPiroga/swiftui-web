@@ -247,11 +247,18 @@ extension Locale: CurrencyNaming {}
         formatter.unitOptions = .providedUnit
         formatter.unitStyle = .short
         let latency = Measurement(value: 250, unit: UnitDuration.milliseconds)
-        #expect(formatter.string(from: latency) == "250ms")
+        // Swift 6.4.4's swiftpm-testing-helper, the process these tests run in on macOS, is linked
+        // against the macOS 14 SDK (6.3.3's was 15.2), and Foundation keeps its older answers for
+        // such a process: sub-second durations are "250 ms" at every width. A program linked
+        // against a current SDK gets the widths below, which is what the stand-in gives.
+        formatter.unitStyle = .long
+        let hostFormatsSubSeconds = formatter.string(from: UnitDuration.milliseconds) != "ms"
+        formatter.unitStyle = .short
+        if hostFormatsSubSeconds { #expect(formatter.string(from: latency) == "250ms") }
         formatter.unitStyle = .medium
         #expect(formatter.string(from: latency) == "250 ms")
         formatter.unitStyle = .long
-        #expect(formatter.string(from: latency) == "250 milliseconds")
+        if hostFormatsSubSeconds { #expect(formatter.string(from: latency) == "250 milliseconds") }
     }
 
     @Test func measurementFormatterRoundsToThreeDigitsByDefault() {

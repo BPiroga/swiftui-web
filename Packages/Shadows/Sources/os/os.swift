@@ -23,6 +23,11 @@ import WASILibc
 @_exported import func WebFoundation.os_unfair_lock_assert_not_owner
 import enum WebFoundation._OSLogFormat
 
+/// The section compiler-optimized log strings go in. From Swift 6.4 the compiler reads it from
+/// any module named `os` and warns when it is missing; this module's messages are plain strings,
+/// so the compiler never places one there, and the value is Apple's default.
+public let osLogStringSectionName = "__TEXT,__oslogstring,cstring_literals"
+
 // MARK: Levels and logs
 
 /// The level of a log message.

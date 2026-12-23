@@ -4,8 +4,9 @@
 // transforms and opacity groups map onto cairo one to one; shadows, filters, blend modes and
 // masks are composited through intermediate groups where cairo has the operator (blend modes)
 // and approximated where it has none (a shadow is a blurred-looking offset copy at the
-// colour, a filter leaves its group as is, a backdrop blur fills with the ground's average
-// tint). Text goes through cairo's toy font API with the display font's family, weight and
+// colour, a backdrop blur fills with the ground's average tint). Cairo has no filters, so a
+// filter group's pixels are filtered here: a colour matrix pixel by pixel, a Gaussian blur as
+// three box blurs. Text goes through cairo's toy font API with the display font's family, weight and
 // slant, so the glyph shapes are the system's fonts (metrics come from the scene's text
 // engine, the same as in the browser). Images are loaded from PNG files (cairo reads PNG);
 // bitmaps are drawn from their pixels.
@@ -92,9 +93,12 @@ public final class CairoPainter {
             case .beginShadow(let color, let radius, let offset):
                 cairo_push_group(context)
                 groups.append(.shadow(color, radius: radius, offset: offset))
-            case .beginFilter(let filter, _):
+            case .beginFilter(let filter, let bounds):
+                // The group is filtered inside the device box of `bounds` (a soft blur reaches
+                // three sigma further), measured now, under the transform the group opens in.
+                let (box, scale) = deviceBox(context, bounds)
                 cairo_push_group(context)
-                groups.append(.filter(filter))
+                groups.append(.filter(filter, box: box, scale: scale))
             case .beginBlend(let mode, _):
                 cairo_push_group(context)
                 groups.append(.blend(mode))
@@ -177,7 +181,7 @@ public final class CairoPainter {
     private enum Group {
         case opacity(Double)
         case shadow(RGBA, radius: CGFloat, offset: CGSize)
-        case filter(DisplayFilter)
+        case filter(DisplayFilter, box: CGRect, scale: CGFloat)
         case blend(BlendMode)
         case mask(OpaquePointer?)
     }
@@ -200,7 +204,8 @@ public final class CairoPainter {
             cairo_set_source(context, pattern)
             cairo_paint(context)
             cairo_pattern_destroy(pattern)
-        case .filter:
+        case .filter(let filter, let box, let scale):
+            Self.apply(filter, to: cairo_get_group_target(context), deviceBox: box, scale: scale)
             cairo_pop_group_to_source(context)
             cairo_paint(context)
         case .blend(let mode):
@@ -214,6 +219,130 @@ public final class CairoPainter {
             cairo_set_source(context, content)
             if let mask { cairo_mask(context, mask); cairo_pattern_destroy(mask) } else { cairo_paint(context) }
             cairo_pattern_destroy(content)
+        }
+    }
+
+    // MARK: Filters
+
+    /// The device-space box of `bounds` under the context's transform, and the transform's scale.
+    private func deviceBox(_ context: OpaquePointer, _ bounds: CGRect) -> (CGRect, CGFloat) {
+        var box = CGRect.null
+        for (x, y) in [(bounds.minX, bounds.minY), (bounds.maxX, bounds.minY), (bounds.minX, bounds.maxY), (bounds.maxX, bounds.maxY)] {
+            var dx = Double(x), dy = Double(y)
+            cairo_user_to_device(context, &dx, &dy)
+            box = box.union(CGRect(x: CGFloat(dx), y: CGFloat(dy), width: 0, height: 0))
+        }
+        var ux = 1.0, uy = 0.0
+        cairo_user_to_device_distance(context, &ux, &uy)
+        return (box, CGFloat((ux * ux + uy * uy).squareRoot()))
+    }
+
+    /// Filters a group's surface in place, inside `deviceBox` (grown by a soft blur's reach).
+    /// The surface is read through an image mapping, so any cairo backend works.
+    private static func apply(_ filter: DisplayFilter, to surface: OpaquePointer?, deviceBox: CGRect, scale: CGFloat) {
+        guard let surface, !deviceBox.isNull else { return }
+        cairo_surface_flush(surface)
+        guard let image = cairo_surface_map_to_image(surface, nil) else { return }
+        defer { cairo_surface_unmap_image(surface, image) }
+        guard cairo_image_surface_get_format(image) == CAIRO_FORMAT_ARGB32, let data = cairo_image_surface_get_data(image) else { return }
+        let width = Int(cairo_image_surface_get_width(image)), height = Int(cairo_image_surface_get_height(image))
+        let stride = Int(cairo_image_surface_get_stride(image))
+        // A group's surface starts at the clip's corner: its device offset maps device
+        // coordinates to its pixels.
+        var offsetX = 0.0, offsetY = 0.0
+        cairo_surface_get_device_offset(surface, &offsetX, &offsetY)
+        var sigma: CGFloat = 0, pad: CGFloat = 0
+        if case .blur(let radius, let opaque) = filter {
+            sigma = radius * scale
+            pad = opaque ? 0 : (sigma * 3).rounded(.up)
+        }
+        let box = deviceBox.offsetBy(dx: CGFloat(offsetX), dy: CGFloat(offsetY)).insetBy(dx: -pad, dy: -pad).integral
+            .intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard !box.isNull, box.width >= 1, box.height >= 1 else { return }
+        let x0 = Int(box.minX), y0 = Int(box.minY), w = Int(box.width), h = Int(box.height)
+        switch filter {
+        case .colorMatrix(let matrix):
+            let m = matrix.values
+            for y in y0..<(y0 + h) {
+                let row = data + y * stride
+                for x in x0..<(x0 + w) {
+                    // Premultiplied BGRA in memory (little-endian ARGB32); the matrix works on
+                    // straight components in 0…1.
+                    let p = row + x * 4
+                    let alpha = Double(p[3]) / 255
+                    let unit = alpha > 0 ? 1 / (alpha * 255) : 0
+                    let r = Double(p[2]) * unit, g = Double(p[1]) * unit, b = Double(p[0]) * unit
+                    func channel(_ i: Int) -> Double { min(max(m[i] * r + m[i + 1] * g + m[i + 2] * b + m[i + 3] * alpha + m[i + 4], 0), 1) }
+                    let a = channel(15)
+                    p[3] = UInt8((a * 255).rounded())
+                    p[2] = UInt8((channel(0) * a * 255).rounded())
+                    p[1] = UInt8((channel(5) * a * 255).rounded())
+                    p[0] = UInt8((channel(10) * a * 255).rounded())
+                }
+            }
+        case .blur(_, let opaque):
+            guard sigma > 0 else { return }
+            // Three box blurs stand in for the Gaussian (their widths from its sigma), over
+            // premultiplied components so colours do not bleed out of transparent pixels.
+            var pixels = [Float](repeating: 0, count: w * h * 4)
+            for y in 0..<h {
+                let row = data + (y0 + y) * stride + x0 * 4
+                for i in 0..<(w * 4) { pixels[y * w * 4 + i] = Float(row[i]) }
+            }
+            let original = opaque ? pixels : []
+            var scratch = pixels
+            for radius in boxRadii(sigma: Double(sigma)) where radius > 0 {
+                boxBlur(&pixels, &scratch, w, h, radius, horizontal: true)
+                boxBlur(&scratch, &pixels, w, h, radius, horizontal: false)
+            }
+            for y in 0..<h {
+                let row = data + (y0 + y) * stride + x0 * 4
+                for x in 0..<w {
+                    let i = (y * w + x) * 4
+                    if opaque {
+                        // An opaque blur keeps the content's own alpha and blurs the colours in it.
+                        let kept = original[i + 3], blurred = pixels[i + 3]
+                        let fit = blurred > 0 ? kept / blurred : 0
+                        for c in 0..<3 { row[x * 4 + c] = UInt8(min(max((pixels[i + c] * fit).rounded(), 0), kept)) }
+                        row[x * 4 + 3] = UInt8(kept)
+                    } else {
+                        for c in 0..<4 { row[x * 4 + c] = UInt8(min(max(pixels[i + c].rounded(), 0), 255)) }
+                    }
+                }
+            }
+        }
+        cairo_surface_mark_dirty(image)
+    }
+
+    /// The radii of three box blurs whose result is close to a Gaussian of `sigma` (the ideal
+    /// box width for three passes, split into odd widths below and above it).
+    private static func boxRadii(sigma: Double) -> [Int] {
+        let ideal = (12 * sigma * sigma / 3 + 1).squareRoot()
+        var lower = Int(ideal.rounded(.down))
+        if lower % 2 == 0 { lower -= 1 }
+        let upper = lower + 2
+        let lowerCount = Int(((12 * sigma * sigma - Double(3 * lower * lower + 12 * lower + 9)) / Double(-4 * lower - 4)).rounded())
+        return (0..<3).map { (($0 < lowerCount ? lower : upper) - 1) / 2 }
+    }
+
+    /// One box blur pass of `radius` along rows or columns, from `source` into `target`
+    /// (four interleaved components; pixels outside the box count as transparent).
+    private static func boxBlur(_ source: inout [Float], _ target: inout [Float], _ w: Int, _ h: Int, _ radius: Int, horizontal: Bool) {
+        let length = horizontal ? w : h, lines = horizontal ? h : w
+        let step = (horizontal ? 1 : w) * 4
+        let scale = 1 / Float(2 * radius + 1)
+        for line in 0..<lines {
+            let start = (horizontal ? line * w : line) * 4
+            for c in 0..<4 {
+                var sum: Float = 0
+                for k in 0...min(radius, length - 1) { sum += source[start + k * step + c] }
+                for i in 0..<length {
+                    target[start + i * step + c] = sum * scale
+                    let entering = i + radius + 1, leaving = i - radius
+                    if entering < length { sum += source[start + entering * step + c] }
+                    if leaving >= 0 { sum -= source[start + leaving * step + c] }
+                }
+            }
         }
     }
 

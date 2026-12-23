@@ -29,14 +29,14 @@ on:
         type: string
         default: ""
 env:
-  SWIFT_VERSION: "6.3.3"
-  WASM_SDK: swift-6.3.3-RELEASE_wasm
-  WASM_SDK_URL: https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz
-  WASM_SDK_CHECKSUM: cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
-  # The Objective-C runtime SDK of decision 0023 (swift-objc-wasm v0.1.9, macOS arm64 only), as CI's browser job pins it.
-  OBJC_SDK: swift-6.3.3-RELEASE_wasm-objc
-  OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.9/swift-6.3.3-RELEASE_wasm-objc.artifactbundle.tar.gz
-  OBJC_SDK_CHECKSUM: 83389a1089c42d29f4409a4bdbea6718b9551946191bebefc42ce0c6c7c4b325
+  SWIFT_VERSION: "6.4.4"
+  WASM_SDK: swift-6.4.4-RELEASE_wasm
+  WASM_SDK_URL: https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz
+  WASM_SDK_CHECKSUM: 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+  # The Objective-C runtime SDK of decision 0023 (swift-objc-wasm v0.1.10, macOS arm64 only), as CI's browser job pins it.
+  OBJC_SDK: swift-6.4.4-RELEASE_wasm-objc
+  OBJC_SDK_URL: https://github.com/iamcgn/swift-objc-wasm/releases/download/v0.1.10/swift-6.4.4-RELEASE_wasm-objc.artifactbundle.tar.gz
+  OBJC_SDK_CHECKSUM: 55584b626824606c168055c73978a4e78709f8d5ecc3285f98db0c4bb1e4e5a9
 jobs:
   apple:
     runs-on: macos-15
@@ -56,7 +56,7 @@ jobs:
 
   ours:
     runs-on: ubuntu-24.04
-    container: swift:6.3.3
+    container: swift:6.4.4
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -81,7 +81,7 @@ jobs:
 
   plan:
     runs-on: ubuntu-24.04
-    container: swift:6.3.3
+    container: swift:6.4.4
     outputs:
       batches: ${{ steps.plan.outputs.batches }}
     steps:
@@ -104,7 +104,7 @@ jobs:
     # batches one after another on the one laptop-sweep Mac, which takes hours.
     if: inputs.sdk == 'stock' || github.event_name == 'push'
     runs-on: ubuntu-24.04
-    container: swift:6.3.3
+    container: swift:6.4.4
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -191,25 +191,19 @@ jobs:
         env:
           UNRELEASED: ${{ inputs.unreleased }}
           HOSTED: ${{ inputs.hosted }}
-      - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
-        # Swift 6.3.3 crashes compiling package manifests against Xcode 27's macOS 27 SDK (IRGen,
-        # expanding ProcessInfo.environment's signature), so on the laptop the build uses an older
-        # macOS SDK from the Command Line Tools or another Xcode. GitHub's macos-15 has one already.
-        # With that SDK, the macro tools failed to link ("unknown option: -no_warn_duplicate_libraries"
-        # from an older ld found on PATH; the Command Line Tools' own ld is as new as Xcode's), so
-        # Xcode's toolchain bin goes first on PATH.
+      - name: Xcode's macOS SDK and linker (the laptop-sweep Mac)
+        # The swiftly toolchain has no macOS SDK of its own, so on the laptop the build takes the
+        # selected Xcode's (Swift 6.4.4 reads the macOS 27 SDK; 6.3.3 crashed on it compiling package
+        # manifests). An older ld found on PATH failed to link the macro tools ("unknown option:
+        # -no_warn_duplicate_libraries"), so Xcode's toolchain bin goes first on PATH. GitHub's
+        # macos-15 needs neither.
         if: ${{ !inputs.hosted }}
         run: |
-          ls -d /Library/Developer/CommandLineTools/SDKs/*.sdk /Applications/Xcode*.app 2>/dev/null || true
           XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
           if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; "$XT/ld" -v 2>&1 | head -1; fi
-          echo "CLT linker: $(/Library/Developer/CommandLineTools/usr/bin/ld -v 2>&1 | head -1)" || true
-          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-            if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
-          done
-          echo "::error::No macOS 15 or 26 SDK on this Mac; Swift 6.3.3 crashes on the macOS 27 SDK. Install the Command Line Tools for Xcode 26, or dispatch with hosted."
+          s="$(xcrun --sdk macosx --show-sdk-path 2>/dev/null)"
+          if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
+          echo "::error::xcrun finds no macOS SDK on this Mac. Install Xcode or the Command Line Tools, or dispatch with hosted."
           exit 1
       - uses: actions/download-artifact@v4
         with: { name: coverage-plan }

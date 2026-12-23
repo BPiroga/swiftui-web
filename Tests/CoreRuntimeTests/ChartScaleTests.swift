@@ -60,10 +60,20 @@ import Charts
         #expect(labels(bars.chartXScale(domain: ["Mon", "Tue"], type: .category)) == labels(bars))
     }
 
-    @Test func anAutomaticDomainWithAFunctionFitsLikeAnAutomaticDomain() {
+    @Test func anAutomaticDomainWithAFunctionChangesTheInferredDomain() {
+        // The function gets the inferred domain and the scale spans what it leaves (#937).
         let fitted = labels(bars.chartYScale(domain: .automatic(includesZero: false)))
         #expect(fitted != labels(bars))
-        #expect(labels(bars.chartYScale(domain: .automatic(includesZero: false, dataType: Int.self) { $0.append(0) })) == fitted)
+        var seen: [[Int]] = []
+        let widened = labels(bars.chartYScale(domain: .automatic(includesZero: false, dataType: Int.self) { domain in
+            seen.append(domain)
+            domain.append(0)
+        }))
+        #expect(seen.first == [120, 340])
+        #expect(widened != fitted && widened == labels(bars))
+        // A categorical scale gets its categories, in order, and takes the order it is given.
+        let reordered = picture(bars.chartXScale(domain: .automatic(dataType: String.self) { $0.reverse() }))
+        #expect(reordered != picture(bars) && reordered == picture(bars.chartXScale(domain: ["Tue", "Mon"])))
     }
 
     @Test func coloursAndSymbolsFromADomainAndAMapping() {

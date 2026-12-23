@@ -360,11 +360,26 @@ public protocol ChartSymbolShape: Shape {
     var _symbol: _SymbolShape? { get }
     /// The width of the line the symbol is drawn with, when it is outlined rather than filled.
     var _strokeWidth: CGFloat? { get }
+    /// The whole line the symbol is outlined with (dashes, caps, joins), when it is outlined.
+    var _strokeStyle: StrokeStyle? { get }
 }
 
 extension ChartSymbolShape {
     public var _symbol: _SymbolShape? { nil }
     public var _strokeWidth: CGFloat? { nil }
+    public var _strokeStyle: StrokeStyle? { _strokeWidth.map { StrokeStyle(lineWidth: $0) } }
+
+    /// The symbol outlined inside its frame with a line `lineWidth` wide, in place of filled.
+    /// Works on any symbol shape, an erased or generic one included.
+    public func strokeBorder(lineWidth: CGFloat = 1) -> some ChartSymbolShape {
+        _StrokedChartSymbolShape(base: AnyChartSymbolShape(self), style: StrokeStyle(lineWidth: lineWidth))
+    }
+
+    /// The symbol outlined inside its frame with `style`'s line (its width, dashes, caps and
+    /// joins), in place of filled.
+    public func strokeBorder(style: StrokeStyle) -> some ChartSymbolShape {
+        _StrokedChartSymbolShape(base: AnyChartSymbolShape(self), style: style)
+    }
 }
 
 public struct BasicChartSymbolShape: ChartSymbolShape, Sendable {
@@ -387,22 +402,18 @@ public struct BasicChartSymbolShape: ChartSymbolShape, Sendable {
     public static let plus = BasicChartSymbolShape(_symbol: .plus)
     public static let asterisk = BasicChartSymbolShape(_symbol: .asterisk)
     public static let pentagon = BasicChartSymbolShape(_symbol: .pentagon)
-
-    /// The symbol outlined inside its frame with a line `lineWidth` wide, in place of filled.
-    public func strokeBorder(lineWidth: CGFloat = 1) -> some ChartSymbolShape {
-        _StrokedChartSymbolShape(base: self, lineWidth: lineWidth)
-    }
 }
 
-/// A symbol shape outlined inside its frame (`strokeBorder(lineWidth:)`): its path is the
-/// base shape inset by half the line so the line stays within the symbol's size.
-public struct _StrokedChartSymbolShape: ChartSymbolShape, Sendable {
-    let base: BasicChartSymbolShape
-    let lineWidth: CGFloat
-    public var _strokeWidth: CGFloat? { lineWidth }
+/// A symbol shape outlined inside its frame (`strokeBorder(lineWidth:)` or `(style:)`): its
+/// path is the base shape inset by half the line so the line stays within the symbol's size.
+public struct _StrokedChartSymbolShape: ChartSymbolShape, @unchecked Sendable {
+    let base: AnyChartSymbolShape
+    let style: StrokeStyle
+    public var _strokeWidth: CGFloat? { style.lineWidth }
+    public var _strokeStyle: StrokeStyle? { style }
     public var perceptualUnitRect: CGRect { base.perceptualUnitRect }
     public func path(in rect: CGRect) -> Path {
-        let inset = min(max(lineWidth, 0) / 2, min(rect.width, rect.height) / 2)
+        let inset = min(max(style.lineWidth, 0) / 2, min(rect.width, rect.height) / 2)
         return base.path(in: rect.insetBy(dx: inset, dy: inset))
     }
 }
@@ -417,16 +428,18 @@ public struct _StrokedChartSymbolShape: ChartSymbolShape, Sendable {
     public var perceptualUnitRect: CGRect { base.perceptualUnitRect }
     public var _symbol: _SymbolShape? { base._symbol }
     public var _strokeWidth: CGFloat? { base._strokeWidth }
+    public var _strokeStyle: StrokeStyle? { base._strokeStyle }
 }
 
 /// A symbol drawn by an app's shape: the path for the symbol's frame, scaled from the shape's
 /// perceptual unit rectangle.
 public struct _CustomSymbol {
     package let path: @Sendable (CGRect) -> Path
-    /// The outline's width for a stroked symbol; nil fills the path.
-    package let lineWidth: CGFloat?
+    /// The outline for a stroked symbol; nil fills the path.
+    package let style: StrokeStyle?
+    package var lineWidth: CGFloat? { style?.lineWidth }
     package init<S: ChartSymbolShape>(_ shape: S) {
-        lineWidth = shape._strokeWidth
+        style = shape._strokeStyle
         let unit = shape.perceptualUnitRect
         path = { rect in
             let w = unit.width > 0 ? rect.width / unit.width : rect.width
