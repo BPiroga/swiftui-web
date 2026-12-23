@@ -1169,7 +1169,7 @@
         {
           "api": "listSectionSeparator / listSectionSeparatorTint / listItemTint / sectionIndexLabel / listSectionIndexVisibility",
           "status": "stub",
-          "notes": "Stored only; sectionIndexLabel and listSectionIndexVisibility (iOS 26) are accepted; no list draws a section index here (2026-11-25, Mlem)",
+          "notes": "listSectionSeparator, listSectionSeparatorTint and listItemTint are stored only. sectionIndexLabel and listSectionIndexVisibility (iOS 26, Mlem): an iOS list whose sections have labels lists them down its trailing edge in the tint, centred, and a press on one scrolls the list to that section; a nil label leaves its section out, and listSectionIndexVisibility(.hidden) or macOS shows no index. The geometry (11 pt semibold labels, a 15 pt column, 14 pt apart) follows UITableView's index, unmeasured; dragging along the index is not followed (2026-12-23, ListSectionIndexTests)",
           "fixtures": [
             "list/modifiers"
           ]

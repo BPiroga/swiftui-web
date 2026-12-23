@@ -17,7 +17,7 @@ package protocol _ListGroundProviding: AnyObject {
 }
 
 @MainActor
-package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving {
+package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Content>>, _Interactive, _KeyHandling, _ListGroundProviding, _DropTarget, _FrameSubscriber, _SwipeWheelReceiving, _SectionIndexScrolling {
     package var _groundColor: Color? { profile.cards ? profile.background : nil }
     package private(set) var child: TypedNode<Content>!
     private let identifier: Int
@@ -305,6 +305,36 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             backgrounds[key] = nil
         }
         layoutStrips()
+        updateSectionIndex()
+    }
+
+    // MARK: Section index
+
+    /// The tops of the sections the index lists, in the index's order.
+    private var indexedSectionTops: [CGFloat] = []
+
+    /// Reports the labelled sections' labels to the list's index and keeps their tops for its
+    /// presses (iOS 26 `sectionIndexLabel`).
+    private func updateSectionIndex() {
+        guard let labelsBinding = view.sectionIndexLabels else { indexedSectionTops = []; return }
+        view.sectionIndex?.rows = self
+        var labels: [String] = [], tops: [CGFloat] = []
+        for element in elements where element.isSectionStart {
+            guard let label = element.node.layoutValue(for: SectionIndexLabelKey.self) else { continue }
+            labels.append(label.text.resolvedString)
+            tops.append(element.frame.minY)
+        }
+        indexedSectionTops = tops
+        if labelsBinding.wrappedValue != labels { labelsBinding.wrappedValue = labels }
+    }
+
+    package func scrollToIndexedSection(_ index: Int) {
+        guard indexedSectionTops.indices.contains(index) else { return }
+        var ancestor = parent
+        while let node = ancestor, !(node is _Scrollable) { ancestor = node.parent }
+        guard let viewport = ancestor, let scrollable = viewport as? _Scrollable else { return }
+        let delta = frameInRoot.minY + indexedSectionTops[index] - viewport.frameInRoot.minY
+        _ = scrollable.scroll(by: CGSize(width: 0, height: delta))
     }
 
     override package var paintedChildren: [ViewNode] { elements.map(\.node) }

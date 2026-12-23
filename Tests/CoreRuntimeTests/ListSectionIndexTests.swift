@@ -1,0 +1,78 @@
+// iOS 26's section index (Mlem's community list): sections with a `sectionIndexLabel` list their
+// labels down an iOS list's trailing edge, a press on one scrolls the list to its section, and
+// `listSectionIndexVisibility(.hidden)` or macOS shows none.
+import Testing
+import SwiftUI
+import SwiftUIWebCore
+import SwiftUIWebHeadless
+
+#if !os(WASI)
+@Suite @MainActor struct ListSectionIndexTests {
+    struct Screen: View {
+        var visibility: Visibility = .automatic
+        var body: some View {
+            List {
+                ForEach(["A", "B", "C"], id: \.self) { letter in
+                    Section(letter) {
+                        ForEach(0..<12, id: \.self) { row in Text("\(letter)\(row)")._probe("\(letter)\(row)") }
+                    }
+                    .sectionIndexLabel(letter)
+                }
+                // A section left out of the index.
+                Section("Other") { Text("Z") }.sectionIndexLabel(nil as String?)
+            }
+            .listSectionIndexVisibility(visibility)
+        }
+    }
+
+    private let size = CGSize(width: 375, height: 667)
+
+    private func runtime(_ view: some View, iOS: Bool = true) -> Runtime {
+        var environment = EnvironmentValues()
+        if iOS { environment.platformProfile = .iOS }
+        let runtime = Runtime(environment: environment)
+        runtime.textEngine = IOSToolbarEnvironmentTests.ProportionalTextEngine()
+        runtime.mount(view)
+        // The rows' layout reports the labels; the index shows from the next layout.
+        runtime.layout(in: size)
+        runtime.layout(in: size)
+        return runtime
+    }
+
+    private func indexEntries(_ r: Runtime) -> [SemanticsNode] {
+        r.semanticsTree().filter { ["A", "B", "C", "Other"].contains($0.label) && $0.role == .button }
+    }
+
+    @Test func labelledSectionsListDownTheTrailingEdgeAndAPressScrollsToOne() throws {
+        let r = runtime(Screen())
+        let entries = indexEntries(r)
+        #expect(entries.map(\.label) == ["A", "B", "C"])
+        for entry in entries { #expect(entry.frame.maxX == size.width && entry.frame.width == 15 && entry.frame.height == 14) }
+        // The column is centred down the list.
+        let column = entries[0].frame.union(entries[2].frame)
+        #expect(abs(column.midY - size.height / 2) <= 1)
+        // C's rows start below the window; a press on its label brings them up.
+        #expect((r.probeFrames["C0"]?.minY ?? .infinity) > size.height)
+        let c = entries[2].frame
+        r.pointerDown(at: CGPoint(x: c.midX, y: c.midY))
+        r.pointerUp(at: CGPoint(x: c.midX, y: c.midY))
+        r.layout(in: size)
+        r.layout(in: size)
+        let row = try #require(r.probeFrames["C0"])
+        #expect(row.minY >= 0 && row.maxY <= size.height)
+        // A press on A goes back to the top.
+        let a = try #require(indexEntries(r).first { $0.label == "A" }).frame
+        r.pointerDown(at: CGPoint(x: a.midX, y: a.midY))
+        r.pointerUp(at: CGPoint(x: a.midX, y: a.midY))
+        r.layout(in: size)
+        r.layout(in: size)
+        let first = try #require(r.probeFrames["A0"])
+        #expect(first.minY >= 0 && first.maxY <= size.height)
+    }
+
+    @Test func hiddenVisibilityAndMacOSShowNoIndex() {
+        #expect(indexEntries(runtime(Screen(visibility: .hidden))).isEmpty)
+        #expect(indexEntries(runtime(Screen(), iOS: false)).isEmpty)
+    }
+}
+#endif
