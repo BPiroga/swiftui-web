@@ -178,6 +178,40 @@ extension View {
 
 // MARK: - Tab bar and safe area bars
 
+/// Whether a toolbar minimizes when the content scrolls (iOS 27).
+public struct ToolbarMinimizationBehavior: Hashable, Sendable {
+    package let tag: UInt8
+    /// The platform's default: the bar stays.
+    public static let automatic = ToolbarMinimizationBehavior(tag: 0)
+    /// The bar minimizes when the content scrolls down.
+    public static let onScrollDown = ToolbarMinimizationBehavior(tag: 1)
+    /// The bar minimizes when the content scrolls up.
+    public static let onScrollUp = ToolbarMinimizationBehavior(tag: 2)
+    /// The bar never minimizes.
+    public static let never = ToolbarMinimizationBehavior(tag: 3)
+}
+
+/// When a minimized toolbar comes back (iOS 27).
+public struct ToolbarMinimizationRestoration: Hashable, Sendable {
+    package let tag: UInt8
+    /// The platform's default.
+    public static let automatic = ToolbarMinimizationRestoration(tag: 0)
+    /// The bar comes back when the content reaches its scroll edge.
+    public static let atScrollEdge = ToolbarMinimizationRestoration(tag: 1)
+}
+
+/// Whether content moves into the room a minimized toolbar leaves (iOS 27).
+public struct ToolbarMinimizationSafeAreaAdjustment: Hashable, Sendable {
+    package let tag: UInt8
+    /// The platform's default.
+    public static let automatic = ToolbarMinimizationSafeAreaAdjustment(tag: 0)
+    /// The content moves up into the room.
+    public static let enabled = ToolbarMinimizationSafeAreaAdjustment(tag: 1)
+    /// The content keeps its place.
+    public static let disabled = ToolbarMinimizationSafeAreaAdjustment(tag: 2)
+}
+
+
 /// Whether the tab bar minimizes when the content scrolls.
 public struct TabBarMinimizeBehavior: Hashable, Sendable {
     package let tag: UInt8
@@ -195,6 +229,17 @@ extension View {
     /// Sets whether the tab bar of the enclosing tab view minimizes on scroll. The runtime's
     /// tab bar stays, which `automatic` and `never` both give.
     nonisolated public func tabBarMinimizeBehavior(_ behavior: TabBarMinimizeBehavior) -> some View { self }
+
+    /// Sets whether the given bars minimize when the content scrolls (iOS 27). The runtime's bars
+    /// stay, which `automatic` and `never` both give.
+    nonisolated public func toolbarMinimizationBehavior(_ behavior: ToolbarMinimizationBehavior, for bars: ToolbarPlacement...) -> some View { self }
+
+    /// Sets when minimized bars come back (iOS 27). The runtime's bars never minimize.
+    nonisolated public func toolbarMinimizationRestoration(_ restoration: ToolbarMinimizationRestoration, for bars: ToolbarPlacement...) -> some View { self }
+
+    /// Sets whether content moves into the room a minimized bar leaves (iOS 27). The runtime's
+    /// bars never minimize, so the content keeps its place.
+    nonisolated public func toolbarMinimizationSafeAreaAdjustment(_ adjustment: ToolbarMinimizationSafeAreaAdjustment, for bars: ToolbarPlacement...) -> some View { self }
 
     /// Shows `content` along the vertical edge as a bar in the safe area, insetting this view's
     /// safe area by its height.
