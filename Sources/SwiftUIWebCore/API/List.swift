@@ -570,11 +570,13 @@ package protocol _SectionIndexScrolling: AnyObject {
 }
 
 /// iOS 26's section index: the sections' labels down the list's trailing edge in the tint, each
-/// a target that scrolls the list to its section. The geometry (11 pt semibold labels in a
-/// 15 pt column, 14 pt apart, centred down the list) follows UITableView's index, unmeasured.
+/// a target that scrolls the list to its section, and a drag along the column scrolls to the
+/// section under the finger as it moves. The geometry (11 pt semibold labels in a 15 pt column,
+/// 14 pt apart, centred down the list) follows UITableView's index, unmeasured.
 struct _ListSectionIndex: View {
     let labels: [String]
     let link: _SectionIndexLink
+    private static let entryHeight: CGFloat = 14
 
     var body: some View {
         VStack(spacing: 0) {
@@ -583,11 +585,15 @@ struct _ListSectionIndex: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .lineLimit(1)
-                    .frame(width: 15, height: 14)
+                    .frame(width: 15, height: Self.entryHeight)
                     .contentShape(Rectangle())
                     .onTapGesture { link.rows?.scrollToIndexedSection(entry.offset) }
             }
         }
+        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { drag in
+            let index = Int((drag.location.y / Self.entryHeight).rounded(.down))
+            link.rows?.scrollToIndexedSection(min(max(0, index), labels.count - 1))
+        })
     }
 }
 

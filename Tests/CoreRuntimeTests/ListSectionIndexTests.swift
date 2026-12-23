@@ -70,6 +70,20 @@ import SwiftUIWebHeadless
         #expect(first.minY >= 0 && first.maxY <= size.height)
     }
 
+    /// A drag along the column scrolls to the section under the finger as it goes.
+    @Test func draggingAlongTheIndexScrollsToTheSectionUnderIt() throws {
+        let r = runtime(Screen())
+        let entries = indexEntries(r)
+        let a = entries[0].frame, c = entries[2].frame
+        r.pointerDown(at: CGPoint(x: a.midX, y: a.midY))
+        r.pointerMoved(to: CGPoint(x: a.midX, y: c.midY))
+        r.layout(in: size)
+        r.layout(in: size)
+        let row = try #require(r.probeFrames["C0"])
+        #expect(row.minY >= 0 && row.maxY <= size.height)
+        r.pointerUp(at: CGPoint(x: a.midX, y: c.midY))
+    }
+
     @Test func hiddenVisibilityAndMacOSShowNoIndex() {
         #expect(indexEntries(runtime(Screen(visibility: .hidden))).isEmpty)
         #expect(indexEntries(runtime(Screen(), iOS: false)).isEmpty)
