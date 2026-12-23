@@ -78,7 +78,7 @@ public struct LineMark: _RecordMark {
     }
 
     public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>) {
-        var r = _MarkRecord(kind: .line); r.setX(x); r.setY(y); r.dodge = series.plotValue.label; _record = r
+        var r = _MarkRecord(kind: .line); r.setX(x); r.setY(y); r.dodge = series.plotValue.seriesName; _record = r
     }
 }
 
@@ -104,12 +104,12 @@ public struct AreaMark: _RecordMark {
     }
 
     public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>, stacking: MarkStackingMethod = .standard) {
-        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); r.dodge = series.plotValue.label; _record = r
+        var r = _MarkRecord(kind: .area); r.setX(x); r.setY(y); r.dodge = series.plotValue.seriesName; _record = r
     }
 
     /// A band between two values per x, one band per series (FoodTruck's weather card).
     public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>, series: PlottableValue<S>) {
-        var r = _MarkRecord(kind: .area); r.setX(x); r.setYRange(yStart, yEnd); r.dodge = series.plotValue.label; _record = r
+        var r = _MarkRecord(kind: .area); r.setX(x); r.setYRange(yStart, yEnd); r.dodge = series.plotValue.seriesName; _record = r
     }
 
     public init<X: Plottable, Y: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>) {
@@ -118,7 +118,7 @@ public struct AreaMark: _RecordMark {
 
     /// A band between two values per y, one band per series.
     public init<X: Plottable, Y: Plottable, S: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>) {
-        var r = _MarkRecord(kind: .area); r.setXRange(xStart, xEnd); r.setY(y); r.dodge = series.plotValue.label; _record = r
+        var r = _MarkRecord(kind: .area); r.setXRange(xStart, xEnd); r.setY(y); r.dodge = series.plotValue.seriesName; _record = r
     }
 }
 

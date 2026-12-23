@@ -106,12 +106,10 @@ public struct UITraitCollection: Hashable, Sendable {
 
     public init() {}
 
-    /// A collection made for one trait, as UIKit's single-trait initialisers make it: the
-    /// accessibility traits left unspecified, so merging it (`traitsFrom`) keeps another
-    /// collection's contrast and legibility weight.
+    /// A collection made for one trait, as UIKit's single-trait initialisers make it: every
+    /// other trait unspecified, so merging it (`traitsFrom`) keeps another collection's values.
     private init(onlyOneTrait: Void) {
-        accessibilityContrast = .unspecified
-        legibilityWeight = .unspecified
+        self.init(allUnspecified: ())
     }
 
     public init(preferredContentSizeCategory: UIContentSizeCategory) {
@@ -154,12 +152,16 @@ public struct UITraitCollection: Hashable, Sendable {
         self.legibilityWeight = legibilityWeight
     }
 
+    /// The traits of `traits` merged in order, each specified value replacing the one before; a
+    /// trait none of them specifies stays unspecified, as in UIKit.
     public init(traitsFrom traits: [UITraitCollection]) {
-        var result = UITraitCollection()
+        var result = UITraitCollection(allUnspecified: ())
         for t in traits {
             if t.userInterfaceStyle != .unspecified { result.userInterfaceStyle = t.userInterfaceStyle }
             if t.horizontalSizeClass != .unspecified { result.horizontalSizeClass = t.horizontalSizeClass }
             if t.verticalSizeClass != .unspecified { result.verticalSizeClass = t.verticalSizeClass }
+            if t.userInterfaceIdiom != .unspecified { result.userInterfaceIdiom = t.userInterfaceIdiom }
+            if t.displayScale > 0 { result.displayScale = t.displayScale }
             if t.layoutDirection != .unspecified { result.layoutDirection = t.layoutDirection }
             if t.preferredContentSizeCategory != .unspecified { result.preferredContentSizeCategory = t.preferredContentSizeCategory }
             if t.verticalBarEdge != .unspecified { result.verticalBarEdge = t.verticalBarEdge }
@@ -174,6 +176,35 @@ public struct UITraitCollection: Hashable, Sendable {
     /// above set it).
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value { T.value(in: self) }
 
+    /// A collection holding only the traits `mutations` sets (iOS 17): the rest unspecified, so
+    /// merging it (`traitsFrom`, `modifyingTraits`) changes those alone.
+    public init(mutations: (inout any UIMutableTraits) -> Void) {
+        var traits: any UIMutableTraits = _UITraitCollectionMutation(traits: UITraitCollection(allUnspecified: ()))
+        mutations(&traits)
+        self = (traits as! _UITraitCollectionMutation).traits
+    }
+
+    /// A copy of these traits with `mutations` applied.
+    public func modifyingTraits(_ mutations: (inout any UIMutableTraits) -> Void) -> UITraitCollection {
+        var traits: any UIMutableTraits = _UITraitCollectionMutation(traits: self)
+        mutations(&traits)
+        return (traits as! _UITraitCollectionMutation).traits
+    }
+
+    /// Every trait unspecified, as UIKit's empty collection.
+    private init(allUnspecified: Void) {
+        userInterfaceStyle = .unspecified
+        horizontalSizeClass = .unspecified
+        verticalSizeClass = .unspecified
+        userInterfaceIdiom = .unspecified
+        displayScale = 0
+        layoutDirection = .unspecified
+        preferredContentSizeCategory = .unspecified
+        verticalBarEdge = .unspecified
+        accessibilityContrast = .unspecified
+        legibilityWeight = .unspecified
+    }
+
     /// The current traits, as UIKit exposes them while resolving dynamic values.
     public static var current: UITraitCollection {
         get { _current }
@@ -187,9 +218,12 @@ public struct UITraitCollection: Hashable, Sendable {
         [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self]
     }
 
-    /// Whether the appearance differs between two collections (`traitCollectionDidChange`).
+    /// Whether the appearance differs between two collections (`traitCollectionDidChange`): the
+    /// style, the contrast, or an app's own trait that declares `affectsColorAppearance`.
     public func hasDifferentColorAppearance(comparedTo other: UITraitCollection?) -> Bool {
-        userInterfaceStyle != other?.userInterfaceStyle || accessibilityContrast != other?.accessibilityContrast
+        guard let other else { return true }
+        if userInterfaceStyle != other.userInterfaceStyle || accessibilityContrast != other.accessibilityContrast { return true }
+        return customTraits.colorKeys.union(other.customTraits.colorKeys).contains { !customTraits.same($0, as: other.customTraits) }
     }
 
     /// Runs `body` with these traits current.
@@ -246,7 +280,7 @@ public struct UITraitOverrides: Hashable, Sendable {
     /// Takes the override of `trait` away, so the inherited value shows again.
     public mutating func remove<T: UITraitDefinition>(_ trait: T.Type) {
         if let storage = T._storage { if let key = storage.overrides { self[keyPath: key] = nil }; return }
-        customTraits.set(ObjectIdentifier(T.self), nil)
+        customTraits.set(ObjectIdentifier(T.self), nil, affectsColor: T.affectsColorAppearance)
     }
 }
 
@@ -255,6 +289,69 @@ public struct UITraitOverrides: Hashable, Sendable {
 /// sets its dismiss and push actions.
 public protocol UIMutableTraits {
     subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value { get set }
+}
+
+extension UIMutableTraits {
+    /// UIKit's traits by name, as `UIMutableTraits` offers them (`traits.userInterfaceStyle = .dark`
+    /// in `UITraitCollection(mutations:)` or `modifyingTraits`).
+    public var userInterfaceStyle: UIUserInterfaceStyle {
+        get { self[UITraitUserInterfaceStyle.self] }
+        set { self[UITraitUserInterfaceStyle.self] = newValue }
+    }
+    public var horizontalSizeClass: UIUserInterfaceSizeClass {
+        get { self[UITraitHorizontalSizeClass.self] }
+        set { self[UITraitHorizontalSizeClass.self] = newValue }
+    }
+    public var verticalSizeClass: UIUserInterfaceSizeClass {
+        get { self[UITraitVerticalSizeClass.self] }
+        set { self[UITraitVerticalSizeClass.self] = newValue }
+    }
+    public var userInterfaceIdiom: UIUserInterfaceIdiom {
+        get { self[UITraitUserInterfaceIdiom.self] }
+        set { self[UITraitUserInterfaceIdiom.self] = newValue }
+    }
+    public var displayScale: CGFloat {
+        get { self[UITraitDisplayScale.self] }
+        set { self[UITraitDisplayScale.self] = newValue }
+    }
+    public var layoutDirection: UITraitEnvironmentLayoutDirection {
+        get { self[UITraitLayoutDirection.self] }
+        set { self[UITraitLayoutDirection.self] = newValue }
+    }
+    public var preferredContentSizeCategory: UIContentSizeCategory {
+        get { self[UITraitPreferredContentSizeCategory.self] }
+        set { self[UITraitPreferredContentSizeCategory.self] = newValue }
+    }
+    public var accessibilityContrast: UIAccessibilityContrast {
+        get { self[UITraitAccessibilityContrast.self] }
+        set { self[UITraitAccessibilityContrast.self] = newValue }
+    }
+    public var legibilityWeight: UILegibilityWeight {
+        get { self[UITraitLegibilityWeight.self] }
+        set { self[UITraitLegibilityWeight.self] = newValue }
+    }
+}
+
+/// The traits `UITraitCollection(mutations:)` and `modifyingTraits` hand their closure: every
+/// trait, UIKit's and an app's own, set in the collection.
+struct _UITraitCollectionMutation: UIMutableTraits {
+    var traits: UITraitCollection
+
+    subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
+        get { T.value(in: traits) }
+        set {
+            if let storage = T._storage { traits[keyPath: storage.collection] = newValue; return }
+            traits.customTraits.set(ObjectIdentifier(T.self), newValue, affectsColor: T.affectsColorAppearance)
+        }
+    }
+}
+
+extension UITraitOverrides {
+    /// Takes the app's own traits set in `traits` as overrides too (a SwiftUI tree inside a
+    /// UIKit one passes them on to the UIKit views it hosts).
+    public mutating func _inheritCustomTraits(from traits: UITraitCollection) {
+        customTraits.fill(from: traits.customTraits)
+    }
 }
 
 extension UITraitOverrides: UIMutableTraits {
@@ -269,7 +366,7 @@ extension UITraitOverrides: UIMutableTraits {
         }
         set {
             if let storage = T._storage { if let key = storage.overrides { self[keyPath: key] = newValue }; return }
-            customTraits.set(ObjectIdentifier(T.self), newValue)
+            customTraits.set(ObjectIdentifier(T.self), newValue, affectsColor: T.affectsColorAppearance)
         }
     }
 }
@@ -283,19 +380,33 @@ public struct _UICustomTraitValues: Hashable, @unchecked Sendable {
     /// stamp is, however many collections it is passed down through.
     private var stamps: [ObjectIdentifier: UInt64] = [:]
     nonisolated(unsafe) private static var nextStamp: UInt64 = 0
+    /// The traits held here whose definitions declare `affectsColorAppearance`.
+    private(set) var colorKeys: Set<ObjectIdentifier> = []
 
-    mutating func set(_ key: ObjectIdentifier, _ value: Any?) {
+    mutating func set(_ key: ObjectIdentifier, _ value: Any?, affectsColor: Bool) {
         values[key] = value
         if value != nil {
             Self.nextStamp &+= 1
             stamps[key] = Self.nextStamp
+            if affectsColor { colorKeys.insert(key) }
         } else {
             stamps[key] = nil
+            colorKeys.remove(key)
         }
     }
 
     mutating func merge(_ other: _UICustomTraitValues) {
         for (key, value) in other.values { values[key] = value; stamps[key] = other.stamps[key] }
+        colorKeys.formUnion(other.colorKeys)
+    }
+
+    /// Takes `other`'s values for the traits not set here, each with the stamp it was set with,
+    /// so passing the same values again changes nothing.
+    mutating func fill(from other: _UICustomTraitValues) {
+        for (key, value) in other.values where values[key] == nil {
+            values[key] = value; stamps[key] = other.stamps[key]
+            if other.colorKeys.contains(key) { colorKeys.insert(key) }
+        }
     }
 
     /// Whether `key`'s value is the same in both: by `==` when its type is Equatable, else by
@@ -345,7 +456,7 @@ public protocol UITraitDefinition {
 
 /// Where one of UIKit's traits lives in a collection and in overrides.
 public struct _UITraitStorage<Value> {
-    let collection: KeyPath<UITraitCollection, Value>
+    let collection: WritableKeyPath<UITraitCollection, Value>
     let overrides: WritableKeyPath<UITraitOverrides, Value?>?
 }
 

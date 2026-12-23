@@ -39,6 +39,10 @@ public struct AxisMarkValues: Sendable {
     public static func stride(by step: Double, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> AxisMarkValues {
         AxisMarkValues(kind: .strideBy(step))
     }
+    /// Values every `step` apart, for a step of any floating-point type (a typed `Float`).
+    public static func stride<S: BinaryFloatingPoint>(by step: S, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil) -> AxisMarkValues {
+        AxisMarkValues(kind: .strideBy(Double(step)))
+    }
     public static func stride(by component: Calendar.Component, count: Int = 1, roundLowerBound: Bool? = nil, roundUpperBound: Bool? = nil, calendar: Calendar? = nil) -> AxisMarkValues {
         AxisMarkValues(kind: .strideCalendar(component, count))
     }
@@ -488,7 +492,7 @@ extension View {
 
     /// Colours per series value (`["Online": .blue, "Store": .green]`) or a palette in order.
     public func chartForegroundStyleScale<D: Plottable, S: ShapeStyle>(_ mapping: KeyValuePairs<D, S>) -> some View {
-        let styles = mapping.map { ($0.key.primitivePlottable._plotValue.label, AnyShapeStyle($0.value)) }
+        let styles = mapping.map { ($0.key.primitivePlottable._plotValue.seriesName, AnyShapeStyle($0.value)) }
         return _chart { $0.foregroundStyles = styles }
     }
 
@@ -512,7 +516,7 @@ extension View {
     }
 
     public func chartForegroundStyleScale<D: Plottable, S: ShapeStyle>(domain: [D], range: [S]) -> some View {
-        let styles = zip(domain, range).map { ($0.primitivePlottable._plotValue.label, AnyShapeStyle($1)) }
+        let styles = zip(domain, range).map { ($0.primitivePlottable._plotValue.seriesName, AnyShapeStyle($1)) }
         return _chart { $0.foregroundStyles = styles }
     }
 

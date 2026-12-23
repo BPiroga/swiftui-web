@@ -211,7 +211,7 @@ extension View {
 
     /// Colours for the domain's values, from a function of each.
     public func chartForegroundStyleScale<Domain: Collection, S: ShapeStyle>(domain: Domain, mapping: @escaping (Domain.Element) -> S) -> some View where Domain.Element: Plottable {
-        let styles = domain.map { ($0.primitivePlottable._plotValue.label, AnyShapeStyle(mapping($0))) }
+        let styles = domain.map { ($0.primitivePlottable._plotValue.seriesName, AnyShapeStyle(mapping($0))) }
         return _chart { $0.foregroundStyles = styles }
     }
 
@@ -222,7 +222,7 @@ extension View {
 
     /// Symbols per series value (`["Online": .circle, "Store": .square]`).
     public func chartSymbolScale<DataValue: Plottable, S: ChartSymbolShape>(_ mapping: KeyValuePairs<DataValue, S>) -> some View {
-        let scale = mapping.map { ($0.key.primitivePlottable._plotValue.label, $0.value._symbol ?? .circle) }
+        let scale = mapping.map { ($0.key.primitivePlottable._plotValue.seriesName, $0.value._symbol ?? .circle) }
         return _chart { $0.symbolScale = scale }
     }
 
@@ -236,7 +236,7 @@ extension View {
 
     /// Symbols for the domain's values, from a function of each.
     public func chartSymbolScale<Domain: Collection, S: ChartSymbolShape>(domain: Domain, mapping: @escaping (Domain.Element) -> S) -> some View where Domain.Element: Plottable {
-        let scale = domain.map { ($0.primitivePlottable._plotValue.label, mapping($0)._symbol ?? .circle) }
+        let scale = domain.map { ($0.primitivePlottable._plotValue.seriesName, mapping($0)._symbol ?? .circle) }
         return _chart { $0.symbolScale = scale }
     }
 
@@ -261,4 +261,28 @@ extension View {
     public func chartSymbolSizeScale<Range: ScaleRange>(range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat { _chart { _ in } }
     public func chartSymbolSizeScale<Domain: ScaleDomain, Range: ScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View where Range.VisualValue == CGFloat { _chart { _ in } }
     public func chartSymbolSizeScale<Domain: Collection>(domain: Domain, mapping: @escaping (Domain.Element) -> CGFloat) -> some View where Domain.Element: Plottable { _chart { _ in } }
+}
+
+// MARK: - The z axis
+
+/// The z axis belongs to 3D charts (`Chart3D`), which draw in depth: on a 2D chart, as on
+/// Apple's, these change nothing, so they are accepted.
+extension View {
+    public func chartZAxis(_ visibility: Visibility) -> some View { self }
+
+    public func chartZAxis<Content: AxisContent>(@AxisContentBuilder content: () -> Content) -> some View { self }
+
+    public func chartZAxisLabel(_ label: some StringProtocol, position: AnnotationPosition = .automatic, alignment: Alignment? = nil, spacing: CGFloat? = nil) -> some View {
+        self
+    }
+
+    public func chartZScale<Domain: ScaleDomain, Range: PositionScaleRange>(domain: Domain, range: Range, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZScale<Domain: ScaleDomain>(domain: Domain, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZScale<Range: PositionScaleRange>(range: Range, type: ScaleType? = nil) -> some View { self }
+
+    public func chartZSelection<P: Plottable>(value: Binding<P?>) -> some View { self }
+
+    public func chartZSelection<P: Plottable & Comparable>(range: Binding<ClosedRange<P>?>) -> some View { self }
 }

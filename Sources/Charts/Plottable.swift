@@ -52,6 +52,19 @@ public enum _PlotValue: Hashable, Sendable {
         case .date(let d): return _formatDate(d, unit: nil)
         }
     }
+
+    /// The name a series or group goes by: the label, except that a date is written in full
+    /// (day, month, year and any time of day), so two dates never share one series.
+    package var seriesName: String {
+        guard case .date(let d) = self else { return label }
+        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
+        var name = "\(_monthNames[max(0, min(11, (c.month ?? 1) - 1))]) \(c.day ?? 1), \(c.year ?? 0)"
+        if (c.hour ?? 0) != 0 || (c.minute ?? 0) != 0 || (c.second ?? 0) != 0 {
+            name += " " + _formatDate(d, unit: .minute)
+            if let s = c.second, s != 0 { name += ":\(s < 10 ? "0" : "")\(s)" }
+        }
+        return name
+    }
 }
 
 extension Double: PrimitivePlottableProtocol { public var _plotValue: _PlotValue { .number(self) } }
