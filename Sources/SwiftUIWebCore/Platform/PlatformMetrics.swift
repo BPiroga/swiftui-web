@@ -790,10 +790,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var textFieldPlaceholderDark: RGBA? = nil
     package var segmentedSelectedInset = CGSize(width: 0, height: 0)
     package var segmentedSelectedIsWhite = false
+    package var segmentedTint: RGBA?                                 // iOS: the capsule's colour, at `segmentedFill` (dark: `segmentedTintAlphaDark`)
+    package var segmentedTintAlphaDark = 0.0
+    package var segmentedBottomOverflow: CGFloat = 0                 // iOS: the capsule is drawn this far past its frame's bottom
     package var segmentedFontSize: CGFloat = 13
     package var segmentedFontWeight = 400
     package var segmentedSelectedFontWeight = 400
     package var segmentedTextTop: CGFloat = 0                        // 0: centred in the segment
+    package var popUpRowChevronRoom: CGFloat = 13                    // iOS: what a list row's menu value adds for its chevrons (ios/form/basic)
+    package var popUpTextDrop: CGFloat = 0                           // iOS: the menu button's value under its centred position
     package var popUpChevronRise: CGFloat = 0                        // 0: the macOS chevron pair
     package var destructiveColor = RGBA(r: 255, g: 57, b: 59)
     // iOS lists, forms and navigation bars (ios/list/*, ios/form/basic, ios/nav/*; Docs/elements/iOS.md).

@@ -79,22 +79,32 @@ extension PlatformMetricsTable {
         t.secureBulletBaselineOffset = 6.75
         // Picker (ios/picker/basic): the menu is a borderless value + chevrons; the segmented control fills its width.
         t.popUpHeight = 40.5
-        t.popUpTextInset = 13.5
-        t.popUpChevronGap = 4
-        t.popUpChevronWidth = 9
-        t.popUpChevronTrailing = 13.5
-        t.popUpChevronRise = 4.25
-        t.popUpChevronStroke = 2
+        t.popUpTextInset = 12
+        t.popUpChevronGap = 6.25
+        t.popUpRowChevronRoom = 13
+        // The menu button's chevrons (ios/picker/basic): ink 8.5 × 12.5, 2.5 between the pair,
+        // 14 from the trailing edge and 6.5 after the value, whose text sits a point low.
+        t.popUpChevronWidth = 7
+        t.popUpChevronTrailing = 14.75
+        t.popUpChevronRise = 3.5
+        t.popUpChevronStroke = 1.5
+        t.popUpChevronOffset = 2
+        t.popUpTextDrop = 1
         t.segmentedHeight = 31
         t.segmentedFill = 31.0 / 255
         t.segmentedCornerRadius = 15.5
-        t.segmentedSelectedInset = CGSize(width: 7, height: 2)
+        // The capsule is (118, 118, 128) at 31/255 (dark: 61/255), drawn 32 tall from the 31 pt
+        // frame's top; the selected pill 2 inside it; titles in the opaque label colour.
+        t.segmentedTint = RGBA(r: 118, g: 118, b: 128)
+        t.segmentedTintAlphaDark = 61.0 / 255
+        t.segmentedBottomOverflow = 1
+        t.segmentedSelectedInset = CGSize(width: 2, height: 2)
         t.segmentedSelectedIsWhite = true
-        t.segmentedTextAlpha = 221.0 / 255
-        t.segmentedSelectedTextAlpha = 216.0 / 255
+        t.segmentedTextAlpha = 1
+        t.segmentedSelectedTextAlpha = 1
         t.segmentedFontWeight = 500
         t.segmentedSelectedFontWeight = 600
-        t.segmentedTextTop = 7
+        t.segmentedTextTop = 8
         // Lists and forms: inset grouped cards on a grey ground, 56 pt rows (ios/list/basic, ios/form/basic).
         t.listRowMinimumHeight = 56
         // Label rows (ios/label/list): the icon at the large image scale, centred in a 24 pt slot

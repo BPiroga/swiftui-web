@@ -130,7 +130,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         switch style {
         case .segmented:
             let alpha = selected ? PlatformMetrics.segmentedSelectedTextAlpha : PlatformMetrics.segmentedTextAlpha
-            color = inScopeBar ? .primary : Color.black.opacity(enabled ? alpha : alpha / 2)
+            // iOS draws the titles in the label colour (white on the dark appearance, ios/dark/controls).
+            color = inScopeBar ? .primary : (isIOS ? Color.primary : Color.black).opacity(enabled ? alpha : alpha / 2)
             if inScopeBar {
                 // A search's scope bar (ios/search/active): 15 pt regular in the label colour.
                 font = .system(size: PlatformMetrics.searchScopeFontSize)
@@ -293,7 +294,7 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
         case .menu where iOSRow:
             // The row fills the proposal: label leading, value and chevron ending at the trailing edge.
             let selectedWidth = zip(options, sizes).first(where: { isSelected($0.0) })?.1.width ?? widest
-            let valueWidth = selectedWidth + PlatformMetrics.popUpChevronGap + PlatformMetrics.popUpChevronWidth
+            let valueWidth = selectedWidth + PlatformMetrics.popUpRowChevronRoom
             let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? (labelWidth + valueWidth)
             // The row is its label's line (24.5 in ios/form/basic); the 40.5 pt control overflows it, centred.
             let height = labelSize.height
@@ -312,7 +313,8 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let height = max(PlatformMetrics.popUpHeight, labelSize.height)
             let control = CGRect(x: labelWidth, y: (height - PlatformMetrics.popUpHeight) / 2, width: width, height: PlatformMetrics.popUpHeight)
             for index in options.indices {
-                options[index].frame = CGRect(x: control.minX + PlatformMetrics.popUpTextInset, y: control.minY + (control.height - sizes[index].height) / 2,
+                options[index].frame = CGRect(x: control.minX + PlatformMetrics.popUpTextInset,
+                                              y: control.minY + (control.height - sizes[index].height) / 2 + PlatformMetrics.popUpTextDrop,
                                               width: sizes[index].width, height: sizes[index].height)
             }
             return Plan(options: options, label: CGRect(x: 0, y: (height - labelSize.height) / 2, width: labelSize.width, height: labelSize.height),
@@ -374,7 +376,9 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             switch style {
             case .menu: origin = option.frame.origin
             case .segmented:
-                let top = PlatformMetrics.segmentedTextTop > 0 ? option.frame.minY + PlatformMetrics.segmentedTextTop : option.frame.midY - size.height / 2
+                // The titles sit a point lower in the control (drawn 32 tall) than in a search's scope bar.
+                let textTop = PlatformMetrics.segmentedTextTop - (inScopeBar ? PlatformMetrics.segmentedBottomOverflow : 0)
+                let top = PlatformMetrics.segmentedTextTop > 0 ? option.frame.minY + textTop : option.frame.midY - size.height / 2
                 origin = CGPoint(x: option.frame.midX - size.width / 2, y: top)
             case .radioGroup:
                 origin = CGPoint(x: option.frame.minX + PlatformMetrics.radioSize + PlatformMetrics.radioLabelSpacing,
@@ -425,12 +429,13 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             let x0 = x1 - PlatformMetrics.popUpChevronWidth
             let midX = (x0 + x1) / 2, midY = control.midY, rise = PlatformMetrics.popUpChevronRise
             var chevrons = Path()
-            chevrons.move(to: CGPoint(x: x0, y: midY - 1.25))
-            chevrons.addLine(to: CGPoint(x: midX, y: midY - 1.25 - rise))
-            chevrons.addLine(to: CGPoint(x: x1, y: midY - 1.25))
-            chevrons.move(to: CGPoint(x: x0, y: midY + 1.25))
-            chevrons.addLine(to: CGPoint(x: midX, y: midY + 1.25 + rise))
-            chevrons.addLine(to: CGPoint(x: x1, y: midY + 1.25))
+            let feet = PlatformMetrics.popUpChevronOffset
+            chevrons.move(to: CGPoint(x: x0, y: midY - feet))
+            chevrons.addLine(to: CGPoint(x: midX, y: midY - feet - rise))
+            chevrons.addLine(to: CGPoint(x: x1, y: midY - feet))
+            chevrons.move(to: CGPoint(x: x0, y: midY + feet))
+            chevrons.addLine(to: CGPoint(x: midX, y: midY + feet + rise))
+            chevrons.addLine(to: CGPoint(x: x1, y: midY + feet))
             let tint = !enabled ? black(PlatformMetrics.disabledLabelOpacity) : iOSRow ? Color.secondary.resolve(in: environment) : Color.accentColor.resolve(in: environment)
             list.append(.strokePath(chevrons, style: StrokeStyle(lineWidth: PlatformMetrics.popUpChevronStroke, lineCap: .round, lineJoin: .round), tint))
             return
@@ -472,15 +477,25 @@ package final class PickerNode: LayoutNode<_PickerHost>, _Interactive, _KeyHandl
             }
             return
         }
-        list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
-                               black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+        // iOS 26 (ios/picker/basic, ios/dark/controls): the capsule is drawn a point past its
+        // 31 pt frame below, in the tertiary fill colour; the selected pill sits 2 inside it.
+        let overflow = PlatformMetrics.segmentedBottomOverflow
+        let drawn = CGRect(x: control.minX, y: control.minY, width: control.width, height: control.height + overflow)
+        if let tint = PlatformMetrics.segmentedTint {
+            let alpha = environment._isDark ? PlatformMetrics.segmentedTintAlphaDark : PlatformMetrics.segmentedFill
+            list.append(.fillRRect(drawn, cornerRadius: drawn.height / 2, tint.multiplyingAlpha(by: enabled ? alpha : alpha / 2)))
+        } else {
+            list.append(.fillRRect(control, cornerRadius: PlatformMetrics.segmentedCornerRadius,
+                                   black(enabled ? PlatformMetrics.segmentedFill : PlatformMetrics.popUpDisabledFill)))
+        }
         if let selectedIndex {
             let inset = PlatformMetrics.segmentedSelectedInset
-            let cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset.width, dy: inset.height)
+            var cell = context.absoluteRect(options[selectedIndex].frame).insetBy(dx: inset.width, dy: inset.height)
+            cell.size.height += overflow
             let fill = PlatformMetrics.segmentedSelectedIsWhite
                 ? (environment._isDark ? PlatformMetrics.segmentedSelectedDark : RGBA(r: 255, g: 255, b: 255)).multiplyingAlpha(by: enabled ? 1 : 0.6)
                 : black(enabled ? PlatformMetrics.segmentedSelectedFill : PlatformMetrics.segmentedSelectedFill / 2)
-            list.append(.fillRRect(cell, cornerRadius: min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
+            list.append(.fillRRect(cell, cornerRadius: overflow > 0 ? cell.height / 2 : min(PlatformMetrics.segmentedCornerRadius, cell.height / 2), fill))
         }
         // Keyboard focus: an accent ring around the selected segment (approximate: the goldens
         // come from an unfocused window).

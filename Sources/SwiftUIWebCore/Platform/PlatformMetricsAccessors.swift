@@ -639,6 +639,11 @@ extension PlatformMetrics {
     package static var textFieldPlaceholderDark: RGBA? { current.textFieldPlaceholderDark }
     package static var segmentedSelectedInset: CGSize { current.segmentedSelectedInset }
     package static var segmentedSelectedIsWhite: Bool { current.segmentedSelectedIsWhite }
+    package static var popUpTextDrop: CGFloat { current.popUpTextDrop }
+    package static var popUpRowChevronRoom: CGFloat { current.popUpRowChevronRoom }
+    package static var segmentedTint: RGBA? { current.segmentedTint }
+    package static var segmentedTintAlphaDark: Double { current.segmentedTintAlphaDark }
+    package static var segmentedBottomOverflow: CGFloat { current.segmentedBottomOverflow }
     package static var segmentedFontSize: CGFloat { current.segmentedFontSize }
     package static var segmentedFontWeight: Int { current.segmentedFontWeight }
     package static var segmentedSelectedFontWeight: Int { current.segmentedSelectedFontWeight }
