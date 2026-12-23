@@ -103,16 +103,24 @@ package final class LayeredNode<Content: View, Modifier: ViewModifier, Layer: Vi
         }
     }
 
-    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
+    /// A background's or overlay's views are painted, hit tested and exposed beside their target,
+    /// behind it or in front of it: a button in an overlay takes presses and reads to assistive
+    /// technology (the floating button over a list). A mask is only painted, with the target.
+    override package func paintedChildren(of target: ViewNode) -> [ViewNode] {
+        let own = super.paintedChildren(of: target)
+        guard mode != .mask, !own.isEmpty else { return own }
         let layerNodes = layer(for: target).layoutChildren
+        return mode == .background ? layerNodes + own : own + layerNodes
+    }
+
+    override package func paintTarget(_ target: ViewNode, in node: ViewNode, into list: inout DisplayList, context: PaintContext) {
         switch mode {
-        case .background:
-            for layerNode in layerNodes { layerNode.paint(into: &list, context: context.child(at: layerNode.presentedFrame)) }
+        case .background, .overlay:
+            // The layer's views come through `paintedChildren(of:)` in their order; each, like
+            // the target, paints at its frame.
             super.paintTarget(target, in: node, into: &list, context: context)
-        case .overlay:
-            super.paintTarget(target, in: node, into: &list, context: context)
-            for layerNode in layerNodes { layerNode.paint(into: &list, context: context.child(at: layerNode.presentedFrame)) }
         case .mask:
+            let layerNodes = layer(for: target).layoutChildren
             // The mask draws free of the distributed effects (they act on the masked result);
             // the content keeps them.
             var maskContext = context
