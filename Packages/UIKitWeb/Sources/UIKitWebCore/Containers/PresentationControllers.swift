@@ -166,9 +166,13 @@ open class UIPopoverPresentationController: UIPresentationController {
             return sourceView.convert(rect, to: container)
         }
         if let barButtonItem {
+            // An item with a custom view points at that view, not at the slot holding it.
+            if let custom = barButtonItem.customView, custom.window != nil, !custom.isDescendant(of: container) {
+                return custom.convert(custom.bounds, to: container)
+            }
             let root = container.window ?? container
             let platter = root.firstDescendant { view in
-                !view.isDescendant(of: container) && ((view as? BarPlatterButton)?.item === barButtonItem || (barButtonItem.customView.map { view === $0 } ?? false))
+                !view.isDescendant(of: container) && (view as? BarPlatterButton)?.item === barButtonItem
             }
             if let platter { return platter.convert(platter.bounds, to: container) }
         }
