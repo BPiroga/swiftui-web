@@ -665,8 +665,8 @@ struct _ChartPainter {
         }
         guard rect.width > 0, rect.height > 0 else { return }
         let path = r.customSymbol?.path(rect) ?? _symbolPath(r.symbol, in: rect)
-        if let width = r.customSymbol?.lineWidth {
-            withOpacity(r) { ctx in ctx.stroke(path, with: shading(r), lineWidth: width) }
+        if let style = r.customSymbol?.style {
+            withOpacity(r) { ctx in ctx.stroke(path, with: shading(r), style: style) }
         } else {
             withOpacity(r) { ctx in ctx.fill(path, with: shading(r)) }
         }

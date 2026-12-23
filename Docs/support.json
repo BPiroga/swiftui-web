@@ -2848,7 +2848,7 @@
         {
           "api": "foregroundStyle(by:) / foregroundStyle / opacity / cornerRadius / lineStyle / interpolationMethod / symbol / symbolSize / position(by:) / offset / zIndex / annotation",
           "status": "partial",
-          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; monotone and cardinal interpolation drawn as Catmull-Rom; clipShape, shadow and blur accepted; an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, basic symbols outlined inside their frame with strokeBorder(lineWidth:), and chart content erased with AnyChartContent(erasing:) (2026-12-21)",
+          "notes": "The palette in Swift Charts' order with a legend; gradients through the canvas; annotations as canvas symbols 4 pt from the mark's frame; monotone and cardinal interpolation drawn as Catmull-Rom; clipShape, shadow and blur accepted; an annotation's overflowResolution takes Apple's strategies (fit, fit(to: .chart / .plot), padScale, disabled), accepted as before (2026-11-28, OscarWeather); symbols erased as AnyChartSymbolShape, symbols outlined inside their frame with strokeBorder(lineWidth:) or strokeBorder(style:), erased and generic ones included (#949), and chart content erased with AnyChartContent(erasing:) (2026-12-21)",
           "fixtures": [
             "charts/line",
             "charts/area",
