@@ -1,0 +1,87 @@
+{
+  "fixture" : "paint\/image-paint",
+  "frames" : {
+    "background" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 94,
+      "y" : 149
+    },
+    "border" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 176,
+      "y" : 149
+    },
+    "circle" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 186,
+      "y" : 21
+    },
+    "double" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 258,
+      "y" : 85
+    },
+    "fill" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 22,
+      "y" : 21
+    },
+    "half" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 104,
+      "y" : 21
+    },
+    "middle" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 94,
+      "y" : 85
+    },
+    "offcentre" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 12,
+      "y" : 149
+    },
+    "past" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 176,
+      "y" : 85
+    },
+    "quarter" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 12,
+      "y" : 85
+    },
+    "stack" : {
+      "height" : 178,
+      "width" : 316,
+      "x" : 12,
+      "y" : 21
+    },
+    "stroke" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 248,
+      "y" : 21
+    },
+    "template" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 258,
+      "y" : 149
+    }
+  },
+  "size" : {
+    "height" : 220,
+    "width" : 340
+  }
+}

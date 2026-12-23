@@ -401,8 +401,10 @@
         {
           "api": "ImagePaint / ShapeStyle.image(_:sourceRect:scale:)",
           "status": "partial",
-          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour; a sourceRect crop repeats only that part of the image. A crop over more than 4,096 tiles falls back to tiling the whole image, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
-          "noFixture": "Display-list structure checked without new pixels: ImagePaintTests checks the tile rect and scale of a fill and a stroke, the clip before the draw, sourceRect crops (each tile clipped, an empty crop drawing nothing), a template's tint and a missing image."
+          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour; a sourceRect repeats only that part of the image, the tiles starting at its offset in the image placed at the corner, and a rectangle reaching past the image stretches the part inside it over the tile, as measured on macOS 27 (paint/image-paint: the grid starts at the shape's rect, not its path's box; 2026-12-23). A crop over more than 4,096 tiles falls back to tiling the whole image, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
+          "fixtures": [
+            "paint/image-paint"
+          ]
         },
         {
           "api": "Menu / MenuStyle / menuIndicator / contextMenu / ContextMenu",

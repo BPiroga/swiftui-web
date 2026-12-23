@@ -48,6 +48,16 @@ import SwiftUIWebHeadless
         // The right half shifts the image left by half its width; an empty crop draws nothing.
         let right = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1))).frame(width: 50, height: 30))
         #expect(right.contains("drawImage(tile@2x.png @2x (70, 35, 10, 10))"), "\(right)")
+        // The tiles start at the source's offset in the image placed at the shape's corner
+        // (`paint/image-paint`): the middle half starts a quarter of the image in, 2.5 points.
+        let middle = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 0.25, y: 0, width: 0.5, height: 1))).frame(width: 50, height: 30))
+        let first = middle.firstIndex { $0.hasPrefix("drawImage(") }
+        #expect(first.map { middle[$0 - 1] + " " + middle[$0] } == "clipRect(72.5, 35, 5, 10) drawImage(tile@2x.png @2x (70, 35, 10, 10))", "\(middle)")
+        // A source reaching past the image keeps its size as the tile's, the part inside the
+        // image stretched over it: the right half, twice as wide, in 10-point tiles from 80.
+        let past = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 0.5, y: 0, width: 1, height: 1))).frame(width: 50, height: 30))
+        let stretched = past.firstIndex { $0.hasPrefix("drawImage(") }
+        #expect(stretched.map { past[$0 - 1] + " " + past[$0] } == "clipRect(70, 35, 10, 10) drawImage(tile@2x.png @2x (60, 35, 20, 10))", "\(past)")
         let empty = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 2, y: 0, width: 1, height: 1))).frame(width: 50, height: 30))
         #expect(!empty.contains { $0.hasPrefix("drawImage(") })
     }
