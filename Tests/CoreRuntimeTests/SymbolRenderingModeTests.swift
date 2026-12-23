@@ -97,7 +97,11 @@ import SwiftUIWebHeadless
             if case .strokePath(let path, _, let colour) = command, colour == RGBA(red: 1, green: 1, blue: 1, alpha: 1) { knockedOut = path.boundingRect }
         }
         #expect(filled != nil && knockedOut != nil)
-        if let filled, let knockedOut { #expect(filled.contains(knockedOut) && filled.width > knockedOut.width + 4, "\(filled) \(knockedOut)") }
+        if let filled, let knockedOut {
+            // By the edges, not `CGRect.contains(_:)`, which rounds differently off Apple platforms.
+            #expect(filled.minX <= knockedOut.minX && filled.minY <= knockedOut.minY && filled.maxX >= knockedOut.maxX && filled.maxY >= knockedOut.maxY
+                    && filled.width > knockedOut.width + 4, "\(filled) \(knockedOut)")
+        }
     }
 
     @Test func theImagesOwnModeWinsOverTheEnvironments() {

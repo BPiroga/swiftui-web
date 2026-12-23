@@ -53,10 +53,16 @@ package enum _SymbolPainter {
         // when that holds the rest; otherwise the subpath that holds every other one (square-star
         // lists its star first, octagon-alert its mark); with neither, the first element.
         func paths(_ ranges: [Range<Int>]) -> Path { ranges.reduce(Path()) { path($1, into: $0) } }
+        // Whether `outer` holds `inner`, by their edges: Foundation's `CGRect.contains(_:)` off
+        // Apple platforms compares a union's recomputed size, which rounding makes unequal.
+        func holds(_ outer: CGRect, _ inner: CGRect) -> Bool {
+            !outer.isNull && !inner.isNull && inner.minX >= outer.minX - 0.01 && inner.minY >= outer.minY - 0.01
+                && inner.maxX <= outer.maxX + 0.01 && inner.maxY <= outer.maxY + 0.01
+        }
         let split = min(symbol.outline.firstElement, ops.count)
         var containerOps = [0..<split], restOps = split < ops.count ? [split..<ops.count] : []
         if symbol.glyph.mode == 2 || layers?.split == true, !restOps.isEmpty, split > 0,
-           !path(0..<split).boundingRect.insetBy(dx: -0.01, dy: -0.01).contains(path(split..<ops.count).boundingRect) {
+           !holds(path(0..<split).boundingRect, path(split..<ops.count).boundingRect) {
             var subpaths: [Range<Int>] = []
             var i = 0, start = 0
             while i < ops.count {
@@ -67,7 +73,7 @@ package enum _SymbolPainter {
             if start < ops.count { subpaths.append(start..<ops.count) }
             let boxes = subpaths.map { path($0).boundingRect }
             if let holder = boxes.indices.first(where: { index in
-                boxes.indices.allSatisfy { $0 == index || (boxes[index] != boxes[$0] && boxes[index].insetBy(dx: -0.01, dy: -0.01).contains(boxes[$0])) }
+                boxes.indices.allSatisfy { $0 == index || (boxes[index] != boxes[$0] && holds(boxes[index], boxes[$0])) }
             }), subpaths.count > 1 {
                 containerOps = [subpaths[holder]]
                 restOps = subpaths.enumerated().filter { $0.offset != holder }.map(\.element)
