@@ -40,6 +40,16 @@ public final class UIColor: UIObjectBase, @unchecked Sendable {
         self.init(_light: light.light, _dark: dark.dark)
     }
 
+    /// A colour that tiles an image, as UIKit's does (OldOS's keyboard backgrounds). The tile is
+    /// kept in `patternImage`; a layer has no image fill yet, so the colour paints as clear.
+    public convenience init(patternImage image: UIImage) {
+        self.init(.clear)
+        patternImage = image
+    }
+
+    /// The image a pattern colour tiles; nil for any other colour.
+    public private(set) var patternImage: UIImage?
+
     public convenience init(cgColor: CGColor) {
         self.init(RGBA(cgColor: cgColor) ?? .black)
     }
