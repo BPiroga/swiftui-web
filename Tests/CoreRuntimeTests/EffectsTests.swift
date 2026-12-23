@@ -140,7 +140,8 @@ import SwiftUIWebHeadless
         #expect(decoded[0] == "beginFilter 1.0,2.0,3.0,4.0 blur 2.5 opaque")
         #expect(decoded[2] == "beginFilter 0.0,0.0,10.0,10.0 matrix [-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]")
         #expect(decoded[4] == "beginBlend 20 5.0,6.0,7.0,8.0")
-        #expect(BlendMode.allCases.map(\._index) == Array(0..<21))
+        // The view modes keep their positions; a canvas context's Porter-Duff operators follow.
+        #expect(BlendMode.allCases.map(\._index) == Array(0..<27) && BlendMode.plusLighter._index == 20)
     }
 
     @Test func gaussianBlurSpreadsSoftEdgesAndKeepsOpaqueOnes() {

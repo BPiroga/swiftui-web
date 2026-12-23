@@ -129,8 +129,11 @@ public final class CoreGraphicsPainter {
                     ctx.clip(to: .null)
                 }
                 groups.append(.masked)
-            case .beginBlend(let mode, _):
+            case .beginBlend(let mode, let bounds):
                 ctx.saveGState()
+                // A layer composites across the clip: the modes that change the destination
+                // where the layer is clear do so inside the group's bounds only.
+                if mode._changesDestinationUnderClearSource { ctx.clip(to: bounds) }
                 ctx.setBlendMode(Self.cgBlendMode(mode))
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
                 groups.append(.layer)
@@ -273,6 +276,12 @@ public final class CoreGraphicsPainter {
         case .destinationOut: return .destinationOut
         case .plusDarker: return .plusDarker
         case .plusLighter: return .plusLighter
+        case .copy: return .copy
+        case .sourceIn: return .sourceIn
+        case .sourceOut: return .sourceOut
+        case .destinationIn: return .destinationIn
+        case .destinationAtop: return .destinationAtop
+        case .xor: return .xor
         }
     }
 

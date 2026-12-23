@@ -46,7 +46,10 @@ package final class CanvasNode<Symbols: View>: LeafNode<Canvas<Symbols>> {
         guard !recorder.list.commands.isEmpty else { return }
         list.append(.save)
         if view.clipsToBounds { list.append(.clipRect(bounds)) }
+        // A Porter-Duff blend composites with the canvas's own drawing, not the views under it.
+        if recorder.blendsWithOwnLayer { list.append(.beginGroup(opacity: 1)) }
         list.commands.append(contentsOf: recorder.list.commands)
+        if recorder.blendsWithOwnLayer { list.append(.endGroup) }
         list.append(.restore)
     }
 

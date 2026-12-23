@@ -26,7 +26,7 @@ import SwiftUIWebHeadless
         #expect(GraphicsContext.BlendMode.multiply.rawValue == 1)
         #expect(GraphicsContext.BlendMode(rawValue: 27) == .plusLighter)
         #expect(GraphicsContext.BlendMode.clear._displayMode == .destinationOut)
-        #expect(GraphicsContext.BlendMode.xor._displayMode == .normal)
+        #expect(GraphicsContext.BlendMode.xor._displayMode == .xor)
         #expect(GraphicsContext.BlendMode(rawValue: 99)._displayMode == nil)
         let painted = commands { context, _ in
             var screened = context
@@ -36,8 +36,8 @@ import SwiftUIWebHeadless
             copied.blendMode = .copy
             copied.fill(square, with: .color(red))
         }
-        #expect(painted.filter { $0.hasPrefix("beginBlend(") }.count == 1)
-        #expect(painted.contains { $0.hasPrefix("beginBlend(screen") })
+        #expect(painted.filter { $0.hasPrefix("beginBlend(") }.count == 2)
+        #expect(painted.contains { $0.hasPrefix("beginBlend(screen") } && painted.contains { $0.hasPrefix("beginBlend(copy") })
     }
 
     @Test func projectionFiltersMoveEachOperation() {

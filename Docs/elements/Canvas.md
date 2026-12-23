@@ -18,7 +18,7 @@ Apple docs: [Canvas](https://developer.apple.com/documentation/swiftui/canvas),
 | `draw(Image, in:)`, `draw(Image, at:anchor:)`, `resolve(Image)`, `ResolvedImage` (`size`, `baseline`, `shading` as a tint) | implemented: the image's node (catalog images, symbol stand-ins, recordings) is laid out in the rect and painted through the context's transform, clips and effects |
 | `resolveSymbol(id:)`, `ResolvedSymbol` (`size`), `draw(_ symbol, at:anchor:)`, `draw(_ symbol, in:)` | implemented: the tagged `symbols` child (a `ForEach` id stands in for a missing tag), painted at its ideal size or resized |
 | `addFilter(_:options:)`, `Filter.blur`, `.shadow`, `.colorMatrix`, `.colorMultiply`, `.grayscale`, `.saturation`, `.brightness`, `.contrast`, `.colorInvert`, `.hueRotation`, `.luminanceToAlpha` | implemented: filters wrap each later operation on its own (`beginFilter`/`beginShadow` groups); `.alphaThreshold` accepted without effect; `FilterOptions`, `BlurOptions`, `ShadowOptions` accepted |
-| `GraphicsContext.BlendMode` (Core Graphics' 28 modes) | implemented (2026-12-10): the modes a view's `blendMode` has composite exactly; `clear` erases as `destinationOut` does, and `copy`, `sourceIn`, `sourceOut`, `destinationIn`, `destinationAtop` and `xor` draw normally, as a UIKit context's do here |
+| `GraphicsContext.BlendMode` (Core Graphics' 28 modes) | implemented (2026-12-10): the modes a view's `blendMode` has composite exactly; the Porter-Duff operators composite as Core Graphics' do (2026-12-23, `canvas/porter-duff`, below) |
 | `clipToLayer(opacity:options:content:)` | implemented (2026-12-10): the layer `content` draws becomes a mask (`beginMask`) around each later operation, at `opacity`; `ClipOptions.inverse` ignored |
 | `Filter.projectionTransform`, `.colorShader`, `.distortionShader`, `.layerShader` | projection: the affine part wraps each later operation in a `concat`; the shader filters are accepted without effect (shaders don't run in a browser) |
 | `Shading.meshGradient`, `.palette`, `.shader(_:bounds:)`, `.backdrop` | a mesh fills as a mesh style; a palette fills with its first shading; a shader fills as a shader style; the backdrop fills with nothing (a canvas records, it doesn't read pixels back) |
@@ -49,6 +49,42 @@ it with `ctx.transform`.
 | Drawing | pixels within 0.11 % (Chromium) / 0.03 % (WebKit) of Apple's for fills, an ellipse, a 3 pt stroked path, text centred at a point, text from a rect's corner, a translated and rotated square, a 50 % fill and an ellipse clip | `canvas/basic` pixels |
 | Text placement | `draw(_:at:anchor: .center)` centres the text's frame on the point; `draw(_:in:)` starts at the rect's top leading corner | pixels ("Canvas" centred at 40, 80; "Corner" at 100, 70) |
 
+## Porter-Duff blend modes (macOS 27.0.1, `canvas/porter-duff`, 2026-12-23)
+
+Each cell is a blue square, then a red circle over its right half drawn with the mode, opaque in
+rows 0 and 1 and at half alpha in rows 2 and 3. Sampled in the square alone, in the overlap, in
+the circle alone, and in the square's corner beside the circle (inside the circle's box).
+
+| Mode | Overlap, opaque source | Circle alone | Overlap, half-alpha source |
+|---|---|---|---|
+| `clear` | erased | erased | erased whole (alpha 0), whatever the source's alpha |
+| `copy` | red | red | red at alpha 128, the blue gone |
+| `sourceIn` | red | nothing | red at alpha 128, the blue gone |
+| `sourceOut` | erased | red | erased |
+| `sourceAtop` | red | nothing | red over blue, opaque (128, 96, 157) |
+| `destinationOver` | blue | red | blue |
+| `destinationIn` | blue | nothing | blue at alpha 128 |
+| `destinationOut` | erased | nothing | blue at alpha 127 |
+| `destinationAtop` | blue | red | blue at alpha 128 |
+| `xor` | erased | red | blue at alpha 127 |
+
+- **Inside the shape only.** In every mode the square outside the circle is untouched, also
+  inside the circle's bounding box: `copy` and `destinationIn` do not clear around the shape.
+- **The destination is the canvas.** `sourceIn` and `sourceAtop` draw nothing where the canvas
+  is empty, though the window under it is opaque. Inside a `drawLayer` the destination is the
+  layer's drawing (row 4: a grey bar under the layer is not part of it).
+
+Here each of the six operators is a display-list blend mode with the painters' own operator
+(Canvas2D's composite operations, WebGL blend functions over premultiplied colours, Core
+Graphics' blend modes, cairo's operators). A blend group in `copy`, `sourceIn`, `sourceOut`,
+`destinationIn` or `destinationAtop` composites over the whole of its bounds, since those change
+the destination where the source is clear; a fill or stroke is confined to its shape by a clip
+around the group, the colour filling the shape's box inside it. `clear` is `destinationOut` with
+an opaque source. A canvas that uses any of these paints in a group of its own, so the views
+under it are not its destination. Tier A exact; Tier C 0.00 %; Tier B in Chromium 0.18 % with
+the Canvas2D painter and 0.15 % with the WebGL painter; the Cairo painter's groups are checked
+by pixels in `CairoPorterDuffTests`.
+
 ## Images, symbols and filters (macOS 26.6, `canvas/images`, 2026-10-04)
 
 A catalog image in a 60 × 40 rect and at its own size, a `star.fill` symbol (the stand-in
@@ -67,6 +103,6 @@ and flexibility. wasm js tests pass.
 ## Not yet covered
 
 `tiledImage`'s `sourceRect`, `ClipOptions.inverse`, `Filter.alphaThreshold`, perspective in
-projection filters, the Porter-Duff blend modes beyond `sourceAtop`, `destinationOver` and
-`destinationOut`, a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
+projection filters, the Porter-Duff blend modes on text (confined to the text's box, not its
+glyphs) and `clear` on images and gradients (they erase by their own alpha), a backdrop shading, `withCGContext` drawing on the web, `rendersAsynchronously` (the renderer runs at
 paint), `Path` text outlines, the exact SF symbol glyphs.

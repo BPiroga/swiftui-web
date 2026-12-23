@@ -1552,13 +1552,21 @@ enum PainterGLScript {
       unionBox(layer.touched, r.x0, r.y0, r.x1, r.y1);
     }
     const blendNames = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'hard-light',
-      'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'source-atop', 'destination-over', 'destination-out', 'plus-darker', 'lighter'];
+      'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'source-atop', 'destination-over', 'destination-out', 'plus-darker', 'lighter',
+      'copy', 'source-in', 'source-out', 'destination-in', 'destination-atop', 'xor'];
     function blendFuncFor(mode) {
       switch (mode) {
         case 16: return [gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA];
         case 17: return [gl.ONE_MINUS_DST_ALPHA, gl.ONE];
         case 18: return [gl.ZERO, gl.ONE_MINUS_SRC_ALPHA];
         case 20: return [gl.ONE, gl.ONE];
+        // The Porter-Duff operators over premultiplied colours.
+        case 21: return [gl.ONE, gl.ZERO];
+        case 22: return [gl.DST_ALPHA, gl.ZERO];
+        case 23: return [gl.ONE_MINUS_DST_ALPHA, gl.ZERO];
+        case 24: return [gl.ZERO, gl.SRC_ALPHA];
+        case 25: return [gl.ONE_MINUS_DST_ALPHA, gl.SRC_ALPHA];
+        case 26: return [gl.ONE_MINUS_DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA];
         default: return null;
       }
     }
@@ -1569,6 +1577,9 @@ enum PainterGLScript {
       layer = parent;
       let region = g.box;
       if (g.filter && g.bounds) region = { x0: Math.min(region.x0, g.bounds.x0), y0: Math.min(region.y0, g.bounds.y0), x1: Math.max(region.x1, g.bounds.x1), y1: Math.max(region.y1, g.bounds.y1) };
+      // Copy, source in and out, destination in and atop change the destination where the group
+      // is clear: the whole of its bounds is composited.
+      if (g.blend >= 21 && g.blend <= 25 && g.bounds) region = g.bounds;
       const r = clampInts(region, W, H, 0);
       if (r) {
         resolve(g.target, r);

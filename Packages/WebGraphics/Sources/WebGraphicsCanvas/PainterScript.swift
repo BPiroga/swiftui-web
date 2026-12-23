@@ -238,7 +238,11 @@ enum PainterScript {
         ctx.drawImage(bitmap.canvas, x, y, w, h);
       }
       const blendOps = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'soft-light', 'hard-light',
-        'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'source-atop', 'destination-over', 'destination-out', 'plus-darker', 'lighter'];
+        'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity', 'source-atop', 'destination-over', 'destination-out', 'plus-darker', 'lighter',
+        'copy', 'source-in', 'source-out', 'destination-in', 'destination-atop', 'xor'];
+      // The modes that change the destination where the source is clear: their group composites
+      // over the whole of its bounds (a canvas applies them across its clip).
+      const wholeBoundsOps = { 'copy': 1, 'source-in': 1, 'source-out': 1, 'destination-in': 1, 'destination-atop': 1 };
       // Whether the 2D context's `filter` blurs (the native path); otherwise the box blur in
       // script runs. Told by drawing, not by the property: a context without the attribute
       // takes the assignment as a plain property and reads it back.
@@ -515,6 +519,13 @@ enum PainterScript {
                 parent.shadowOffsetY = g.shadow.dy * dpr;
                 reach = parent.shadowBlur * 2 + Math.abs(parent.shadowOffsetX) + Math.abs(parent.shadowOffsetY);
               }
+              if (g.rect) {
+                // The exact bounds as a clip, the whole of them composited.
+                parent.setTransform(g.rect.t);
+                parent.beginPath(); parent.rect(g.rect.x, g.rect.y, g.rect.w, g.rect.h); parent.clip();
+                parent.setTransform(1, 0, 0, 1, 0, 0);
+                region = { x0: g.bounds.x, y0: g.bounds.y, x1: g.bounds.x + g.bounds.w, y1: g.bounds.y + g.bounds.h };
+              }
               const r = clampedBox(region, source.width, source.height, 0);
               if (r) {
                 parent.drawImage(source, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
@@ -608,7 +619,8 @@ enum PainterScript {
               const x = buf[i++], y = buf[i++], rw = buf[i++], rh = buf[i++];
               const o = beginOffscreen(ctx, dpr, w, h);
               const bounds = deviceBounds(ctx, x, y, rw, rh, 0, o.off.width, o.off.height);
-              groups.push({ ctx: ctx, off: o.off, opacity: 1, blend: blendOps[mode] || 'source-over', bounds: bounds, box: emptyBox() });
+              groups.push({ ctx: ctx, off: o.off, opacity: 1, blend: blendOps[mode] || 'source-over', bounds: bounds, box: emptyBox(),
+                            rect: wholeBoundsOps[blendOps[mode]] ? { t: ctx.getTransform(), x: x, y: y, w: rw, h: rh } : null });
               ctx = o.octx; box = groups[groups.length - 1].box;
               break;
             }

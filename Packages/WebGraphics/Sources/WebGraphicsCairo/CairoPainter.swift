@@ -99,9 +99,9 @@ public final class CairoPainter {
                 let (box, scale) = deviceBox(context, bounds)
                 cairo_push_group(context)
                 groups.append(.filter(filter, box: box, scale: scale))
-            case .beginBlend(let mode, _):
+            case .beginBlend(let mode, let bounds):
                 cairo_push_group(context)
-                groups.append(.blend(mode))
+                groups.append(.blend(mode, bounds: bounds))
             case .beginMask:
                 cairo_push_group(context)
                 groups.append(.mask(nil))
@@ -182,7 +182,7 @@ public final class CairoPainter {
         case opacity(Double)
         case shadow(RGBA, radius: CGFloat, offset: CGSize)
         case filter(DisplayFilter, box: CGRect, scale: CGFloat)
-        case blend(BlendMode)
+        case blend(BlendMode, bounds: CGRect)
         case mask(OpaquePointer?)
     }
 
@@ -208,9 +208,15 @@ public final class CairoPainter {
             Self.apply(filter, to: cairo_get_group_target(context), deviceBox: box, scale: scale)
             cairo_pop_group_to_source(context)
             cairo_paint(context)
-        case .blend(let mode):
+        case .blend(let mode, let bounds):
             cairo_pop_group_to_source(context)
             cairo_save(context)
+            // Cairo's unbounded operators paint across the clip: the modes that change the
+            // destination where the group is clear do so inside the group's bounds only.
+            if mode._changesDestinationUnderClearSource {
+                addRect(context, bounds)
+                cairo_clip(context)
+            }
             cairo_set_operator(context, Self.operator(for: mode))
             cairo_paint(context)
             cairo_restore(context)
@@ -367,6 +373,12 @@ public final class CairoPainter {
         case .destinationOver: return CAIRO_OPERATOR_DEST_OVER
         case .destinationOut: return CAIRO_OPERATOR_DEST_OUT
         case .plusLighter: return CAIRO_OPERATOR_ADD
+        case .copy: return CAIRO_OPERATOR_SOURCE
+        case .sourceIn: return CAIRO_OPERATOR_IN
+        case .sourceOut: return CAIRO_OPERATOR_OUT
+        case .destinationIn: return CAIRO_OPERATOR_DEST_IN
+        case .destinationAtop: return CAIRO_OPERATOR_DEST_ATOP
+        case .xor: return CAIRO_OPERATOR_XOR
         default: return CAIRO_OPERATOR_OVER
         }
     }

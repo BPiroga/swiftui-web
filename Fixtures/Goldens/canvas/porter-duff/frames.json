@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/porter-duff",
+  "frames" : {
+    "canvas" : {
+      "height" : 280,
+      "width" : 320,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 280,
+    "width" : 320
+  }
+}
