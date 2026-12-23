@@ -1,0 +1,15 @@
+{
+  "fixture" : "canvas\/tiled-source",
+  "frames" : {
+    "canvas" : {
+      "height" : 130,
+      "width" : 330,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "size" : {
+    "height" : 130,
+    "width" : 330
+  }
+}

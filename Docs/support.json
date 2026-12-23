@@ -375,11 +375,12 @@
         {
           "api": "Canvas / GraphicsContext (fill, stroke, text, transforms, opacity, clip, drawLayer) / GraphicsContext.ResolvedText / Canvas properties (renderer, isOpaque, colorMode, rendersAsynchronously, symbols)",
           "status": "partial",
-          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown. A canvas's renderer, isOpaque, colorMode, rendersAsynchronously and symbols read and write as properties, and a renderer set through the property is the one that draws (2026-12-17).",
+          "notes": "Immediate-mode drawing recorded into the display list (a concat op for rotated text); pixels within 0.11 % of Apple's; gradient shadings, images, blend modes, filters or symbols; images and resolved symbols drawn through nodes, blend modes and filters (blur, shadow, colour matrices) wrapping each operation, tiledImage shadings, a scratch withCGContext on Apple platforms, the renderer under observation tracking (canvas/images, 2026-10-04) withCGContext without Core Graphics (wasm, 2026-12-04): the content draws into an image context the canvas's size whose recording is drawn into the canvas through the context's transform, opacity and clips (EhPanda's Live Text highlights); on Apple platforms its drawing goes to a scratch bitmap and is not shown. A canvas's renderer, isOpaque, colorMode, rendersAsynchronously and symbols read and write as properties, and a renderer set through the property is the one that draws (2026-12-17). A tiled image shading's sourceRect repeats that part of the image, the tiles starting at its offset from the origin and a rectangle past the image stretching what is inside it, as measured on macOS 27 (canvas/tiled-source, 2026-12-23).",
           "fixtures": [
             "canvas/basic",
             "canvas/sizing",
-            "canvas/images"
+            "canvas/images",
+            "canvas/tiled-source"
           ]
         },
         {

@@ -119,13 +119,13 @@ public struct GraphicsContext {
             /// A shape style resolved against the drawn path's bounds.
             case style(any ShapeStyle)
             /// An image repeated across the filled area, in the context's space.
-            case tiled(Image, origin: CGPoint, scale: CGFloat)
+            case tiled(Image, origin: CGPoint, sourceRect: CGRect, scale: CGFloat)
         }
         package let kind: Kind
 
         /// A shading that fills with an image repeated from `origin` at `scale`.
         public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading {
-            Shading(kind: .tiled(image, origin: origin, scale: scale))
+            Shading(kind: .tiled(image, origin: origin, sourceRect: sourceRect, scale: scale))
         }
 
         public static func color(_ color: Color) -> Shading { Shading(kind: .color(color)) }
@@ -284,9 +284,26 @@ public struct GraphicsContext {
     @MainActor private func _fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
         guard opacity > 0 else { return }
         let transformed = path.applying(transform)
-        if case .tiled(let image, let origin, let scale) = shading.kind {
+        if case .tiled(let image, let origin, let sourceRect, let scale) = shading.kind {
             // The image repeated over the path: a clip to the path, then the image tiled across
             // the clip's bounds from the origin.
+            let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+            if sourceRect.standardized != unit {
+                let draws = tileDraws(image, origin: origin, sourceRect: sourceRect.standardized, scale: scale, over: transformed.boundingRect)
+                guard !draws.isEmpty else { return }
+                withState(bounds: transformed.boundingRect) { list in
+                    list.append(.save)
+                    list.append(.clipPath(transformed, eoFill: style.isEOFilled))
+                    for (cell, draw) in draws {
+                        list.append(.save)
+                        list.append(.clipRect(cell))
+                        list.append(.drawImage(draw))
+                        list.append(.restore)
+                    }
+                    list.append(.restore)
+                }
+                return
+            }
             guard let draw = resolvedImage(image, in: CGRect(origin: origin, size: .zero), scale: scale, tiling: transformed.boundingRect) else { return }
             withState(bounds: transformed.boundingRect) { list in
                 list.append(.save)
@@ -484,6 +501,42 @@ public struct GraphicsContext {
         // The painters tile at pixelSize / scale points: the shading's scale divides the file's.
         draw.scale = draw.scale / scale
         return draw
+    }
+
+    /// The draws of a tiled shading with a source rectangle, one per tile over `bounds`, each
+    /// with the tile's cell to clip it to. As SwiftUI tiles (`canvas/tiled-source`): a tile is
+    /// the source rectangle's size of the scaled image; it shows the part of the image the
+    /// rectangle covers, and a rectangle reaching past the image shows the part inside it
+    /// stretched over the whole tile; the image's own corner sits at the origin, so the tiles
+    /// start at the rectangle's offset from it.
+    @MainActor private func tileDraws(_ image: Image, origin: CGPoint, sourceRect: CGRect, scale: CGFloat, over bounds: CGRect) -> [(CGRect, ImageDraw)] {
+        let inside = sourceRect.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard scale > 0, !inside.isNull, inside.width > 0, inside.height > 0, !bounds.isEmpty else { return [] }
+        guard let node = makeNode(for: image.resizable()) as? any _ImageDrawProviding else { return [] }
+        defer { (node as? ViewNode)?.unmount() }
+        guard var draw = node._imageDraw(scale: recorder.scale) else { return [] }
+        let imageSize = CGSize(width: draw.pixelSize.width / draw.scale * scale, height: draw.pixelSize.height / draw.scale * scale)
+        let tile = CGSize(width: imageSize.width * sourceRect.width, height: imageSize.height * sourceRect.height)
+        guard tile.width > 0, tile.height > 0 else { return [] }
+        // The image as drawn behind one tile: stretched so that the part of the source inside
+        // the image fills the tile.
+        let drawn = CGSize(width: tile.width / inside.width, height: tile.height / inside.height)
+        let start = origin.applying(transform)
+        let first = CGPoint(x: start.x + sourceRect.minX * imageSize.width, y: start.y + sourceRect.minY * imageSize.height)
+        let x = first.x + ((bounds.minX - first.x) / tile.width).rounded(.down) * tile.width
+        let y = first.y + ((bounds.minY - first.y) / tile.height).rounded(.down) * tile.height
+        let columns = Int(((bounds.maxX - x) / tile.width).rounded(.up)), rows = Int(((bounds.maxY - y) / tile.height).rounded(.up))
+        // A shading that would take thousands of tiles is not drawn tile by tile.
+        guard columns > 0, rows > 0, columns * rows <= 4096 else { return [] }
+        var draws: [(CGRect, ImageDraw)] = []
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let cell = CGRect(x: x + CGFloat(column) * tile.width, y: y + CGFloat(row) * tile.height, width: tile.width, height: tile.height)
+                draw.rect = CGRect(x: cell.minX - inside.minX * drawn.width, y: cell.minY - inside.minY * drawn.height, width: drawn.width, height: drawn.height)
+                draws.append((cell, draw))
+            }
+        }
+        return draws
     }
 
     // MARK: Symbols
