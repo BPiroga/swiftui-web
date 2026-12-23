@@ -873,6 +873,16 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// is none.
     private func paintGlass(strength: Double, into list: inout DisplayList, bounds: CGRect) {
         guard strength > 0 else { return }
+        let top = runtime.safeAreaInsets.top
+        if top > 0 {
+            // Écran à encoche : le contenu s'efface dans le fond, de l'heure jusqu'à la barre.
+            let zone = CGRect(x: bounds.minX, y: bounds.minY - top, width: bounds.width, height: top + PlatformMetrics.navigationGlassHeight)
+            let stops = [(0.0, 1.0), (0.6, 0.94), (0.8, 0.7), (1.0, 0.0)].map {
+                DisplayGradient.Stop(location: $0.0, color: environment._windowBackground.multiplyingAlpha(by: $0.1 * strength))
+            }
+            list.append(.fillGradient(Path(zone), DisplayGradient(kind: .linear(start: zone.origin, end: CGPoint(x: zone.minX, y: zone.maxY)), stops: stops)))
+            return
+        }
         let zone = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationGlassHeight)
         let ink = environment._isDark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
         let stops = [(0.0, 37.0), (0.25, 34.0), (0.5, 24.0), (0.75, 9.0), (1.0, 1.0)].map {
@@ -903,10 +913,16 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             if bar.showsLargeTitle {
                 // The large title scrolls up with the content until it is under the inline zone
                 // (the bar collapses once it is gone).
-                let font = Font.largeTitle.bold().resolve(profile: profile)
+                let font = Font.system(.largeTitle, design: .rounded, weight: .black).resolve(profile: profile) // Provisoire : devrait venir du `ToolbarItem(placement: .largeTitle)` de l’app
                 let metrics = profile.systemFontMetrics(for: font)
                 let scroll = largeTitleScroll
                 let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset, y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + metrics.baseline - scroll)
+                if let subtitle = bar.subtitle {
+                    let subFont = Font.system(.subheadline, design: .rounded, weight: .medium).resolve(profile: profile)
+                    let fade = 1 - min(1, scroll / PlatformMetrics.navigationLargeTitleCollapse)
+                    list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: origin.x, y: origin.y + 25),
+                                          (environment._tint ?? .accentColor).resolve(in: environment).multiplyingAlpha(by: opacity * fade)))
+                }
                 if scroll > 0, profile.isIOS {
                     // iOS 26 (ios/nav/scroll `row1`): the title fades as it travels under the bar's
                     // glass, the window colour thinning to nothing over the inline zone; it is
@@ -927,7 +943,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 let font = Font.headline.resolve(profile: profile)
                 let metrics = profile.systemFontMetrics(for: font)
                 let width = runtime.layoutText(title, font: font, width: nil).size.width
-                if let subtitle = bar.subtitle {
+                if let subtitle = bar.subtitle, !profile.isIOS {
                     // `navigationSubtitle` (unmeasured): the title and a footnote subtitle in the
                     // secondary colour stack as one block, centred where the title alone sits.
                     let subFont = Font.footnote.resolve(profile: profile)
