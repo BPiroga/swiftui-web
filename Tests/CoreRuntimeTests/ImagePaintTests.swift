@@ -61,5 +61,39 @@ import SwiftUIWebHeadless
         let empty = render(Rectangle().fill(.image(Image("tile"), sourceRect: CGRect(x: 2, y: 0, width: 1, height: 1))).frame(width: 50, height: 30))
         #expect(!empty.contains { $0.hasPrefix("drawImage(") })
     }
+
+    /// `paint/image-paint-symbols`: a symbol tiles in the foreground colour at the environment's
+    /// font; its tile is smaller than its layout size (SwiftUI's is 14.5 × 14 for `star.fill`'s 16.5 × 16;
+    /// here 14 × 14).
+    @Test func aSymbolTilesAsItsGlyph() {
+        let painted = render(Rectangle().fill(.image(Image(systemName: "star.fill"))).foregroundStyle(Color.red).frame(width: 28, height: 28))
+        let clips = painted.filter { $0.hasPrefix("clipRect(") }
+        // Two columns and two rows of 14 pt (86 % of 16.5 × 16 on the half point) from the frame's corner.
+        #expect(clips == ["clipRect(86, 36, 14, 14)", "clipRect(100, 36, 14, 14)", "clipRect(86, 50, 14, 14)", "clipRect(100, 50, 14, 14)"], "\(clips)")
+        #expect(painted.filter { $0.hasPrefix("fillPath(") }.count == 4 && painted.allSatisfy { !$0.hasPrefix("fillPath(") || $0.contains("#FF383C") }, "\(painted)")
+        // The paint's scale multiplies the tile; a rendering mode changes nothing.
+        let doubled = render(Rectangle().fill(.image(Image(systemName: "star.fill").symbolRenderingMode(.multicolor), scale: 2)).foregroundStyle(Color.red).frame(width: 28, height: 28))
+        #expect(doubled.filter { $0.hasPrefix("clipRect(") } == ["clipRect(86, 36, 28, 28)"], "\(doubled)")
+        #expect(doubled.contains { $0.hasPrefix("fillPath(") && $0.contains("#FF383C") })
+        // An unknown symbol paints nothing.
+        #expect(!render(Rectangle().fill(.image(Image(systemName: "no.such.symbol"))).frame(width: 29, height: 28)).contains { $0.hasPrefix("fill") || $0.hasPrefix("stroke") })
+    }
+
+    /// A drawn image tiles at its own size, its commands replayed in each tile; a source
+    /// rectangle crops it as it crops a file.
+    @Test func aDrawnImageTilesItsCommands() {
+        let drawn = Image(size: CGSize(width: 20, height: 12)) { context in
+            context.fill(Path(CGRect(x: 0, y: 0, width: 20, height: 12)), with: .color(.red))
+        }
+        let painted = render(Rectangle().fill(.image(drawn)).frame(width: 40, height: 12))
+        #expect(painted.filter { $0.hasPrefix("clipRect(") }.prefix(2) == ["clipRect(80, 44, 20, 12)", "clipRect(100, 44, 20, 12)"], "\(painted)")
+        #expect(painted.filter { $0.hasPrefix("concat(") }.count == 2, "\(painted)")
+        let half = render(Rectangle().fill(.image(drawn, sourceRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1), scale: 0.5)).frame(width: 10, height: 6))
+        // Tiles of 5 × 6 starting half an image (5 pt) in: the frame's corner is a tile's corner.
+        #expect(half.filter { $0.hasPrefix("clipRect(") } == ["clipRect(95, 47, 5, 6)", "clipRect(100, 47, 5, 6)"], "\(half)")
+        // Too many tiles to replay: nothing.
+        let many = render(Rectangle().fill(.image(drawn, scale: 0.01)).frame(width: 100, height: 60))
+        #expect(!many.contains { $0.hasPrefix("fill") })
+    }
 }
 #endif

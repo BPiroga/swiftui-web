@@ -1,0 +1,45 @@
+{
+  "fixture" : "paint\/image-paint-drawn",
+  "frames" : {
+    "drawn" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 21,
+      "y" : 15
+    },
+    "drawnCircle" : {
+      "height" : 50,
+      "width" : 50,
+      "x" : 349,
+      "y" : 15
+    },
+    "drawnHalf" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 103,
+      "y" : 15
+    },
+    "drawnSource" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 185,
+      "y" : 15
+    },
+    "drawnStroke" : {
+      "height" : 50,
+      "width" : 70,
+      "x" : 267,
+      "y" : 15
+    },
+    "stack" : {
+      "height" : 50,
+      "width" : 378,
+      "x" : 21,
+      "y" : 15
+    }
+  },
+  "size" : {
+    "height" : 80,
+    "width" : 420
+  }
+}

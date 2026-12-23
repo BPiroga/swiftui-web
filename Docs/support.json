@@ -401,9 +401,11 @@
         {
           "api": "ImagePaint / ShapeStyle.image(_:sourceRect:scale:)",
           "status": "partial",
-          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour; a sourceRect repeats only that part of the image, the tiles starting at its offset in the image placed at the corner, and a rectangle reaching past the image stretches the part inside it over the tile, as measured on macOS 27 (paint/image-paint: the grid starts at the shape's rect, not its path's box; 2026-12-23). A crop over more than 4,096 tiles falls back to tiling the whole image, symbols and drawn images paint nothing, and text under it takes the foreground colour (2026-12-14).",
+          "notes": "A shape filled or stroked with a repeated catalog or loaded image: the tiles start at the shape's corner, each the image's point size times the scale, clipped to the fill or the stroke's outline; a template image takes the foreground colour; a sourceRect repeats only that part of the image, the tiles starting at its offset in the image placed at the corner, and a rectangle reaching past the image stretches the part inside it over the tile, as measured on macOS 27 (paint/image-paint: the grid starts at the shape's rect, not its path's box; 2026-12-23). A crop over more than 4,096 tiles falls back to tiling the whole image, and text under it takes the foreground colour (2026-12-14). Symbols and drawn images (Image(size:renderer:), recorded drawings) tile by replaying their commands in each tile, up to 4,096 tiles: a drawn image at its size, a symbol in the foreground colour at the environment's font and image scale; a symbol's tile is approximate (86 % of its layout size, within half a point of SwiftUI's for star.fill: paint/image-paint-symbols, 2026-12-23) and its glyph a stand-in.",
           "fixtures": [
-            "paint/image-paint"
+            "paint/image-paint",
+            "paint/image-paint-symbols",
+            "paint/image-paint-drawn"
           ]
         },
         {

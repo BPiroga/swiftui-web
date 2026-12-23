@@ -66,6 +66,23 @@ Canvas2D painter and 1.41 % with the WebGL painter: the half-scale tiles are res
 differently there, and with a source that starts halfway down SwiftUI's tiles sit one device
 pixel higher than ours.
 
+### Symbols and drawn images (`paint/image-paint-symbols`, 2026-12-23)
+
+| Image | SwiftUI | Probe |
+|---|---|---|
+| `Image(systemName: "star.fill")` | tiles of the glyph's own box, smaller than its layout size: 14.5 × 14 pt at the body font (layout 16.5 × 16), so the stars touch | `symbol`, `stroke` |
+| under a foreground colour, a font, an image scale | the tiles take them: purple stars; 28.5 × 27.5 pt at the large title (layout 33.5 × 32.5); 11.5 × 11 pt at the small scale (layout 13.5 × 13) | `coloured`, `large`, `small` |
+| `scale: 2` | the body-size tile enlarged to 29 × 28 pt (a bitmap: its edges are soft) | `double` |
+| `symbolRenderingMode(.multicolor)` on the image | no change: the foreground colour | `multicolor` |
+| `Image(size: 20 × 12) { … }` (`paint/image-paint-drawn`) | tiles of the image's size from the shape's corner; `scale`, `sourceRect`, strokes and other shapes as for a file | `drawn`, `drawnHalf`, `drawnSource`, `drawnStroke`, `drawnCircle` |
+
+Here these images have no file to tile, so each tile replays their commands behind a clip of
+its cell (at most 4,096 tiles; beyond that nothing is drawn). A drawn image follows the
+measurement (`paint/image-paint-drawn` is compared by pixels). A symbol's tile is approximate: the stand-ins carry no glyph box,
+so it is 86 % of the layout size on the half point (14 × 14, 29 × 28 and 11.5 × 11 for the
+three measured above, each within half a point), the glyph is the stand-in, and an enlarged
+tile stays sharp. `paint/image-paint-symbols` is compared by frames only for that reason.
+
 ## Not yet covered
 
 Gradients, materials, `shadow`, dark appearance, `blendMode`, `mask`. Shapes, strokes, `border`
