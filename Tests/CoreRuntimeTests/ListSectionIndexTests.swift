@@ -88,7 +88,7 @@ import SwiftUIWebHeadless
         r.layout(in: size)
         r.layout(in: size)
         let row = try #require(r.probeFrames["C0"])
-        #expect(row.minY >= 0 && row.maxY <= size.height)
+        #expect(row.minY >= 0 && row.maxY <= size.height, "\(row) A0 \(String(describing: r.probeFrames["A0"])) B0 \(String(describing: r.probeFrames["B0"]))")
         // A press on A goes back to the top.
         let a = entryCenter(0, of: 3)
         r.pointerDown(at: a)
