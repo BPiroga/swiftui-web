@@ -5,12 +5,10 @@ name: CI
 on:
   push:
     branches: [main]
-  # labeled: adding hosted-ci to a pull request starts a fresh run whose browser job goes to
-  # GitHub's macos-15, and the concurrency group below cancels the run before it, so a browser job
-  # stuck waiting for an offline Mac has a way out without a new commit. Labels are otherwise
-  # rare here; any other label added reruns the checks like a push would.
+  # A pull request runs on opened, synchronize and reopened only: a label added later no longer
+  # starts a second run that cancels the first.
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -18,39 +16,33 @@ env:
   SWIFT_VERSION: "6.3.3"
 jobs:
   pick:
-    # Where the browser job runs. A pull request from a claude/ branch of this repository runs it
-    # on the self-hosted Mac labelled laptop-sweep when that Mac is up and idle, so the longest
-    # job skips the queue for GitHub's five macOS runners; everything else, a fork's pull request
-    # and main's push included, stays on GitHub's macos-15. (The macos job stays there: its
-    # native builds need the macOS 15 SDK, and the laptop has only 26 and 27, where UndoManager
-    # is main-actor isolated.) The Mac is up when the laptop heartbeat's latest run passed within
-    # 45 minutes, and idle when no job is waiting for it or running on it (an Objective-C sweep's
-    # batches, another pull request's browser job). The label hosted-ci on a pull request keeps it
-    # on GitHub's Macs; laptop-ci sends it to the Mac even while the Mac is busy (it waits).
-    # The same Mac's second runner (a runner label of laptop-ci, under its own macOS user, which
-    # the sweeps never take) comes first: when its own heartbeat passed within 30 minutes and no
-    # job is waiting for it or running on it, the browser job goes there, so a sweep holding
-    # laptop-sweep no longer sends pull requests back to GitHub's queue. That heartbeat runs every
-    # 20 minutes, and one left queued (the runner is offline) counts as a job waiting for it, so
-    # within 20 minutes of the runner going away new pull request runs stay on GitHub's Macs. A
-    # browser job already sent to a Mac that then went offline waits for it; add the label
-    # hosted-ci to the pull request to cancel that run and start one on GitHub's Macs.
+    # Which of the laptop's two runners takes the macos and browser jobs. Every Mac job of this
+    # repository's own claude/ branches and of main runs on the laptop (Corey, Dec 23: no more
+    # GitHub Macs); a fork's pull request, or one from a branch outside claude/, keeps GitHub's
+    # macos-15, so outside code never runs on the laptop (the rule of PR 428). The laptop has two
+    # runners on one machine: laptop-sweep (Corey's login; the Objective-C sweeps hold it for
+    # hours) and laptop-sweep-2 (label laptop-ci, its own macOS user, never taken by a sweep). A
+    # runner is up when its heartbeat passed within 45 minutes, and idle when no other run's job
+    # is waiting for it or running on it. The browser job goes to laptop-ci, or to laptop-sweep
+    # when only that one is up. The macos job goes to laptop-sweep when it is up and idle, so the
+    # two jobs run side by side, and to laptop-ci otherwise. With the laptop offline both wait in
+    # laptop-ci's queue until it is back.
     runs-on: ubuntu-24.04
     permissions: { actions: read }
     outputs:
       mac: ${{ steps.pick.outputs.mac }}
+      native: ${{ steps.pick.outputs.native }}
     steps:
       - id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          OURS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/') }}
-          HOSTED: ${{ contains(github.event.pull_request.labels.*.name, 'hosted-ci') }}
-          LAPTOP: ${{ contains(github.event.pull_request.labels.*.name, 'laptop-ci') }}
+          OURS: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'claude/')) }}
         run: |
           # When a heartbeat workflow last passed (seconds since the epoch; empty if never), and
           # how many unfinished jobs, other than this run's, want a runner label.
           beat() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?status=success&per_page=1" \
                      -q '.workflow_runs[0].updated_at | fromdate' 2>/dev/null || true; }
+          up() { local b; b=$(beat "$1"); [ -n "$b" ] && [ $(( $(date +%s) - b )) -le 2700 ]; }
           waiting() {
             local busy=0 run n status
             for status in queued in_progress; do
@@ -63,58 +55,36 @@ jobs:
             done
             echo "$busy"
           }
-          # The heartbeat's schedule runs only once its file is on main; before that a beat comes
-          # only from a dispatch or a push that changes it, and with none in 30 minutes the pick
-          # keeps the browser job on GitHub's runners.
-          ci_beat=$(beat laptop-ci-heartbeat.yml)
-          ci_up=false
-          if [ -n "$ci_beat" ] && [ $(( $(date +%s) - ci_beat )) -le 1800 ]; then ci_up=true; fi
-          mac=hosted
-          if [ "$OURS" != true ]; then why="not a claude/ branch of this repository"
-          elif [ "$HOSTED" = true ]; then why="labelled hosted-ci"
-          elif [ "$LAPTOP" = true ] && [ "$ci_up" = true ]; then mac=ci; why="labelled laptop-ci (it waits for the Mac's CI runner if it is busy)"
-          elif [ "$LAPTOP" = true ]; then mac=laptop; why="labelled laptop-ci (it waits for the Mac if the Mac is busy)"
-          elif [ "$ci_up" = true ] && [ "$(waiting laptop-ci)" -eq 0 ]; then mac=ci; why="the Mac's CI runner is up and idle"
+          mac=hosted; native=hosted
+          if [ "$OURS" != true ]; then
+            why="not main or a claude/ branch of this repository, so GitHub's macos-15"
           else
-            beat=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/laptop-heartbeat.yml/runs?per_page=1" \
-                     -q '.workflow_runs[0] | select(.conclusion == "success") | .updated_at | fromdate' 2>/dev/null || true)
-            if [ -z "$beat" ] || [ $(( $(date +%s) - beat )) -gt 2700 ]; then why="the laptop-sweep Mac has not answered its heartbeat in 45 minutes"
-            else
-              busy=0
-              for status in queued in_progress; do
-                for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=$status&per_page=100" -q '.workflow_runs[].id' 2>/dev/null); do
-                  [ "$run" = "$GITHUB_RUN_ID" ] && continue
-                  n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-                        -q '[.jobs[] | select(.status != "completed" and (.labels | index("laptop-sweep")))] | length' 2>/dev/null || echo 1)
-                  busy=$(( busy + n ))
-                done
-              done
-              if [ "$busy" -gt 0 ]; then why="the laptop-sweep Mac has $busy job(s) running or waiting"
-              else mac=laptop; why="the laptop-sweep Mac is up and idle"; fi
-            fi
+            ci_up=false; sweep_up=false
+            up laptop-ci-heartbeat.yml && ci_up=true
+            up laptop-heartbeat.yml && sweep_up=true
+            if [ "$ci_up" != true ] && [ "$sweep_up" = true ]; then mac=laptop; else mac=ci; fi
+            if [ "$sweep_up" = true ] && [ "$(waiting laptop-sweep)" -eq 0 ]; then native=laptop
+            elif [ "$ci_up" != true ] && [ "$sweep_up" = true ]; then native=laptop
+            else native=ci; fi
+            why="laptop-ci heartbeat up: $ci_up, laptop-sweep heartbeat up: $sweep_up"
           fi
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
-          where="GitHub's macos-15"; [ "$mac" = laptop ] && where="the laptop-sweep Mac"; [ "$mac" = ci ] && where="the Mac's laptop-ci runner"
-          echo "::notice::browser runs on $where: $why"
-          if [ "$mac" != hosted ]; then
-            echo "::notice::If the browser job never starts (the Mac went offline), add the label hosted-ci to the pull request: that starts a new run on GitHub's macos-15 and cancels this one."
-          fi
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+          name() { case "$1" in ci) echo "the laptop's laptop-ci runner";; laptop) echo "the laptop's laptop-sweep runner";; *) echo "GitHub's macos-15";; esac; }
+          echo "::notice::browser runs on $(name $mac), macos on $(name $native) ($why)"
   macos:
-    runs-on: macos-15
+    needs: pick
+    # Even if the pick failed (then on GitHub's Mac): a skipped required check would pass.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.pick.outputs.native == 'ci' && fromJSON('["self-hosted", "laptop-ci"]') || needs.pick.outputs.native == 'laptop' && fromJSON('["self-hosted", "laptop-sweep"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - name: Sign this job's GitHub clones (GitHub at times turns anonymous ones away)
         run: scripts/ci-git-auth.sh
         env: { GH_TOKEN: "${{ github.token }}" }
-      - name: Install toolchain
-        run: |
-          brew install swiftly binaryen cairo   # cairo: the Cairo painter's tests (pf-linux)
-          swiftly init --assume-yes --skip-install --no-modify-profile
-          . ~/.swiftly/env.sh
-          # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
-          swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
-          swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
+      - name: Install toolchain (and, on the laptop, a macOS SDK that Swift 6.3.3 reads)
+        run: scripts/ci-mac-setup.sh binaryen cairo   # cairo: the Cairo painter's tests (pf-linux)
       - name: Progress outputs are current (Docs/TODO.md from Docs/todo.json)
         run: python3 scripts/gen-progress.py --check
       - name: iOS-mode rewrite leaves literals alone, and the app build and the sweep agree
@@ -192,41 +162,17 @@ jobs:
       # each step's server takes its usual port when it is free, else a free one ($PORT_<usual>).
       - name: Pick this job's local ports
         run: scripts/ci-pick-ports.sh 8765 8766 8768 8769 8770 8771 8773 8775 8776 8777 8780 8781 8782 8783 8784 8785 8786
-      - name: Install toolchain and wasm SDK
+      - name: Install toolchain and wasm SDK (and, on the laptop, a macOS SDK that Swift 6.3.3 reads)
         run: |
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          # Each tool's command first: on the Mac's laptop-ci runner (its own macOS user) they are on
-          # PATH from Homebrew, whose prefix that user can neither list as installed nor write.
-          for t in swiftly:swiftly wasm-opt:binaryen brotli:brotli; do
-            command -v "${t%%:*}" >/dev/null || brew list --formula "${t##*:}" >/dev/null 2>&1 || brew install "${t##*:}"
-          done
-          [ -f ~/.swiftly/env.sh ] || swiftly init --assume-yes --skip-install --no-modify-profile
+          scripts/ci-mac-setup.sh binaryen brotli
           . ~/.swiftly/env.sh
-          # A user with no login session (the Mac's laptop-ci runner) can't run the installer swiftly uses.
-          swiftly install $SWIFT_VERSION --use --assume-yes || scripts/swiftly-install-unpacked.sh $SWIFT_VERSION
-          swiftly link >/dev/null 2>&1 || true   # a swiftly set up with --skip-install starts unlinked
           scripts/swift-retry-crash.sh swift sdk install https://download.swift.org/swift-6.3.3-release/wasm-sdk/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE_wasm.artifactbundle.tar.gz \
             --checksum cabfa08b73bb8ac783927ecd15fa386e99d0c139c5f232445067bcf58379cae7
-      - name: A macOS SDK that Swift 6.3.3 reads (the laptop-sweep Mac)
-        # As in coverage.yml's sweep-objc: Swift 6.3.3 crashes compiling package manifests against
-        # Xcode 27's macOS 27 SDK, so on the laptop the swiftly builds use an older macOS SDK, with
-        # Xcode's toolchain bin first on PATH for its linker. GitHub's macos-15 needs neither.
-        if: runner.environment == 'self-hosted'
-        run: |
-          XT="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin"
-          if [ -x "$XT/ld" ]; then echo "$XT" >> "$GITHUB_PATH"; fi
-          for s in /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk /Library/Developer/CommandLineTools/SDKs/MacOSX15*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26*.sdk \
-                   /Applications/Xcode*.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15*.sdk; do
-            if [ -d "$s" ]; then echo "SDKROOT=$s" >> "$GITHUB_ENV"; echo "Using $s"; exit 0; fi
-          done
-          echo "::error::No macOS 15 or 26 SDK on the laptop-sweep Mac; Swift 6.3.3 crashes on the macOS 27 SDK. Label the pull request hosted-ci to run on GitHub's Macs."
-          exit 1
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Playwright
         run: cd Playwright && npm install && npx playwright install --with-deps chromium
-      - name: The WASI shim from npm, and software GL in Chromium on the laptop-sweep Mac
+      - name: The WASI shim from npm, and software GL in Chromium on the laptop
         # The pages import the WASI shim from jsdelivr; every runner answers that from npm's copy,
         # so a CDN outage can't stall the probes. The Mac's GPU would turn the WebGL painter on;
         # the probes and goldens expect Canvas2D, so there Chromium gets software GL.
