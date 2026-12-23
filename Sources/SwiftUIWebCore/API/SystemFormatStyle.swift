@@ -33,8 +33,29 @@ package enum _LiveTimeFormatting {
         return digits
     }
 
+    /// The smallest field a clock pattern keeps when it shows at most `maxFields` fields, counted
+    /// from hours when there are any, else from minutes: a clock always shows two. 0 is the
+    /// fraction, 1 seconds, 2 minutes.
+    package static func smallestField(_ value: Double, showsHours: Bool, fractionDigits digits: Int, maxFields: Int) -> Int {
+        let hasHours = showsHours && max(0, value) >= 3600
+        let fields = (hasHours ? 3 : 2) + (digits > 0 ? 1 : 0)
+        let kept = min(fields, max(2, maxFields))
+        let largest = hasHours ? 3 : 2
+        return max(digits > 0 ? 0 : 1, largest - kept + 1)
+    }
+
     /// "4:32", "1:23:45" or, with fractions, "0:05.23". Without `showsHours`, minutes run past 59.
-    package static func pattern(_ value: Double, showsHours: Bool, fractionDigits digits: Int, roundsUp: Bool = false) -> String {
+    /// Past `maxFields`, the smallest fields are left off ("1:23" for 1:23:45.67 at two).
+    package static func pattern(_ value: Double, showsHours: Bool, fractionDigits digits: Int, roundsUp: Bool = false, maxFields: Int = .max) -> String {
+        let smallest = smallestField(value, showsHours: showsHours, fractionDigits: digits, maxFields: maxFields)
+        if smallest > 0, digits > 0 {
+            return pattern(value, showsHours: showsHours, fractionDigits: 0, roundsUp: roundsUp, maxFields: maxFields)
+        }
+        if smallest == 2 {
+            let whole = Int((max(0, value) + 1e-9).rounded(.down))
+            let hours = whole / 3600, minutes = (whole % 3600) / 60
+            return "\(hours):\(minutes < 10 ? "0" : "")\(minutes)"
+        }
         var scale = 1.0
         for _ in 0..<digits { scale *= 10 }
         var units = max(0, value) * scale
@@ -190,7 +211,18 @@ extension SystemFormatStyle {
 
         package func string(_ input: Date) -> String {
             _LiveTimeFormatting.pattern(input.timeIntervalSince(startDate), showsHours: showsHours,
-                                        fractionDigits: _LiveTimeFormatting.fractionDigits(precision))
+                                        fractionDigits: _LiveTimeFormatting.fractionDigits(precision), maxFields: maxFieldCount)
+        }
+
+        /// How far the output moves at `input`: a minute once seconds are left off, a second
+        /// once the fraction is, else the precision's step.
+        private func step(at input: Date) -> Double {
+            let digits = _LiveTimeFormatting.fractionDigits(precision)
+            switch _LiveTimeFormatting.smallestField(input.timeIntervalSince(startDate), showsHours: showsHours, fractionDigits: digits, maxFields: maxFieldCount) {
+            case 2: return 60
+            case 1: return 1
+            default: return _LiveTimeFormatting.step(precision)
+            }
         }
 
         public func format(_ value: Date) -> AttributedString { AttributedString(string(value)) }
@@ -198,12 +230,12 @@ extension SystemFormatStyle {
 
         public func discreteInput(before input: Date) -> Date? {
             guard input > startDate else { return nil }
-            return max(_LiveTimeFormatting.boundary(before: input, base: startDate, step: _LiveTimeFormatting.step(precision)), startDate)
+            return max(_LiveTimeFormatting.boundary(before: input, base: startDate, step: step(at: input)), startDate)
         }
 
         public func discreteInput(after input: Date) -> Date? {
             guard input >= startDate else { return startDate }
-            return _LiveTimeFormatting.boundary(after: input, base: startDate, step: _LiveTimeFormatting.step(precision))
+            return _LiveTimeFormatting.boundary(after: input, base: startDate, step: step(at: input))
         }
 
         public func input(before input: Date) -> Date? { Date(timeIntervalSinceReferenceDate: input.timeIntervalSinceReferenceDate.nextDown) }

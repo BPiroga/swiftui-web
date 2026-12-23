@@ -31,6 +31,23 @@ import SwiftUIWebCore
         #expect(watch.discreteInput(after: start.addingTimeInterval(1.001))! > start.addingTimeInterval(1.001))
     }
 
+    @Test func stopwatchesLeaveOffFieldsPastTheirCount() {
+        guard #available(macOS 15, iOS 18, *) else { return }
+        func text(_ fields: Int, _ seconds: Double) -> String {
+            String(SystemFormatStyle.Stopwatch(startingAt: start, maxFieldCount: fields).format(start.addingTimeInterval(seconds)).characters)
+        }
+        #expect(text(4, 5025.67) == "1:23:45.67")
+        #expect(text(3, 5025.67) == "1:23:45")
+        #expect(text(2, 5025.67) == "1:23")
+        // Under an hour the fields count from minutes; a clock keeps two.
+        #expect(text(2, 65.23) == "1:05")
+        #expect(text(3, 65.23) == "1:05.23")
+        #expect(text(1, 65.23) == "1:05")
+        // The output changes a minute at a time once seconds are left off.
+        let watch = SystemFormatStyle.Stopwatch(startingAt: start, maxFieldCount: 2)
+        #expect(watch.discreteInput(after: start.addingTimeInterval(3610)) == start.addingTimeInterval(3660))
+    }
+
     @Test func offsetsUsePatternsOrUnits() {
         guard #available(macOS 15, iOS 18, *) else { return }
         let pattern = SystemFormatStyle.DateOffset(to: start, allowedFields: [.minute, .second])
