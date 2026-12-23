@@ -27,10 +27,10 @@ package struct _DateFormatInput {
 }
 
 package enum _DatePattern {
-    package static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-    package static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    package static let weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    package static let shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    package static let monthNames = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+    package static let shortMonthNames = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+    package static let weekdayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
+    package static let shortWeekdayNames = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."]
     package static let shortestWeekdayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
     /// A pattern split into literal text and field runs.
@@ -133,7 +133,7 @@ package enum _DatePattern {
                         switch count {
                         case 1, 2, 3: result += shortWeekdayNames[f.weekday - 1]
                         case 4: result += weekdayNames[f.weekday - 1]
-                        case 5: result += String(weekdayNames[f.weekday - 1].prefix(1))
+                        case 5: result += String(weekdayNames[f.weekday - 1].prefix(1)).uppercased()
                         default: result += shortestWeekdayNames[f.weekday - 1]
                         }
                     }
