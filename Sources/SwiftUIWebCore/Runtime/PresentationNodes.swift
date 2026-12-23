@@ -240,7 +240,15 @@ package final class PresentationNode: ViewNode {
             panel = CGRect(origin: .zero, size: window)
             arrow = nil
             contentFrame = panel
-            target.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(window), by: runtime.root)
+            // La marge de l'encoche vaut aussi en plein écran, comme pour la racine.
+            let safe = runtime.safeAreaInsets
+            if target.extendsIntoSafeArea {
+                target.safeAreaOverlap = safe
+                target.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(window), by: runtime.root)
+            } else {
+                target.place(at: CGPoint(x: 0, y: safe.top), anchor: .topLeading,
+                             proposal: ProposedViewSize(CGSize(width: window.width, height: max(0, window.height - safe.top - safe.bottom))), by: runtime.root)
+            }
             return
         case .sheet where m.sheetsFillWindow:
             // iOS: the large detent's card from `sheetTopInset` to the bottom, the medium detent's
