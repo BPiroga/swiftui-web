@@ -79,6 +79,50 @@ import UIKit
         #expect(abs(AnimationCurve.spring(damping: 1, velocity: 0).value(at: 1) - 1) < 0.01)
         #expect(AnimationCurve.spring(damping: 0.5, velocity: 0).value(at: 0.3) > 1)   // an underdamped spring overshoots
     }
+
+    /// A cross dissolve lays a picture of the view as it was over it and fades the picture out;
+    /// the flips (even flip-from-bottom, whose bits include the dissolve's) leave no picture.
+    @Test func crossDissolveFadesAPictureOfTheOldLook() {
+        let window = window()
+        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        box.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+        window.addSubview(box)
+        var finished: Bool?
+        UIView.transition(with: box, duration: 1, options: [.transitionCrossDissolve, .curveLinear], animations: {
+            box.backgroundColor = UIColor(red: 0, green: 0, blue: 1, alpha: 1)
+        }) { finished = $0 }
+        #expect(window.subviews.count == 2)
+        let picture = window.subviews.last as? UIImageView
+        #expect(picture != nil && picture?.frame == box.frame && picture?.isUserInteractionEnabled == false)
+        #expect(picture?.alpha == 0)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.5)
+        let half = fills(window)
+        #expect(half.contains("fillRect(0, 0, 40, 40) #0000FF"), "\(half)")
+        #expect(half.contains { $0.hasPrefix("beginGroup") && $0.contains("0.5") }, "\(half)")
+        #expect(finished == nil)
+        _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
+        #expect(finished == true)
+        #expect(window.subviews.count == 1 && window.subviews.first === box)
+
+        UIView.transition(with: box, duration: 1, options: .transitionFlipFromBottom, animations: { box.alpha = 0.5 })
+        #expect(window.subviews.count == 1 && box.alpha == 0.5)
+    }
+
+    /// `transition(from:to:)` puts the new view where the old one was, or swaps which is hidden.
+    @Test func transitionFromToSwapsTheViews() {
+        let window = window()
+        let old = UIView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        let new = UIView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        let after = UIView(frame: CGRect(x: 30, y: 0, width: 20, height: 20))
+        window.addSubview(old)
+        window.addSubview(after)
+        var done = false
+        UIView.transition(from: old, to: new, duration: 0, options: .transitionCrossDissolve) { _ in done = true }
+        #expect(done && old.superview == nil && window.subviews.map(ObjectIdentifier.init) == [new, after].map(ObjectIdentifier.init))
+
+        UIView.transition(from: new, to: after, duration: 0, options: .showHideTransitionViews)
+        #expect(new.isHidden && !after.isHidden && new.superview === window)
+    }
 }
 
 /// Core Animation (Layers/CAAnimation.swift): explicit animations drive the presented value and
@@ -263,49 +307,5 @@ import UIKit
         second.stopAnimation(false)
         #expect(secondEnd == .current)
         #expect(second.state == .inactive)
-    }
-
-    /// A cross dissolve lays a picture of the view as it was over it and fades the picture out;
-    /// the flips (even flip-from-bottom, whose bits include the dissolve's) leave no picture.
-    @Test func crossDissolveFadesAPictureOfTheOldLook() {
-        let window = window()
-        let box = UIView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
-        box.backgroundColor = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
-        window.addSubview(box)
-        var finished: Bool?
-        UIView.transition(with: box, duration: 1, options: [.transitionCrossDissolve, .curveLinear], animations: {
-            box.backgroundColor = UIColor(red: 0, green: 0, blue: 1, alpha: 1)
-        }) { finished = $0 }
-        #expect(window.subviews.count == 2)
-        let picture = window.subviews.last as? UIImageView
-        #expect(picture != nil && picture?.frame == box.frame && picture?.isUserInteractionEnabled == false)
-        #expect(picture?.alpha == 0)
-        _ = UIKitScene.shared.advanceFrame(elapsed: 0.5)
-        let half = fills(window)
-        #expect(half.contains("fillRect(0, 0, 40, 40) #0000FF"), "\(half)")
-        #expect(half.contains { $0.hasPrefix("beginGroup") && $0.contains("0.5") }, "\(half)")
-        #expect(finished == nil)
-        _ = UIKitScene.shared.advanceFrame(elapsed: 0.6)
-        #expect(finished == true)
-        #expect(window.subviews.count == 1 && window.subviews.first === box)
-
-        UIView.transition(with: box, duration: 1, options: .transitionFlipFromBottom, animations: { box.alpha = 0.5 })
-        #expect(window.subviews.count == 1 && box.alpha == 0.5)
-    }
-
-    /// `transition(from:to:)` puts the new view where the old one was, or swaps which is hidden.
-    @Test func transitionFromToSwapsTheViews() {
-        let window = window()
-        let old = UIView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
-        let new = UIView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
-        let after = UIView(frame: CGRect(x: 30, y: 0, width: 20, height: 20))
-        window.addSubview(old)
-        window.addSubview(after)
-        var done = false
-        UIView.transition(from: old, to: new, duration: 0, options: .transitionCrossDissolve) { _ in done = true }
-        #expect(done && old.superview == nil && window.subviews.map(ObjectIdentifier.init) == [new, after].map(ObjectIdentifier.init))
-
-        UIView.transition(from: new, to: after, duration: 0, options: .showHideTransitionViews)
-        #expect(new.isHidden && !after.isHidden && new.superview === window)
     }
 }
