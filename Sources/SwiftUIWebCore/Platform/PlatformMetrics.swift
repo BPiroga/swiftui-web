@@ -296,6 +296,11 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var alertStackedButtonGap: CGFloat = 8                // iOS 27: one or three or more buttons stack 8 apart; two share a row
     package var alertRowButtonInset: CGFloat = 0                  // iOS 27: the two-button row sits 4 further in than the stack
     package var alertTitleLineSpacing: CGFloat = 0                // iOS 27: a wrapped title's lines 5 further apart (one sample)
+    package var alertMessageLineSpacing: CGFloat = 0              // iOS 27: a wrapped message's lines 5 further apart (ios/dialog/basic)
+    package var alertTitleFontWeight = 700                        // iOS 27: semibold (600)
+    package var alertButtonFontWeight = 400                       // iOS 27: medium (500), the cancel button too
+    package var alertCancelFontWeight = 600
+    package var alertButtonTextDrop: CGFloat = 0                  // iOS 27: a button's title sits 1 below the capsule's centre
     package var alertCancelFilled = true                          // iOS 26: the cancel button filled with the accent under white; 27: grey like the rest, bold
     package var alertPlainButtonColorIsAccent = true              // iOS 26: plain buttons in the accent; 27: primary
     package var alertDestructiveColor: RGBA = RGBA(r: 255, g: 56, b: 60)

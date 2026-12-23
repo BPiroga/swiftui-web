@@ -232,6 +232,11 @@ extension PlatformMetrics {
     package static var alertStackedButtonGap: CGFloat { current.alertStackedButtonGap }
     package static var alertRowButtonInset: CGFloat { current.alertRowButtonInset }
     package static var alertTitleLineSpacing: CGFloat { current.alertTitleLineSpacing }
+    package static var alertMessageLineSpacing: CGFloat { current.alertMessageLineSpacing }
+    package static var alertTitleFontWeight: Int { current.alertTitleFontWeight }
+    package static var alertButtonFontWeight: Int { current.alertButtonFontWeight }
+    package static var alertCancelFontWeight: Int { current.alertCancelFontWeight }
+    package static var alertButtonTextDrop: CGFloat { current.alertButtonTextDrop }
     package static var alertCancelFilled: Bool { current.alertCancelFilled }
     package static var alertPlainButtonColorIsAccent: Bool { current.alertPlainButtonColorIsAccent }
     package static var alertDestructiveColor: RGBA { current.alertDestructiveColor }

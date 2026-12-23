@@ -265,7 +265,7 @@ package final class PresentationNode: ViewNode {
             let x = min(max(0, (source.midX - size.width / 2).rounded(.down)), max(0, window.width - size.width))
             if m.dialogCentredOnSource {
                 let margin = PlatformMetrics.sheetMargin
-                let y = min(max(margin, (source.midY - size.height / 2).rounded()), max(margin, window.height - size.height - margin))
+                let y = min(max(margin, (source.midY - size.height / 2).rounded(.down)), max(margin, window.height - size.height - margin))
                 panel = CGRect(x: x, y: y, width: size.width, height: size.height)
                 arrow = nil
                 contentFrame = panel

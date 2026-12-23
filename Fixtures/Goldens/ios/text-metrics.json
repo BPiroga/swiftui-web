@@ -21120,6 +21120,12 @@
       "lastBaseline" : 32.5,
       "width" : 165.5
     },
+    "system:15:400:default|181.0;s5.0|Choose what to do with the item." : {
+      "firstBaseline" : 14.5,
+      "height" : 41,
+      "lastBaseline" : 37.5,
+      "width" : 165.5
+    },
     "system:15:400:default|242.0|Choose what to do before closing." : {
       "firstBaseline" : 14.5,
       "height" : 18,
@@ -21139,6 +21145,18 @@
       "width" : 234.5
     },
     "system:15:400:default|257.0|This cannot be undone." : {
+      "firstBaseline" : 14.5,
+      "height" : 18,
+      "lastBaseline" : 14.5,
+      "width" : 161.5
+    },
+    "system:15:400:default|260.0;s5.0|Choose what to do before closing." : {
+      "firstBaseline" : 14.5,
+      "height" : 18,
+      "lastBaseline" : 14.5,
+      "width" : 234.5
+    },
+    "system:15:400:default|260.0;s5.0|This cannot be undone." : {
       "firstBaseline" : 14.5,
       "height" : 18,
       "lastBaseline" : 14.5,
@@ -21546,6 +21564,186 @@
       "lastBaseline" : 16,
       "width" : 37
     },
+    "system:17:500:default||Cancel" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 54
+    },
+    "system:17:500:default||Copy" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 41
+    },
+    "system:17:500:default||Delete" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 51
+    },
+    "system:17:500:default||Discard" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 60
+    },
+    "system:17:500:default||Duplicate" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 74
+    },
+    "system:17:500:default||Save" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 38
+    },
+    "system:17:500:default|0.0|Cancel" : {
+      "firstBaseline" : 16,
+      "height" : 122,
+      "lastBaseline" : 117.5,
+      "width" : 0
+    },
+    "system:17:500:default|0.0|Copy" : {
+      "firstBaseline" : 16,
+      "height" : 81.5,
+      "lastBaseline" : 77,
+      "width" : 0
+    },
+    "system:17:500:default|0.0|Delete" : {
+      "firstBaseline" : 16,
+      "height" : 122,
+      "lastBaseline" : 117.5,
+      "width" : 0
+    },
+    "system:17:500:default|0.0|Discard" : {
+      "firstBaseline" : 16,
+      "height" : 142.5,
+      "lastBaseline" : 138,
+      "width" : 0
+    },
+    "system:17:500:default|0.0|Duplicate" : {
+      "firstBaseline" : 16,
+      "height" : 183,
+      "lastBaseline" : 178.5,
+      "width" : 0
+    },
+    "system:17:500:default|0.0|Save" : {
+      "firstBaseline" : 16,
+      "height" : 81.5,
+      "lastBaseline" : 77,
+      "width" : 0
+    },
+    "system:17:500:default|140.0|Cancel" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 54
+    },
+    "system:17:500:default|140.0|Copy" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 41
+    },
+    "system:17:500:default|140.0|Delete" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 51
+    },
+    "system:17:500:default|140.0|Discard" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 60
+    },
+    "system:17:500:default|140.0|Duplicate" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 74
+    },
+    "system:17:500:default|140.0|Save" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 38
+    },
+    "system:17:500:default|208.0|Cancel" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 54
+    },
+    "system:17:500:default|208.0|Copy" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 41
+    },
+    "system:17:500:default|208.0|Delete" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 51
+    },
+    "system:17:500:default|208.0|Discard" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 60
+    },
+    "system:17:500:default|208.0|Duplicate" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 74
+    },
+    "system:17:500:default|208.0|Save" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 38
+    },
+    "system:17:500:default|288.0|Cancel" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 54
+    },
+    "system:17:500:default|288.0|Copy" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 41
+    },
+    "system:17:500:default|288.0|Delete" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 51
+    },
+    "system:17:500:default|288.0|Discard" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 60
+    },
+    "system:17:500:default|288.0|Duplicate" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 74
+    },
+    "system:17:500:default|288.0|Save" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 38
+    },
     "system:17:600:default||0" : {
       "firstBaseline" : 16,
       "height" : 20.5,
@@ -21702,6 +21900,12 @@
       "lastBaseline" : 16,
       "width" : 38.5
     },
+    "system:17:600:default|181.0;s5.0|Item options" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 99.5
+    },
     "system:17:600:default|208.0|Cancel" : {
       "firstBaseline" : 16,
       "height" : 20.5,
@@ -21761,6 +21965,18 @@
       "height" : 20.5,
       "lastBaseline" : 16,
       "width" : 38.5
+    },
+    "system:17:600:default|260.0;s5.0|Delete the item?" : {
+      "firstBaseline" : 16,
+      "height" : 20.5,
+      "lastBaseline" : 16,
+      "width" : 129.5
+    },
+    "system:17:600:default|260.0;s5.0|The document has unsaved changes that will be lost" : {
+      "firstBaseline" : 16,
+      "height" : 46,
+      "lastBaseline" : 41.5,
+      "width" : 222.5
     },
     "system:17:600:default|270.0|Discard" : {
       "firstBaseline" : 16,
@@ -24926,6 +25142,20 @@
       "unroundedLineHeight" : 20.291666666666671,
       "xHeight" : 8.9482421875
     },
+    "system:17:500:default" : {
+      "capHeight" : 11.97802734375,
+      "horizontalTextToText" : 8,
+      "horizontalTrailing" : 8,
+      "lineHeight" : 20.5,
+      "linePitch" : 20.291666666666668,
+      "spacingAbove" : 6.6005859375,
+      "spacingBelow" : 10.80908203125,
+      "textToText" : 0,
+      "underlinePosition" : -2.4819254875183105,
+      "underlineThickness" : 1.2091660499572754,
+      "unroundedLineHeight" : 20.291666666666671,
+      "xHeight" : 9.0146484375
+    },
     "system:17:600:default" : {
       "capHeight" : 11.97802734375,
       "horizontalTextToText" : 8,
@@ -25180,7 +25410,7 @@
     }
   },
   "host" : "iPhoneSimulator 26.0 SwiftUIWeb SE",
-  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12); the rest from the iOS 26.0 run",
+  "hostAdditions" : "iPhoneSimulator 27.0 SwiftUIWeb SE iOS-27-0: the ios\/sheet\/nav entries (2026-10-12) and the alert and dialog entries as measured again (2026-12-23: semibold titles and messages 260 and 181 wide with 5 pt line spacing, medium button titles); the rest from the iOS 26.0 run",
   "macOS" : "26.0.0",
   "platformProfile" : "iOS"
 }

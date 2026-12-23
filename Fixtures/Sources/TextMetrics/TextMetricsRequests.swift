@@ -878,6 +878,23 @@ extension TextMetricsRequests {
         requests.append(TextMetricRequest("Choose what to do with the item.", .system(size: 15, weight: "regular", design: "default"), width: 177))
         for string in ["Copy", "Duplicate", "Delete", "Cancel"] { requests.append(TextMetricRequest(string, seventeen, width: 208)); requests.append(TextMetricRequest(string, seventeenSemibold, width: 208)) }
         for string in ["Delete", "Cancel", "Save", "Discard"] { requests.append(TextMetricRequest(string, seventeen, width: 132)); requests.append(TextMetricRequest(string, seventeenSemibold, width: 132)); requests.append(TextMetricRequest(string, seventeen, width: 288)); requests.append(TextMetricRequest(string, seventeenSemibold, width: 288)) }
+        // The alert and dialog as measured again (2026-12-23): semibold titles 30 in from the panel
+        // (260 wide in the alert, 181 in the dialog), a message's lines 5 apart like a title's,
+        // medium buttons (140 in a row, 288 stacked, 208 in the dialog).
+        let seventeenMedium = FixtureFont.system(size: 17, weight: "medium", design: "default")
+        let fifteen = FixtureFont.system(size: 15, weight: "regular", design: "default")
+        for string in ["Delete the item?", "The document has unsaved changes that will be lost"] {
+            requests.append(TextMetricRequest(string, seventeenSemibold, width: 260, options: TextMetricOptions(lineSpacing: 5)))
+        }
+        for string in ["This cannot be undone.", "Choose what to do before closing."] {
+            requests.append(TextMetricRequest(string, fifteen, width: 260, options: TextMetricOptions(lineSpacing: 5)))
+        }
+        requests.append(TextMetricRequest("Item options", seventeenSemibold, width: 181, options: TextMetricOptions(lineSpacing: 5)))
+        requests.append(TextMetricRequest("Choose what to do with the item.", fifteen, width: 181, options: TextMetricOptions(lineSpacing: 5)))
+        for string in ["Copy", "Duplicate", "Delete", "Cancel", "Save", "Discard"] {
+            requests.append(TextMetricRequest(string, seventeenMedium))
+            for width: CGFloat in [140, 208, 288] { requests.append(TextMetricRequest(string, seventeenMedium, width: width)) }
+        }
         for string in ["Copy", "Duplicate"] {
             requests.append(TextMetricRequest(string, seventeen))
             requests.append(TextMetricRequest(string, seventeen, width: 211))

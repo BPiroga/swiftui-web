@@ -376,12 +376,13 @@ private struct _AlertBody: View {
         let m = profile.metrics
         if profile.isIOS {
             VStack(alignment: .leading, spacing: 0) {
-                title.font(.system(size: m.alertTitleSize, weight: .bold)).lineSpacing(m.alertTitleLineSpacing).padding(.horizontal, m.alertTextInset).padding(.bottom, m.alertTitleMessageGap)
-                message.font(.system(size: m.alertMessageSize)).foregroundStyle(m.alertPlainButtonColorIsAccent ? Color.primary : Color.secondary).padding(.horizontal, m.alertTextInset)
+                title.font(.system(size: m.alertTitleSize, weight: Font.Weight(m.alertTitleFontWeight))).lineSpacing(m.alertTitleLineSpacing).padding(.horizontal, m.alertTextInset).padding(.bottom, m.alertTitleMessageGap)
+                message.font(.system(size: m.alertMessageSize)).lineSpacing(m.alertMessageLineSpacing).foregroundStyle(m.alertPlainButtonColorIsAccent ? Color.primary : Color.secondary).padding(.horizontal, m.alertTextInset)
                 // Two buttons share a row (4 further in on iOS 27); one or three or more stack.
                 _AlertActionsLayout(vertical: false, spacing: m.alertButtonGap, stackedSpacing: m.alertStackedButtonGap, rowInset: m.alertRowButtonInset, height: m.alertButtonHeight) { actions }
                     .buttonStyle(_AlertButtonStyle(height: m.alertButtonHeight, fillAlpha: m.alertButtonFillAlpha, destructive: m.alertDestructiveColor, size: m.alertTitleSize, dialog: false,
-                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent))
+                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent,
+                                                   weight: m.alertButtonFontWeight, cancelWeight: m.alertCancelFontWeight, textDrop: m.alertButtonTextDrop))
                     ._dismissesOnActivation()
                     .padding(.top, m.alertMessageButtonsGap)
             }
@@ -447,12 +448,13 @@ extension _DialogContent: View {
         if profile.isIOS {
             VStack(alignment: .leading, spacing: 0) {
                 if let title {
-                    title.font(.system(size: m.dialogTitleSize, weight: .bold)).padding(.horizontal, m.dialogTextInset).padding(.bottom, m.dialogTitleMessageGap)
+                    title.font(.system(size: m.dialogTitleSize, weight: Font.Weight(m.alertTitleFontWeight))).lineSpacing(m.alertTitleLineSpacing).padding(.horizontal, m.dialogTextInset).padding(.bottom, m.dialogTitleMessageGap)
                 }
-                message.font(.system(size: m.dialogMessageSize)).foregroundStyle(m.alertPlainButtonColorIsAccent ? Color.primary : Color.secondary).padding(.horizontal, m.dialogTextInset)
+                message.font(.system(size: m.dialogMessageSize)).lineSpacing(m.alertMessageLineSpacing).foregroundStyle(m.alertPlainButtonColorIsAccent ? Color.primary : Color.secondary).padding(.horizontal, m.dialogTextInset)
                 _AlertActionsLayout(vertical: true, spacing: m.dialogButtonGap, stackedSpacing: m.dialogButtonGap, rowInset: 0, height: m.dialogButtonHeight) { actions }
                     .buttonStyle(_AlertButtonStyle(height: m.dialogButtonHeight, fillAlpha: m.dialogButtonFillAlpha, destructive: m.alertDestructiveColor, size: m.dialogTitleSize, dialog: true,
-                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent))
+                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent,
+                                                   weight: m.alertButtonFontWeight, cancelWeight: m.alertCancelFontWeight, textDrop: m.alertButtonTextDrop))
                     ._dismissesOnActivation()
                     .padding(.top, m.dialogMessageButtonsGap)
             }
@@ -482,18 +484,28 @@ package struct _AlertButtonStyle: ButtonStyle {
     /// the accent; iOS 27 draws every button on the grey capsule, cancel bold, in the primary colour.
     var cancelFilled = true
     var plainIsAccent = true
+    /// The labels' weights (iOS 27: medium for every button).
+    var weight = 400
+    var cancelWeight = 600
+    /// How far below the capsule's centre the title sits.
+    var textDrop: CGFloat = 0
 
     package func makeBody(configuration: Configuration) -> some View {
         let cancel = configuration.role == .cancel && !dialog
         let filled = cancel && cancelFilled
         let color: Color = configuration.role == .destructive ? Color(red: destructive.red, green: destructive.green, blue: destructive.blue)
             : filled ? .white : dialog || !plainIsAccent ? .primary : .accentColor
+        // A dialog leaves its cancel button out (a tap outside dismisses): the layout gives it no
+        // room, and it draws nothing.
+        let leftOut = dialog && configuration.role == .cancel
         return configuration.label
-            .font(.system(size: size, weight: cancel ? .semibold : .regular))
+            .font(.system(size: size, weight: Font.Weight(cancel ? cancelWeight : weight)))
             .foregroundStyle(color)
+            .offset(y: textDrop)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
             .background(Capsule().fill(filled ? Color.accentColor : Color.black.opacity(fillAlpha)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(leftOut ? 0 : configuration.isPressed ? 0.7 : 1)
+            .allowsHitTesting(!leftOut)
     }
 }
 

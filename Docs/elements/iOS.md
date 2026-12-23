@@ -132,19 +132,23 @@ the shadows as rings (`PlatformMetricsIOS.swift`).
   glass is approximate: a half-white fill, a faint rim and a soft shadow). A bar with items
   and no title exists at the inline height.
 - **Alert** (iOS 27, `ios/alert/basic` and `ios/alert/stacked` regenerated on the iOS 27
-  simulator, 2026-10-11; iOS 26's 299 pt card with an accent-filled cancel button is gone): a
-  320 pt glass card (237) centred with 34 pt corners over the 20 % dim; a 17 pt bold title
-  and a 15 pt secondary message leading-aligned 31.5 in, the title 25 from the top, the message
-  10.5 below it (a wrapped title's lines 5 further apart — one sample); 21 below the message the
-  48 pt capsule buttons (black 12 %, the (206) over 237): two share a row 16 apart, 20 from the
-  sides; one, or three and more, stack 8 apart 16 from the sides with the cancel button last;
-  16 from the bottom. The cancel label is semibold, the destructive one (216, 63, 56), the rest
-  the primary colour, all 17 pt. Tier C 1.2 % / 2.4 %.
-- **Confirmation dialog** (iOS 27, `ios/dialog/basic` regenerated 2026-10-11): a 241 pt white
-  panel with 32.5 pt corners centred on its source (kept 16 inside the window), no arrow, no
-  dim, a soft shadow; the same 17 pt bold title and 15 pt secondary message 31.5 in (25 from the
-  top, 10.5 apart), the actions 21 below stacked as 208 pt 48 pt capsules 8 apart (black 12 %),
-  16 from the bottom; the cancel button is not shown (a tap outside dismisses). Tier C 1.7 %.
+  simulator, 2026-10-11, measured again 2026-12-23; iOS 26's 299 pt card with an accent-filled
+  cancel button is gone): a 320 pt glass card (237) centred with 34 pt corners over the 20 % dim;
+  a 17 pt semibold title and a 15 pt secondary message leading-aligned 30 in, the title 26 from
+  the top, the message 10.5 below it (a wrapped title's or message's lines 5 further apart: the
+  title from `ios/alert/stacked`, the message from `ios/dialog/basic`); 20 below the message the
+  48 pt capsule buttons (black 12 %, the (206) over 237), 16 from the sides and 8 apart whether
+  two share a row (140 pt each) or one, or three and more, stack with the cancel button last;
+  16 from the bottom. Every label is 17 pt medium, the cancel one too, 1 below the capsule's
+  centre; the destructive one (216, 63, 56), the rest the primary colour. The stacked sample's
+  card is 1 taller than this gives (297 for 296; not reproduced). Tier C 0.5 % / 0.9 %.
+- **Confirmation dialog** (iOS 27, `ios/dialog/basic` regenerated 2026-10-11, measured again
+  2026-12-23): a 241 pt white panel with 32.5 pt corners centred on its source (its top rounded
+  down to a whole point, kept 16 inside the window), no arrow, no dim, a soft shadow; the same
+  17 pt semibold title and 15 pt secondary message 30 in (26.5 from the top, 9.5 apart, the
+  message's lines 23 apart), the actions 20.5 below stacked as 208 pt 48 pt capsules 8 apart
+  (black 12 %) with medium labels, 16 from the bottom; the cancel button is not shown (a tap
+  outside dismisses) and draws nothing. Tier C 0.65 %.
 - **Full-screen cover** (`ios/sheet/fullscreen`, 2026-10-11): `fullScreenCover` fills the
   window with its content over the system background — no card, no inset, no dim. Tier C 0.75 %.
 - **Multiple selection in edit mode** (`ios/list/multiselect`, 2026-10-11): every row's content
