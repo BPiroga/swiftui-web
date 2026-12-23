@@ -235,7 +235,40 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             draw.tint = (environment.foregroundColor ?? .primary).resolve(in: environment)
             draw.tintGradient = environment.foregroundGradient?._resolveGradient(in: bounds, environment: environment)
         }
+        // Measured for cap insets the view gives with `.tile`; a catalog's own tiled slicing is
+        // not, and keeps all nine parts.
+        let viewTiles = view.resizing.map { $0.mode == .tile && $0.capInsets != EdgeInsets() } ?? false
+        if viewTiles, let rows = middleRowsOverBottom(draw, in: bounds) {
+            // AppKit tiles the middle rows in whole tiles, one more than fit, over the bottom
+            // row (`image/cap-tiles`): the same draw in a taller rect, whose middle rows end
+            // where those tiles do, clipped to what they cover of the frame.
+            if rows.covered < bounds.height { list.append(.drawImage(draw)) }
+            var tall = draw
+            tall.rect.size.height = rows.covered + draw.capInsets.bottom
+            list.append(.save)
+            list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: min(bounds.height, rows.covered))))
+            list.append(.drawImage(tall))
+            list.append(.restore)
+            return
+        }
         list.append(.drawImage(draw))
+    }
+
+    /// For a nine-part tiled image on macOS: how far down the middle rows reach, from the top of
+    /// the frame. Measured on macOS 27 (`image/cap-tiles`): the rows between the top and bottom
+    /// caps are drawn as whole tiles, one more than fit whole in the middle, after the bottom
+    /// row and over it, so the bottom row shows only where those tiles stop short of the frame
+    /// (uneven insets), and not at all with even ones. An image at its own size is drawn as it
+    /// is. nil where this does not apply (iOS is not measured and keeps all nine parts).
+    private func middleRowsOverBottom(_ draw: ImageDraw, in bounds: CGRect) -> (count: Int, covered: CGFloat)? {
+        let insets = draw.capInsets
+        guard draw.tiles, insets.bottom > 0, !environment.platformProfile.isIOS, draw.scale > 0 else { return nil }
+        let size = CGSize(width: draw.pixelSize.width / draw.scale, height: draw.pixelSize.height / draw.scale)
+        let tile = size.height - insets.top - insets.bottom
+        let middle = bounds.height - insets.top - insets.bottom
+        guard tile > 0, middle > 0, bounds.size != size else { return nil }
+        let count = Int((middle / tile).rounded(.down)) + 1
+        return (count, insets.top + CGFloat(count) * tile)
     }
 }
 

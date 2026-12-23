@@ -26,7 +26,7 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `Image(nsImage:)`, `Image(_ cgImage:scale:orientation:label:)`, `Image(decorative:scale:orientation:)` | missing (no `CGImage`/`NSImage` on wasm) |
 | `resizable(capInsets:resizingMode:)`, `Image.ResizingMode` (`stretch`, `tile`) | implemented: stretch, nine-part stretch, tile, nine-part tile |
 | `renderingMode(_:)`, `Image.TemplateRenderingMode` (`template`, `original`) | implemented; `nil` restores the catalog's intent; the last call wins |
-| `interpolation(_:)`, `Image.Interpolation`; `antialiased(_:)` | implemented as a smoothing on/off flag (`none` vs the rest); `antialiased` stored, no effect |
+| `interpolation(_:)`, `Image.Interpolation`; `antialiased(_:)` | implemented as a smoothing on/off flag (`none` vs the rest); `antialiased` stored, no effect, as on macOS 27 (`image/cap-tiles`, below) |
 | `Image.Scale`, `View.imageScale(_:)`, `EnvironmentValues.imageScale` | implemented for symbols (measured at 13 pt, scaled elsewhere) |
 | `View.fontWeight(_:)`, `View.bold(_:)` | implemented: weigh text and symbols in the environment |
 | `symbolVariant(_:)`, `SymbolVariants` (`none`, `circle`, `square`, `rectangle`, `fill`, `slash`, combinable), `symbolVariants` environment | implemented: variants accumulate through ancestors (`.none` resets) and resolve to the named variant symbol, most specific first (`bell.slash.circle.fill`, then without the fill, the shape, the slash), preferring a candidate with a glyph and a measured size, else the base name |
@@ -70,8 +70,36 @@ the painter loads it. Fixtures draw from `Fixtures/Assets.xcassets` (generated b
 | `renderingMode(.template)` on a plain image tints it (a 64 × 40 green rectangle under `.green`, primary otherwise); `renderingMode(.original)` on a template set draws its pixels | `forced`, `forcedDefault`, `original` |
 | `opacity` multiplies the drawn alpha (0.5 → 128) | `faded` |
 | `resizable(capInsets:)` stretches the nine parts (corners rigid, edges stretched one way, centre both); `.tile` tiles from the top-left, the last column and row cut at the frame | `image/tiling` `sliced`, `tiled` |
-| Cap insets with `.tile` tile the edges and the centre; the golden shows the bottom edge and corners missing (an AppKit drawing quirk, not reproduced: SwiftUIWeb draws all nine parts, within Tier B tolerance) | `slicedTiled` |
+| Cap insets with `.tile` tile the edges and the centre. On macOS the middle rows are whole tiles, one more than fit, drawn over the bottom row, so with even insets the bottom edge and corners do not show (see the nine-part tiling table below) | `slicedTiled`, `image/cap-tiles` |
 | A 2× file drawn at 1.5× (96 × 60 from 64 × 40) is resampled; `interpolation(.none)` picks nearest neighbour | `nearest` |
+
+## Nine-part tiling and `antialiased` (macOS 27.0.1, `image/cap-tiles`, 2026-12-23)
+
+The panel is 40 × 40 pt; with 8 pt cap insets its middle tile is 24 × 24 pt.
+
+| Frame, insets (top, leading, bottom, trailing) | SwiftUI with `resizingMode: .tile` | Probe |
+|---|---|---|
+| 120 × 80, 8 all round (middle 64 = 2.67 tiles) | top row, then the side edges and the centre down to the frame's bottom; no bottom row | `partial` |
+| 120 × 64, 112 × 80, 112 × 64 (a middle of 2 whole tiles down, 4 across) | the same: no bottom row even when the middle is a whole number of tiles | `wholeRows`, `wholeColumns`, `whole` |
+| 56 × 56, 120 × 30, 30 × 80 | no bottom row; the right column always shows | `small`, `short`, `narrow` |
+| 40 × 40 (the image's own size) | all nine parts, as the image is | `own` |
+| 120 × 80, (4, 8, 12, 16) | the middle rows repeat every 24 pt from y = 4 to 76, and the bottom row shows in the last 4 pt only | `uneven` |
+| 120 × 80, (8, 0, 8, 0) | the whole width repeats three times; top row, no bottom row | `rowsOnly` |
+| 120 × 80, (0, 8, 0, 8) | the whole height repeats twice, with the image's own bottom rows in each | `columnsOnly` |
+
+So AppKit draws the bottom row in place and then the rows between the caps as whole tiles, one
+more than fit whole in the middle (`floor(middle / tile) + 1`), over it and cut at the frame. The
+columns have no such overrun. Here the image node does the same for cap insets the view gives
+with `.tile` on macOS: the nine-part draw, then the same draw in a rect made taller so that its
+middle rows end where those tiles do, clipped to what they cover. A catalog's own tiled slicing
+and the iOS profile are not measured and keep all nine parts. `image/tiling` and
+`image/cap-tiles`: Tier C 0.00 % (1.6 % for `image/tiling` before).
+
+`antialiased(false)` changes no pixel: the swatch rotated 20° at its own size and resized,
+resized to 48.5 × 30.5 pt, and scaled by 1.26 render the same as with `antialiased(true)` (pairs
+`rotated`, `resized`, `fraction`, `scaled` and their `Plain` twins are identical; the rotated
+edges are smoothed either way and the fractional size lands on whole pixels either way). So the
+flag is stored and changes nothing here either.
 
 ## Symbols (`Image(systemName:)`, macOS 26.2, `symbol/*` fixtures, 2026-09-04)
 
@@ -136,11 +164,11 @@ the next candidate with both, which is what SwiftUI's frames show.
 Firefox. `SymbolVariantTests` cover the candidate order, resolution to measured symbols,
 accumulation and reset, unknown variants, and rendering modes with multi-style foregrounds.
 
-Tier A: all 8 image fixtures exact (`image/swap` steps included); the 12 symbol catalogs and
+Tier A: all 9 image fixtures exact (`image/swap` steps included); the 12 symbol catalogs and
 `symbol/basic` exact except the scaled-size row (within 2 pt). Tier B for symbols checks frames
 only (the glyphs are stand-ins): 13/13 fixtures with exact frames in Chromium, WebKit and Firefox. Tier B: frames exact in Chromium,
 WebKit and Firefox; pixels 0 % for pixel-aligned draws, ≤ 0.5 % where an image is resampled
-(`image/resizable`), 1.6 % for `image/tiling` (the AppKit bottom-row quirk above). Build:
+(`image/resizable`); `image/tiling` was 1.6 % until the AppKit bottom-row behaviour was reproduced (2026-12-23). Build:
 `scripts/build-wasm.sh` runs `scripts/assets.py` on the package (the fixture catalog for the
 Gallery) and `index.html` includes `assets/manifest.js` before the module script; SwiftPM itself
 ignores an undeclared `.xcassets` and copies a declared one verbatim, so either is fine.

@@ -1,0 +1,129 @@
+{
+  "fixture" : "image\/cap-tiles",
+  "frames" : {
+    "columnsOnly" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 267,
+      "y" : 189
+    },
+    "fraction" : {
+      "height" : 30.5,
+      "width" : 48.5,
+      "x" : 11,
+      "y" : 341
+    },
+    "fractionPlain" : {
+      "height" : 30.5,
+      "width" : 48.5,
+      "x" : 95,
+      "y" : 341
+    },
+    "narrow" : {
+      "height" : 80,
+      "width" : 30,
+      "x" : 379,
+      "y" : 101
+    },
+    "own" : {
+      "height" : 40,
+      "width" : 40,
+      "x" : 203,
+      "y" : 101
+    },
+    "partial" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 11,
+      "y" : 101
+    },
+    "resized" : {
+      "height" : 30,
+      "width" : 48,
+      "x" : 197,
+      "y" : 290
+    },
+    "resizedPlain" : {
+      "height" : 30,
+      "width" : 48,
+      "x" : 281,
+      "y" : 290
+    },
+    "rotated" : {
+      "height" : 40,
+      "width" : 64,
+      "x" : 21,
+      "y" : 285
+    },
+    "rotatedPlain" : {
+      "height" : 40,
+      "width" : 64,
+      "x" : 105,
+      "y" : 285
+    },
+    "rowsOnly" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 139,
+      "y" : 189
+    },
+    "scaled" : {
+      "height" : 30,
+      "width" : 48,
+      "x" : 197,
+      "y" : 354
+    },
+    "scaledPlain" : {
+      "height" : 30,
+      "width" : 48,
+      "x" : 281,
+      "y" : 354
+    },
+    "short" : {
+      "height" : 30,
+      "width" : 120,
+      "x" : 251,
+      "y" : 101
+    },
+    "small" : {
+      "height" : 56,
+      "width" : 56,
+      "x" : 139,
+      "y" : 101
+    },
+    "stack" : {
+      "height" : 384,
+      "width" : 398,
+      "x" : 11,
+      "y" : 13
+    },
+    "uneven" : {
+      "height" : 80,
+      "width" : 120,
+      "x" : 11,
+      "y" : 189
+    },
+    "whole" : {
+      "height" : 64,
+      "width" : 112,
+      "x" : 259,
+      "y" : 13
+    },
+    "wholeColumns" : {
+      "height" : 80,
+      "width" : 112,
+      "x" : 139,
+      "y" : 13
+    },
+    "wholeRows" : {
+      "height" : 64,
+      "width" : 120,
+      "x" : 11,
+      "y" : 13
+    }
+  },
+  "size" : {
+    "height" : 410,
+    "width" : 420
+  }
+}

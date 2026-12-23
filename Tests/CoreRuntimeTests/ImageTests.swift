@@ -135,6 +135,23 @@ import SwiftUIWebHeadless
     @Test func slicingVectorsAndRenderedImages() {
         let sliced = render(Image("sliced").resizable().frame(width: 120, height: 80)._probe("image"))
         #expect(sliced.commands == ["drawImage(sliced@2x.png @2x (40, 10, 120, 80) insets=8,8,8,8 tile)"], "\(sliced.commands)")
+        // `image/cap-tiles`: with `.tile` on macOS the middle rows are whole tiles, one more than
+        // fit, drawn over the bottom row. Even 8 pt caps on the 40 pt image: 24 pt tiles, three of
+        // them from 8 to 80, so the taller draw's rows cover the frame and its bottom row is cut.
+        let caps = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        let tiled = render(Image("sliced").resizable(capInsets: caps, resizingMode: .tile).frame(width: 120, height: 80))
+        #expect(tiled.commands == ["save", "clipRect(40, 10, 120, 80)", "drawImage(sliced@2x.png @2x (40, 10, 120, 88) insets=8,8,8,8 tile)", "restore"], "\(tiled.commands)")
+        // A middle that is a whole number of tiles still gets one more: 48 pt of middle, three tiles.
+        let whole = render(Image("sliced").resizable(capInsets: caps, resizingMode: .tile).frame(width: 120, height: 64))
+        #expect(whole.commands.contains("drawImage(sliced@2x.png @2x (40, 18, 120, 88) insets=8,8,8,8 tile)") && whole.commands.contains("clipRect(40, 18, 120, 64)"), "\(whole.commands)")
+        // Uneven caps: 4 on top, 12 below, three 24 pt tiles from 4 to 76; the bottom row shows
+        // in the 4 pt they leave, from the plain draw under them.
+        let uneven = render(Image("sliced").resizable(capInsets: EdgeInsets(top: 4, leading: 8, bottom: 12, trailing: 8), resizingMode: .tile).frame(width: 120, height: 80))
+        #expect(uneven.commands == ["drawImage(sliced@2x.png @2x (40, 10, 120, 80) insets=4,8,12,8 tile)", "save", "clipRect(40, 10, 120, 76)",
+                                    "drawImage(sliced@2x.png @2x (40, 10, 120, 88) insets=4,8,12,8 tile)", "restore"], "\(uneven.commands)")
+        // At its own size the image is drawn as it is, and stretched caps are one draw.
+        let same = render(Image("sliced").resizable(capInsets: caps, resizingMode: .tile).frame(width: 40, height: 40))
+        #expect(same.commands.count == 1, "\(same.commands)")
         let own = render(Image("sliced").resizable(capInsets: EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)).frame(width: 120, height: 80))
         #expect(own.commands == ["drawImage(sliced@2x.png @2x (40, 10, 120, 80) insets=4,4,4,4)"], "\(own.commands)")
         #expect(render(Image("sliced").frame(width: 120, height: 80)).commands == ["drawImage(sliced@2x.png @2x (80, 30, 40, 40))"])

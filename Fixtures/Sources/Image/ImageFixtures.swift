@@ -149,6 +149,52 @@ public enum ImageFixtures {
         .probe("stack")
     }
 
+    private static let caps = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+    private static func tiled(_ width: CGFloat, _ height: CGFloat, _ insets: EdgeInsets) -> some View {
+        Image("panel").resizable(capInsets: insets, resizingMode: .tile).frame(width: width, height: height)
+    }
+
+    /// Measurements for nine-part tiling and `antialiased`. Row 1 to 3: the panel (40 × 40 pt,
+    /// 8 pt caps, a 24 pt centre) tiled with cap insets at sizes whose middle is and is not a
+    /// whole number of tiles, at its own size, smaller than a tile, and with uneven insets.
+    /// Row 4: the swatch rotated 20°, at its own size and resized, antialiased and not. Row 5:
+    /// resized to a fractional size and scaled by 1.26, antialiased and not.
+    public static let capTiles = Fixture("image/cap-tiles", size: CGSize(width: 420, height: 410)) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                tiled(120, 64, caps).probe("wholeRows")
+                tiled(112, 80, caps).probe("wholeColumns")
+                tiled(112, 64, caps).probe("whole")
+            }
+            HStack(alignment: .top, spacing: 8) {
+                tiled(120, 80, caps).probe("partial")
+                tiled(56, 56, caps).probe("small")
+                tiled(40, 40, caps).probe("own")
+                tiled(120, 30, caps).probe("short")
+                tiled(30, 80, caps).probe("narrow")
+            }
+            HStack(alignment: .top, spacing: 8) {
+                tiled(120, 80, EdgeInsets(top: 4, leading: 8, bottom: 12, trailing: 16)).probe("uneven")
+                tiled(120, 80, EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0)).probe("rowsOnly")
+                tiled(120, 80, EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)).probe("columnsOnly")
+            }
+            // Each in an 84 × 56 cell at whole points, so a pair differs only by the flag.
+            HStack(spacing: 0) {
+                Image("swatch").rotationEffect(.degrees(20)).probe("rotated").frame(width: 84, height: 56)
+                Image("swatch").antialiased(false).rotationEffect(.degrees(20)).probe("rotatedPlain").frame(width: 84, height: 56)
+                Image("swatch").resizable().antialiased(true).frame(width: 48, height: 30).rotationEffect(.degrees(20)).probe("resized").frame(width: 84, height: 56)
+                Image("swatch").resizable().antialiased(false).frame(width: 48, height: 30).rotationEffect(.degrees(20)).probe("resizedPlain").frame(width: 84, height: 56)
+            }
+            HStack(spacing: 0) {
+                Image("swatch").resizable().antialiased(true).frame(width: 48.5, height: 30.5).probe("fraction").frame(width: 84, height: 56, alignment: .topLeading)
+                Image("swatch").resizable().antialiased(false).frame(width: 48.5, height: 30.5).probe("fractionPlain").frame(width: 84, height: 56, alignment: .topLeading)
+                Image("swatch").resizable().antialiased(true).frame(width: 48, height: 30).scaleEffect(1.26).probe("scaled").frame(width: 84, height: 56)
+                Image("swatch").resizable().antialiased(false).frame(width: 48, height: 30).scaleEffect(1.26).probe("scaledPlain").frame(width: 84, height: 56)
+            }
+        }
+        .probe("stack")
+    }
+
     /// Behaviour: the layout follows the image a name resolves to, including a missing one.
     public static let swap = Fixture(
         "image/swap", size: CGSize(width: 300, height: 200),
@@ -203,5 +249,5 @@ public enum ImageFixtures {
         }
     }.rasterized()
 
-    public static let all: [Fixture] = [intrinsic, resizable, aspectRatio, template, stackSpacing, tiling, swap, corners]
+    public static let all: [Fixture] = [intrinsic, resizable, aspectRatio, template, stackSpacing, tiling, swap, corners, capTiles]
 }

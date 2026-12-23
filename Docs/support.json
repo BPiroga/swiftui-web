@@ -822,11 +822,12 @@
         {
           "api": "Image.resizable(capInsets:resizingMode:) / renderingMode / interpolation / antialiased",
           "status": "partial",
-          "notes": "Stretch, nine-part stretch, tile and nine-part tile; template tint from the foreground style; interpolation(.none) is nearest neighbour, other levels smooth; antialiased stored only. Cap insets with .tile draw all nine parts where AppKit drops the bottom row (1.6 % pixels in image/tiling)",
+          "notes": "Stretch, nine-part stretch, tile and nine-part tile; template tint from the foreground style; interpolation(.none) is nearest neighbour, other levels smooth; antialiased changes no pixel, as measured on macOS 27 (rotated, resized, fractional and scaled images render the same with and without it; image/cap-tiles, 2026-12-23). Cap insets with .tile on macOS draw the middle rows as whole tiles, one more than fit, over the bottom row, as AppKit does (image/tiling and image/cap-tiles equal Apple's pixels in the CoreGraphics painter); a catalog's own tiled slicing and the iOS profile are not measured and draw all nine parts",
           "fixtures": [
             "image/resizable",
             "image/template",
-            "image/tiling"
+            "image/tiling",
+            "image/cap-tiles"
           ]
         },
         {
