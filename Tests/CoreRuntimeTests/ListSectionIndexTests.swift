@@ -80,18 +80,17 @@ import SwiftUIWebHeadless
             #expect(labels[1].y - labels[0].y == 14 && labels[2].y - labels[1].y == 14)
             #expect(abs((labels[0].y + labels[2].y) / 2 - (size.height / 2 + 4)) <= 6)
         }
+        // Each label is a button to assistive technology.
+        #expect(r.semanticsTree().filter { $0.role == .button && $0.frame.minX >= size.width - 15 }.map(\.label) == ["A", "B", "C"])
         // C's rows start below the window; a press on its label brings them up.
         #expect((r.probeFrames["C0"]?.minY ?? .infinity) > size.height)
         let c = entryCenter(2, of: 3)
-        let hit = r.interactiveNode(at: c)
-        #expect(hit?.nodeDescription.contains("Tap") == true,
-                "hit \(String(describing: hit?.nodeDescription)) at \(String(describing: hit?.frameInRoot)); trailing interactive: \(r.interactiveNodes.filter { $0.frameInRoot.maxX > 340 }.map { "\($0.nodeDescription) \($0.frameInRoot)" })")
         r.pointerDown(at: c)
         r.pointerUp(at: c)
         r.layout(in: size)
         r.layout(in: size)
         let row = try #require(r.probeFrames["C0"])
-        #expect(row.minY >= 0 && row.maxY <= size.height, "\(row) A0 \(String(describing: r.probeFrames["A0"])) B0 \(String(describing: r.probeFrames["B0"]))")
+        #expect(row.minY >= 0 && row.maxY <= size.height)
         // A press on A goes back to the top.
         let a = entryCenter(0, of: 3)
         r.pointerDown(at: a)
