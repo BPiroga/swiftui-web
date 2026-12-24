@@ -131,7 +131,8 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
                 text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: usesDeviceBars ? .semibold : .medium)).foregroundStyle(tint))
                 // iOS draws a tab's symbol filled where it has a filled variant.
                 let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize, weight: usesDeviceBars ? .medium : .regular))
-                    .symbolVariant(usesDeviceBars ? .fill : .none).foregroundStyle(tint))
+                    .symbolVariant(usesDeviceBars ? .fill : .none).foregroundStyle(tint)
+                    .accessibilityHidden(usesDeviceBars))   // the title says the tab
                 if index < icons.count {
                     icons[index].update(view: icon, environment: environment, force: false)
                 } else {

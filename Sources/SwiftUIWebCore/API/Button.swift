@@ -94,12 +94,16 @@ extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
 /// confirm checkmark, or the role's word.
 public struct _ButtonRoleLabel: View {
     let role: ButtonRole
+    @Environment(\.locale) private var locale
+
+    nonisolated init(role: ButtonRole) { self.role = role }
+
     public var body: some View {
         switch role.name {
-        case "close": Image(systemName: "xmark").accessibilityLabel("Close")
-        case "confirm": Image(systemName: "checkmark").accessibilityLabel("Done")
-        case "destructive": Image(systemName: "trash").accessibilityLabel("Delete")
-        default: Image(systemName: "xmark").accessibilityLabel("Cancel")
+        case "close": Image(systemName: "xmark").accessibilityLabel(_SystemStrings.close(locale))
+        case "confirm": Image(systemName: "checkmark").accessibilityLabel(_SystemStrings.done(locale))
+        case "destructive": Image(systemName: "trash").accessibilityLabel(_SystemStrings.delete(locale))
+        default: Image(systemName: "xmark").accessibilityLabel(_SystemStrings.cancel(locale))
         }
     }
 }

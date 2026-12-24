@@ -95,7 +95,8 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
     /// One inset view per target, made as targets are placed.
     private var insets: [ObjectIdentifier: TypedNode<Inset>] = [:]
     private var insetOrder: [ObjectIdentifier] = []
-    /// Un champ qui prend le focus pendant sa création parcourt l'arbre : ne pas recréer l'inset, sinon récursion infinie.
+    /// A field taking the focus while it is made walks the tree: the inset is not made again then,
+    /// or it would recurse for ever.
     private var isMakingInset = false
 
     override package init(_ context: _NodeContext<ModifiedContent<Content, _SafeAreaInsetModifier<Inset>>>) {

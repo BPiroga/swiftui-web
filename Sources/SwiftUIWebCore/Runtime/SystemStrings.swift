@@ -19,6 +19,7 @@ package enum _SystemStrings {
     package static func search(_ l: Locale) -> String { pick(l, "Search", fr: "Rechercher", es: "Buscar", de: "Suchen", pt: "Buscar", it: "Cerca") }
     package static func clearText(_ l: Locale) -> String { pick(l, "Clear text", fr: "Effacer le texte", es: "Borrar texto", de: "Text löschen", pt: "Limpar texto", it: "Cancella testo") }
     package static func done(_ l: Locale) -> String { pick(l, "Done", fr: "OK", es: "OK", de: "Fertig", pt: "OK", it: "Fine") }
+    package static func delete(_ l: Locale) -> String { pick(l, "Delete", fr: "Supprimer", es: "Eliminar", de: "Löschen", pt: "Apagar", it: "Elimina") }
     package static func edit(_ l: Locale) -> String { pick(l, "Edit", fr: "Modifier", es: "Editar", de: "Bearbeiten", pt: "Editar", it: "Modifica") }
     package static func grabber(_ l: Locale) -> String { pick(l, "Sheet Grabber", fr: "Poignée de la feuille", es: "Tirador de hoja", de: "Blattgriff", pt: "Alça da folha", it: "Maniglia del foglio") }
 }

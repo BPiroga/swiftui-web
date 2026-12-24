@@ -71,6 +71,12 @@ package struct SheetCard {
 }
 
 extension PresentationNode {
+    /// Where the large detent's card starts: under the device's safe area; on a page without one
+    /// (a phone's browser, whose own bars cover it) a sliver below the window's top.
+    package func sheetTopInset(_ m: PlatformMetricsTable) -> CGFloat {
+        m.barsUseDeviceSafeArea ? max(10, runtime.safeAreaInsets.top) : m.sheetTopInset
+    }
+
     /// An iOS sheet or cover: it moves (macOS sheets and the other kinds do not).
     package var isCard: Bool { kind == .sheet && environment.platformProfile.metrics.sheetsFillWindow }
     /// Whether a frame that only scrolls or repaints can keep the presentation where it is.
@@ -177,7 +183,7 @@ extension PresentationNode {
             return CardGeometry(card: CGRect(origin: .zero, size: window), scale: 1, shift: window.height - height, spread: 1)
         }
         let m = environment.platformProfile.metrics
-        let large = window.height - m.sheetTopInset
+        let large = window.height - sheetTopInset(m)
         // The card never gets smaller than its smallest detent (it slides off as it is) nor
         // larger than its largest (it is lifted a little).
         let body = min(max(height, slidingHeight), largestStop)

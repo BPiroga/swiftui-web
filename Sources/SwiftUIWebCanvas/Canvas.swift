@@ -69,8 +69,9 @@ public final class CanvasHost {
         if let data = JSObject.global.document.object?.getElementById?("app").object?.dataset.object {
             runtime.safeAreaInsets = EdgeInsets(top: CGFloat(Double(data.safeTop.string ?? "") ?? 0), leading: 0,
                                                 bottom: CGFloat(Double(data.safeBottom.string ?? "") ?? 0), trailing: 0)
-            // With a notch or an island the bars and sheets are an iPhone 17's.
-            if runtime.safeAreaInsets.top > 20, runtime.hostPlatformProfile.isIOS { runtime.hostPlatformProfile = .iPhone }
+            // With a notch or an island the bars and sheets are an iPhone 17's; a page shown on a
+            // phone, where the browser keeps the safe area to itself, asks with `data-device`.
+            if runtime.hostPlatformProfile.isIOS, runtime.safeAreaInsets.top > 20 || data.device.string == "iphone" { runtime.hostPlatformProfile = .iPhone }
         }
         // Links open in a new tab; share links use Web Share where the browser offers it.
         let host = self.host

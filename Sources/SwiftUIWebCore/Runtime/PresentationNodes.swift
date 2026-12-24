@@ -105,7 +105,7 @@ package final class PresentationNode: ViewNode {
     /// large one is it; a sheet left with none rests at the large one.
     private func detentHeights(window: CGSize) -> [(detent: PresentationDetent, height: CGFloat)] {
         let m = metrics
-        let largest = window.height - m.sheetTopInset
+        let largest = window.height - sheetTopInset(m)
         let context = PresentationDetent.Context(maxDetentValue: largest, environment: content.environment)
         var heights = options.detents.compactMap { detent -> (detent: PresentationDetent, height: CGFloat)? in
             let height: CGFloat?

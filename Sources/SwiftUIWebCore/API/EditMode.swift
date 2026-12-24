@@ -32,12 +32,13 @@ extension EnvironmentValues {
 /// A button that toggles the edit mode environment value: "Edit" while inactive, "Done" while editing.
 public struct EditButton: View {
     @Environment(\.editMode) private var editMode
+    @Environment(\.locale) private var locale
 
     public init() {}
 
     public var body: some View {
         let editing = editMode?.wrappedValue.isEditing ?? false
-        Button(editing ? "Done" : "Edit") {
+        Button(editing ? _SystemStrings.done(locale) : _SystemStrings.edit(locale)) {
             editMode?.wrappedValue = editing ? .inactive : .active
         }
     }
