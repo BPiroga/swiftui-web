@@ -2,7 +2,49 @@
 /// simulator on iOS 26, decision 0015; `Docs/elements/iOS.md`). Everything not set here keeps
 /// macOS's value until an iOS fixture measures it.
 extension PlatformMetricsTable {
-    package static let iOS: PlatformMetricsTable = {
+    package static let iOS: PlatformMetricsTable = makeIOS()
+
+    /// An iPhone without a Home button, where it differs from the iPhone SE of the goldens:
+    /// measured on an iPhone 17 simulator, iOS 26 (402 × 874, safe area 62 and 34).
+    package static let iPhone: PlatformMetricsTable = {
+        let t = makeIOS()
+        t.barsUseDeviceSafeArea = true
+        // Bars: 54 pt below the safe area's top, their 44 pt circles at its very top, 16 in.
+        t.navigationBarInlineHeight = 54
+        t.navigationBarLargeHeight = 106                                // without a subtitle: unmeasured
+        t.navigationLargeTitleTop = 57
+        t.navigationLargeTitleCollapse = 52
+        t.navigationBackButtonInset = 16
+        t.navigationBackButtonTop = 0
+        t.navigationBarItemTop = 0
+        t.navigationBarItemHeight = 44
+        t.navigationBarItemInset = 16
+        // The tab bar: 62 pt tall 21 above the window's bottom, as wide as its tabs need (97 pt
+        // pills 88.5 apart, 4.5 in), at least 21 from the sides.
+        t.tabBarCapsuleHeight = 62
+        t.tabBarCapsuleBottomInset = 21
+        t.tabBarCapsuleSideInset = 21
+        t.tabBarInnerPadding = 4.5
+        t.tabPillSize = CGSize(width: 97, height: 54)
+        t.tabPillTop = 4
+        t.tabStep = 88.5
+        t.tabIconSize = 18
+        t.tabIconCentre = 20.5
+        t.tabLabelBaseline = 45.5
+        // Sheets: the large card starts at the safe area's top, a floating one 8 from the edges;
+        // the bar inside 16 below the card's top.
+        t.sheetTopInset = 62
+        t.sheetMediumHeightFraction = 459.0 / 874
+        t.sheetMediumSideInset = 8
+        t.sheetMediumBottomInset = 8
+        t.sheetScalesFloatingContent = true
+        t.sheetFloatingBottomRadius = 54
+        t.sheetGrabberSize = CGSize(width: 36, height: 5)
+        t.sheetNavigationBarTopInset = 16
+        return t
+    }()
+
+    private static func makeIOS() -> PlatformMetricsTable {
         let t = PlatformMetricsTable()
         t.disabledLabelOpacity = 0.24                                   // ios/toggle/basic `disabled`: 52 over the label's 215
         // Buttons (ios/button/basic): body labels, 12 pt sideways and 7 pt vertical padding in a capsule.
@@ -178,5 +220,5 @@ extension PlatformMetricsTable {
         t.listEditLeadingInset = 40
         t.listEditGripWidth = 40
         return t
-    }()
+    }
 }

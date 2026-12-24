@@ -35,9 +35,19 @@ package final class PresentationNode: ViewNode {
     }
     private var arrow: (edge: Edge, tip: CGPoint)?
 
+    /// The card's place and movement (Runtime/SheetCard.swift).
+    package var card = SheetCard()
+    /// Runs once the presentation is gone, its way out included (`onDismiss`).
+    package var onGone: (@MainActor () -> Void)?
+    /// Where it stands among the presentations that show, those on their way out included.
+    package let order: Int
+
     package init(runtime: Runtime, kind: _PresentationKind, view: AnyView, environment: EnvironmentValues, anchor: ViewNode?,
-                 anchorPoint: CGPoint? = nil, onDismissRequested: @escaping @MainActor () -> Void) {
+                 anchorPoint: CGPoint? = nil, fullScreen: Bool = false, onDismissRequested: @escaping @MainActor () -> Void) {
         self.kind = kind
+        options.fullScreen = fullScreen
+        runtime.presentationOrder += 1
+        order = runtime.presentationOrder
         self.anchor = anchor
         self.anchorPoint = anchorPoint
         self.onDismissRequested = onDismissRequested
@@ -51,7 +61,8 @@ package final class PresentationNode: ViewNode {
 
     package var isModal: Bool {
         switch kind {
-        case .sheet, .alert, .dialog: return true
+        case .sheet: return !letsBackgroundThrough
+        case .alert, .dialog: return true
         case .popover, .menu, .submenu, .window: return false
         }
     }
@@ -64,6 +75,13 @@ package final class PresentationNode: ViewNode {
         package var interactiveDismissDisabled = false
         /// `fullScreenCover`: the content fills the window, undimmed, with no card.
         package var fullScreen = false
+        /// `presentationDetents(_:selection:)`: the bound detent and what writes it.
+        package var selectedDetent: PresentationDetent?
+        package var selectDetent: (@MainActor (PresentationDetent) -> Void)?
+        package var backgroundInteraction = PresentationBackgroundInteraction.Kind.automatic
+        package var contentScrollsFirst = false
+        package var cornerRadius: CGFloat?
+        package var background: AnyShapeStyle?
     }
     package var options = Options()
 
@@ -78,31 +96,28 @@ package final class PresentationNode: ViewNode {
         return panel
     }
 
-    /// iOS (`sheetsFillWindow`): the height a sheet that offers no `large` detent rests at, from
-    /// the window's bottom edge to the card's top, worked out in layout; nil rests at `large`.
-    private var floatingDetentHeight: CGFloat?
-
-    /// The smallest height among the sheet's detents (none of them `large`): the medium detent's
-    /// measured height, a fraction or a point height, a custom detent's `height(in:)` with the
-    /// largest detent's height as its context's `maxDetentValue` (a custom detent that returns nil
-    /// is left out). Nil when a detent is `large`, when none resolves, or when the smallest
-    /// reaches the large detent's height.
-    private func restingDetentHeight(window: CGSize) -> CGFloat? {
-        guard !options.detents.contains(.large) else { return nil }
+    /// The heights of the sheet's detents in `window`, ascending, from the window's bottom edge
+    /// to the card's top: the medium detent's measured height, a fraction or a point height, a
+    /// custom detent's `height(in:)` with the largest detent's height as its context's
+    /// `maxDetentValue` (a custom detent that returns nil is left out). A detent as tall as the
+    /// large one is it; a sheet left with none rests at the large one.
+    private func detentHeights(window: CGSize) -> [(detent: PresentationDetent, height: CGFloat)] {
         let m = metrics
         let largest = window.height - m.sheetTopInset
         let context = PresentationDetent.Context(maxDetentValue: largest, environment: content.environment)
-        let heights = options.detents.compactMap { detent -> CGFloat? in
+        var heights = options.detents.compactMap { detent -> (detent: PresentationDetent, height: CGFloat)? in
+            let height: CGFloat?
             switch detent.kind {
-            case .large: return nil
-            case .medium: return (window.height * m.sheetMediumHeightFraction).rounded()
-            case .fraction(let fraction): return (largest * fraction).rounded()
-            case .height(let height): return height
-            case .custom: return detent.resolveHeight(context)
+            case .large: height = largest
+            case .medium: height = (window.height * m.sheetMediumHeightFraction).rounded()
+            case .fraction(let fraction): height = (largest * fraction).rounded()
+            case .height(let points): height = points
+            case .custom: height = detent.resolveHeight(context)
             }
+            return height.map { (detent, min(largest, max(m.sheetMediumBottomInset, $0))) }
         }
-        guard let height = heights.min(), height < largest else { return nil }
-        return max(m.sheetMediumBottomInset, height)
+        if heights.isEmpty { heights = [(.large, largest)] }
+        return heights.sorted { $0.height < $1.height }
     }
 
     /// Secondary windows: the title bar above the content and the close button in it.
@@ -139,6 +154,7 @@ package final class PresentationNode: ViewNode {
 
     /// Removes the presentation and resets its binding.
     package func dismiss() {
+        guard isMounted, !card.isLeaving else { return }
         runtime.remove(presentation: self)
         onDismissRequested()
     }
@@ -220,6 +236,26 @@ package final class PresentationNode: ViewNode {
 
     // MARK: Layout
 
+    /// Places the content in a box of `size` at the panel's origin whose edges are unsafe by
+    /// `insets`: a scroll view or a navigation stack fills the box and insets its own content,
+    /// anything else is centred in the safe part and may extend beyond it.
+    private func placeInSafeArea(_ target: ViewNode, size: CGSize, insets: EdgeInsets) {
+        contentSafeArea = insets
+        guard let root = runtime.root else { return }
+        if target.extendsIntoSafeArea {
+            target.safeAreaOverlap = insets
+            target.place(at: panel.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: root)
+        } else {
+            let safe = CGRect(x: panel.minX, y: panel.minY + insets.top, width: size.width, height: max(0, size.height - insets.top - insets.bottom))
+            target.place(at: CGPoint(x: safe.midX, y: safe.midY), anchor: .center, proposal: ProposedViewSize(safe.size), by: root)
+        }
+    }
+
+    /// The unsafe depth of the content's edges, for `RootNode.assignSafeArea`: the card's own,
+    /// not the window's (a card starts below the window's).
+    package private(set) var contentSafeArea: EdgeInsets?
+    package func contains(contentRoot node: ViewNode) -> Bool { target === node }
+
     package func layout(in window: CGSize) {
         guard let target else { return }
         isHostedWindow = kind.isWindow && runtime.realWindowHost != nil
@@ -235,41 +271,41 @@ package final class PresentationNode: ViewNode {
         }
         let padding: CGFloat = padsNothing ? 0 : PlatformMetrics.presentationPadding
         switch kind {
-        case .sheet where options.fullScreen:
+        case .sheet where options.fullScreen && !m.sheetsFillWindow:
             // A full-screen cover: the window is the panel; the content fills it.
             panel = CGRect(origin: .zero, size: window)
             arrow = nil
             contentFrame = panel
-            // La marge de l'encoche vaut aussi en plein écran, comme pour la racine.
-            let safe = runtime.safeAreaInsets
-            if target.extendsIntoSafeArea {
-                target.safeAreaOverlap = safe
-                target.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(window), by: runtime.root)
-            } else {
-                target.place(at: CGPoint(x: 0, y: safe.top), anchor: .topLeading,
-                             proposal: ProposedViewSize(CGSize(width: window.width, height: max(0, window.height - safe.top - safe.bottom))), by: runtime.root)
-            }
+            placeInSafeArea(target, size: window, insets: runtime.safeAreaInsets)
             return
         case .sheet where m.sheetsFillWindow:
-            // iOS: the large detent's card from `sheetTopInset` to the bottom, the medium detent's
-            // card floating in from the sides and the bottom; the content centred in the card.
-            floatingDetentHeight = restingDetentHeight(window: window)
-            if let height = floatingDetentHeight {
-                panel = CGRect(x: m.sheetMediumSideInset, y: window.height - height, width: window.width - 2 * m.sheetMediumSideInset, height: height - m.sheetMediumBottomInset)
-            } else {
-                panel = CGRect(x: 0, y: m.sheetTopInset, width: window.width, height: window.height - m.sheetTopInset)
-            }
+            // iOS: the large detent's card from `sheetTopInset` to the bottom, a smaller one
+            // floating in from the sides and the bottom; a cover fills the window.
+            updateStops(window: window, heights: options.fullScreen ? [] : detentHeights(window: window))
             arrow = nil
-            let size = target.sizeThatFits(ProposedViewSize(panel.size))
-            contentFrame = CGRect(x: panel.midX - size.width / 2, y: panel.midY - size.height / 2, width: size.width, height: size.height)
-            target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(size), by: runtime.root)
+            let g = drawnGeometry
+            panel = g.card
+            // Laid out at the window's width where a floating card is the sheet drawn smaller.
+            let size = CGSize(width: panel.width / g.scale, height: panel.height / g.scale)
+            let safe = runtime.safeAreaInsets
+            if options.fullScreen {
+                contentFrame = panel
+                placeInSafeArea(target, size: size, insets: safe)
+            } else if m.barsUseDeviceSafeArea {
+                contentFrame = CGRect(origin: panel.origin, size: size)
+                placeInSafeArea(target, size: size, insets: EdgeInsets(top: 0, leading: 0, bottom: max(0, safe.bottom - (window.height - panel.maxY)) / g.scale, trailing: 0))
+            } else {
+                let fit = target.sizeThatFits(ProposedViewSize(panel.size))
+                contentFrame = CGRect(x: panel.midX - fit.width / 2, y: panel.midY - fit.height / 2, width: fit.width, height: fit.height)
+                target.place(at: contentFrame.origin, anchor: .topLeading, proposal: ProposedViewSize(fit), by: runtime.root)
+            }
             return
         case .dialog where m.dialogsArePopovers:
             // iOS: a panel of `dialogWidth` centred on its source and floating above it, an arrow
             // pointing down at the source (below it when there is no room above); iOS 27 centres
             // the panel on the source itself, no arrow, kept inside the window.
             let size = target.sizeThatFits(ProposedViewSize(width: m.dialogWidth, height: nil))
-            let source = anchor?.frameInRoot ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
+            let source = anchor.map(runtime.windowFrame) ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
             let x = min(max(0, (source.midX - size.width / 2).rounded(.down)), max(0, window.width - size.width))
             if m.dialogCentredOnSource {
                 let margin = PlatformMetrics.sheetMargin
@@ -334,7 +370,7 @@ package final class PresentationNode: ViewNode {
         case .popover(let edge, let attachment):
             let size = target.sizeThatFits(ProposedViewSize(width: nil, height: nil))
             let width = size.width + 2 * padding, height = size.height + 2 * padding
-            let bounds = anchor?.frameInRoot ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
+            let bounds = anchor.map(runtime.windowFrame) ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
             // The attachment anchor: the view's bounds, a rect in them, or a point of them.
             let source: CGRect
             switch attachment {
@@ -393,7 +429,7 @@ package final class PresentationNode: ViewNode {
             arrow = (edge, tip)
         case .menu:
             let size = target.sizeThatFits(ProposedViewSize(width: nil, height: nil))
-            let source = anchor?.frameInRoot ?? anchorPoint.map { CGRect(origin: $0, size: .zero) } ?? .zero
+            let source = anchor.map(runtime.windowFrame) ?? anchorPoint.map { CGRect(origin: $0, size: .zero) } ?? .zero
             var origin = CGPoint(x: source.minX, y: source.maxY + PlatformMetrics.menuGap)
             origin.x = min(max(origin.x, 0), max(0, window.width - size.width))
             if origin.y + size.height > window.height { origin.y = max(0, source.minY - PlatformMetrics.menuGap - size.height) }
@@ -438,7 +474,7 @@ package final class PresentationNode: ViewNode {
             // Beside the parent row, its first item level with the row; flipped to the left
             // when it would overflow.
             let size = target.sizeThatFits(ProposedViewSize(width: nil, height: nil))
-            let source = anchor?.frameInRoot ?? .zero
+            let source = anchor.map(runtime.windowFrame) ?? .zero
             var origin = CGPoint(x: source.maxX, y: source.minY - PlatformMetrics.menuVerticalPadding)
             if origin.x + size.width > window.width { origin.x = max(0, source.minX - size.width) }
             origin.y = min(max(origin.y, 0), max(0, window.height - size.height))
@@ -464,12 +500,90 @@ package final class PresentationNode: ViewNode {
         if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
     }
 
+    /// iOS: the dimming, the card where it is on its way (its top corners only when it runs off
+    /// the window, floating in the glass fill otherwise), the content scaled with it, the
+    /// grabber; or a cover's ground and content.
+    private func paintCard(into list: inout DisplayList, context: PaintContext) {
+        guard let target else { return }
+        let m = metrics
+        let g = drawnGeometry
+        let window = context.absoluteRect(CGRect(origin: .zero, size: runtime.layoutSize))
+        if !options.fullScreen {
+            let dim = m.presentationDimAlpha * dimStrength
+            if dim > 0 { list.append(.fillRect(window, RGBA(red: 0, green: 0, blue: 0, alpha: dim))) }
+        }
+        let fading = card.fades ? cardPresence : 1
+        if fading < 1 { list.append(.beginGroup(opacity: fading)) }
+        list.append(.save)
+        // The card is painted where it was laid out, then moved: the shift and the scale are the
+        // only things a sliding frame changes.
+        var transform = CGAffineTransform(translationX: -panel.minX, y: -panel.minY)
+        if g.scale != 1 { transform = transform.concatenating(CGAffineTransform(scaleX: g.scale, y: g.scale)) }
+        transform = transform.concatenating(CGAffineTransform(translationX: g.card.minX, y: g.card.minY + g.shift))
+        let cardRect = context.absoluteRect(CGRect(x: g.card.minX, y: g.card.minY + g.shift, width: g.card.width, height: g.card.height))
+        if options.fullScreen {
+            if g.shift != 0 { list.append(.concat(CGAffineTransform(translationX: 0, y: g.shift))) }
+            // The cover's ground is the system background; its content paints over it.
+            list.append(.fillRect(window, options.background == nil ? environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme) : RGBA(r: 0, g: 0, b: 0, a: 0)))
+            if let background = options.background { background._fill(Path(window), in: window, eoFill: false, environment: environment, scale: context.scale, into: &list) }
+            target.paint(into: &list, context: context.child(at: target.presentedFrame))
+        } else {
+            let radius = options.cornerRadius ?? m.sheetCornerRadius
+            let floating = g.spread < 1
+            let bottomRadius = floating ? (m.sheetFloatingBottomRadius > 0 ? m.sheetFloatingBottomRadius * (1 - g.spread * 0.6) : radius) : 0
+            // A full-width card runs off the window's bottom, however far it is lifted.
+            let extra: CGFloat = floating ? 0 : radius + max(0, -g.shift)
+            let shape = Path(roundedRect: CGRect(x: cardRect.minX, y: cardRect.minY, width: cardRect.width, height: cardRect.height + extra),
+                             cornerRadii: RectangleCornerRadii(topLeading: radius, bottomLeading: bottomRadius, bottomTrailing: bottomRadius, topTrailing: radius), style: .continuous)
+            if floating {
+                for (spread, alpha) in [(4.0, 0.02), (12.0, 0.015), (24.0, 0.01)] {
+                    list.append(.fillRRect(cardRect.insetBy(dx: -spread, dy: -spread), cornerRadius: radius + spread, environment._ink(alpha)))
+                }
+            }
+            if let background = options.background {
+                background._fill(shape, in: cardRect, eoFill: false, environment: environment, scale: context.scale, into: &list)
+            } else {
+                list.append(.fillPath(shape, floating && !m.sheetScalesFloatingContent ? m.presentationGlassFill : environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme)))
+            }
+            // The content is clipped to the card: a navigation stack's ground (ios/sheet/nav)
+            // would square the corners.
+            list.append(.clipPath(shape))
+            list.append(.save)
+            if transform != .identity { list.append(.concat(transform)) }
+            var inner = context
+            inner.visibleRect = nil
+            target.paint(into: &list, context: inner.child(at: target.presentedFrame))
+            list.append(.restore)
+            if showsGrabber {
+                let size = m.sheetGrabberSize
+                let grabber = CGRect(x: cardRect.midX - size.width / 2, y: cardRect.minY + m.sheetGrabberTop, width: size.width, height: size.height)
+                list.append(.fillRRect(grabber, cornerRadius: size.height / 2, environment._ink(m.sheetGrabberAlpha)))
+            }
+        }
+        list.append(.restore)
+        if fading < 1 { list.append(.endGroup) }
+    }
+
+    /// The grabber shows when asked for, and by itself on a sheet that rests at several heights.
+    package var showsGrabber: Bool {
+        guard isCard, !options.fullScreen else { return false }
+        switch options.dragIndicator {
+        case .visible: return true
+        case .hidden: return false
+        case .automatic: return card.stops.count > 1
+        }
+    }
+
+    /// A cover at rest hides everything under it.
+    package var coversWindow: Bool { isCard && options.fullScreen && !isInMotion && !card.isLeaving && card.hasAppeared }
+
     package func paintPresentation(into list: inout DisplayList, context: PaintContext) {
         if isHostedWindow { return }
         // The dim is always black; the panel, its shadow and border follow the appearance (unverified in dark).
         let black = { (alpha: Double) in self.environment._ink(alpha) }
         let m = metrics
         let iOS = environment.platformProfile.isIOS
+        if isCard { paintCard(into: &list, context: context); return }
         if isModal && !(kind == .dialog && m.dialogsArePopovers) && !options.fullScreen {
             list.append(.fillRect(context.absoluteRect(CGRect(origin: .zero, size: runtime.layoutSize)), RGBA(red: 0, green: 0, blue: 0, alpha: m.presentationDimAlpha)))
         }
@@ -477,27 +591,6 @@ package final class PresentationNode: ViewNode {
         if kind == .sheet && options.fullScreen {
             // The cover's ground is the system background; its content paints over it.
             list.append(.fillRect(rect, environment._controlBackground))
-        } else if kind == .sheet && m.sheetsFillWindow {
-            // iOS: the large card's top corners only (it runs off the window), the medium card
-            // in the glass fill with the grabber when asked for.
-            if floatingDetentHeight != nil {
-                list.append(.fillRRect(rect, cornerRadius: m.sheetCornerRadius, m.presentationGlassFill))
-                if options.dragIndicator == .visible {
-                    let grabber = CGRect(x: rect.midX - m.sheetGrabberSize.width / 2, y: rect.minY + m.sheetGrabberTop, width: m.sheetGrabberSize.width, height: m.sheetGrabberSize.height)
-                    list.append(.fillRRect(grabber, cornerRadius: m.sheetGrabberSize.height / 2, black(m.sheetGrabberAlpha)))
-                }
-            } else {
-                let extended = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
-                list.append(.fillRRect(extended, cornerRadius: m.sheetCornerRadius, environment._windowBackground))
-            }
-            // The content is clipped to the card: a navigation stack's ground (ios/sheet/nav)
-            // would square the corners.
-            let card = floatingDetentHeight != nil ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + m.sheetCornerRadius)
-            list.append(.save)
-            list.append(.clipRRect(card, cornerRadius: m.sheetCornerRadius))
-            if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
-            list.append(.restore)
-            return
         }
         if iOS && (kind == .alert || (kind == .dialog && m.dialogsArePopovers)) {
             // iOS: a glass card; the dialog with its arrow and a soft shadow around, no border.
@@ -622,7 +715,12 @@ package final class PresentationNode: ViewNode {
 
     /// The interactive node under `point` (window coordinates), if inside the panel.
     package func interactiveNode(at point: CGPoint) -> (ViewNode & _Interactive)? {
-        guard panel.contains(point), let target else { return nil }
+        guard drawnPanel.contains(point), let target else { return nil }
+        if showsGrabber {
+            let handle = drawnPanel
+            if CGRect(x: handle.midX - 50, y: handle.minY - 4, width: 100, height: 22).contains(point) { return grabber }
+        }
+        let point = layoutPoint(point)
         if kind.isWindow, closeButtonFrame.insetBy(dx: -4, dy: -4).contains(point) { return closeButton }
         if kind.isWindow, windowOptions.resizable, resizeGripFrame.contains(point) { windowHandle.mode = .resize; return windowHandle }
         if kind.isWindow, dragBarFrame.contains(point) { windowHandle.mode = .move; return windowHandle }
@@ -631,6 +729,10 @@ package final class PresentationNode: ViewNode {
         guard target.contains(local) else { return nil }
         return target.hitTest(local, where: { $0.isInteractiveNode }) as? (ViewNode & _Interactive)
     }
+
+    /// The sheet's grabber, and what is outside a sheet or a dialog.
+    private lazy var grabber = PresentationOutsideNode(presentation: self, action: .grabber)
+    package private(set) lazy var outside = PresentationOutsideNode(presentation: self, action: .dismiss)
 
     /// The traffic-light close control of a secondary window.
     private lazy var closeButton: WindowCloseButton = WindowCloseButton(presentation: self)
@@ -656,37 +758,65 @@ package final class PresentationNode: ViewNode {
     override package var nodeDescription: String { "Presentation(\(kind))" }
 
     override package func unmount() {
+        stopMoving()
         toolbarBar?.unmount()
         toolbarBar = nil
         content.unmount()
         super.unmount()
+    }
+
+    /// The card is off the screen: the presentation goes for good.
+    package func finishLeaving() {
+        runtime.leavingPresentations.removeAll { $0 === self }
+        unmount()
+        runtime.requestRepaint()
+        let action = onGone
+        onGone = nil
+        action?()
     }
 }
 
 extension Runtime {
     /// Presents `view` in a panel of `kind` over the window.
     @discardableResult
-    package func present(kind: _PresentationKind, view: AnyView, environment: EnvironmentValues, anchor: ViewNode?, at point: CGPoint? = nil,
+    package func present(kind: _PresentationKind, view: AnyView, environment: EnvironmentValues, anchor: ViewNode?, at point: CGPoint? = nil, fullScreen: Bool = false,
                          onDismissRequested: @escaping @MainActor () -> Void) -> PresentationNode {
-        let node = PresentationNode(runtime: self, kind: kind, view: view, environment: environment, anchor: anchor, anchorPoint: point,
+        let node = PresentationNode(runtime: self, kind: kind, view: view, environment: environment, anchor: anchor, anchorPoint: point, fullScreen: fullScreen,
                                     onDismissRequested: onDismissRequested)
         node.focusToRestore = focusedIdentifier.map { ($0, focusVisible) }
         presentations.append(node)
+        semanticsCacheLayout = .max
         requestLayout()
         return node
     }
 
+    /// Takes the presentation away: an iOS card slides off first (it no longer takes touches),
+    /// everything else goes at once. `onGone` runs when nothing of it shows any more.
     package func remove(presentation node: PresentationNode) {
         guard let index = presentations.firstIndex(where: { $0 === node }) else { return }
-        presentations.remove(at: index)
-        node.unmount()
+        // What it presented goes with it.
+        for child in presentations[(index + 1)...].reversed() where child.anchor.map({ $0.isInside(node) }) ?? false {
+            remove(presentation: child)
+            child.onDismissRequested()
+        }
+        presentations.removeAll { $0 === node }
+        semanticsCacheLayout = .max
+        let leaves = node.beginLeaving()
+        if leaves { leavingPresentations.append(node) } else { node.unmount() }
         // Focus goes back to the element that had it before the presentation, when focus was
         // inside the presentation (its element is gone now) or nowhere.
         if let restore = node.focusToRestore, focusedIdentifier.flatMap({ interactiveNode(semanticsIdentifier: $0) }) == nil,
            interactiveNode(semanticsIdentifier: restore.identifier) != nil {
             focus(semanticsIdentifier: restore.identifier, keyboard: restore.keyboard)
         }
-        requestLayout()
+        if leaves {
+            requestRepaint()
+        } else {
+            requestLayout()
+            let action = node.onGone
+            node.onGone = nil
+            action?()
+        }
     }
 
     /// Dismisses the topmost presentation, if any (hosts call this for Escape). Returns whether one was.
@@ -703,10 +833,39 @@ extension Runtime {
 
     package func layoutPresentations(in size: CGSize) {
         for presentation in presentations { presentation.layout(in: size) }
+        for presentation in leavingPresentations { presentation.layout(in: size) }
     }
 
+    /// Asks for a frame that lays out the presentations alone (a sheet's card changed height).
+    package func requestPresentationLayout() {
+        presentationsNeedLayout = true
+        requestLayout(invalidatingSizes: false)
+    }
+
+    /// The presentation whose content `node` is in, if any.
+    package func presentation(containing node: ViewNode) -> PresentationNode? {
+        guard !presentations.isEmpty || !leavingPresentations.isEmpty else { return nil }
+        var current: ViewNode? = node
+        while let candidate = current {
+            if let presentation = candidate as? PresentationNode { return presentation }
+            current = candidate.parent
+        }
+        return nil
+    }
+
+    /// `node`'s frame where the window shows it: its laid-out one, moved with the card it is in.
+    package func windowFrame(of node: ViewNode) -> CGRect {
+        let frame = node.frameInRoot
+        return presentation(containing: node)?.windowRect(frame) ?? frame
+    }
+
+    /// The cover at rest that hides the window, if any: nothing under it is painted.
+    package var coveringPresentation: PresentationNode? { presentations.last(where: \.coversWindow) }
+
     package func paintPresentations(into list: inout DisplayList, context: PaintContext) {
-        for presentation in presentations { presentation.paintPresentation(into: &list, context: context) }
+        var shown = leavingPresentations.isEmpty ? presentations : (presentations + leavingPresentations).sorted { $0.order < $1.order }
+        if let cover = coveringPresentation { shown.removeAll { $0.order < cover.order } }
+        for presentation in shown { presentation.paintPresentation(into: &list, context: context) }
     }
 
     /// The interactive node a press at `point` reaches through the presentations: a hit in the
@@ -723,8 +882,13 @@ extension Runtime {
                 }
                 return (hit, true)
             }
-            if presentation.panel.contains(point) { return (nil, true) }
-            if presentation.isModal { return (nil, true) }
+            if presentation.drawnPanel.contains(point) { return (nil, true) }
+            // iOS: a tap beside a sheet or a dialog dismisses it.
+            if presentation.isModal {
+                let dismissible = presentation.environment.platformProfile.isIOS && !presentation.options.fullScreen && (presentation.kind == .sheet || presentation.kind == .dialog)
+                return (dismissible ? presentation.outside : nil, true)
+            }
+            if presentation.isCard { continue }
             // A press beside a window leaves it open and goes on to what is under it.
             if presentation.kind.isWindow { continue }
             // `interactiveDismissDisabled`: the press is consumed, the presentation stays.
@@ -753,27 +917,35 @@ package final class PresentationSyncNode<Content: View>: UnaryLayoutModifierNode
         sync()
     }
 
+    /// `onDismiss`, run once the presentation is gone.
+    private var afterwards: (@MainActor () -> Void)? {
+        guard let dismiss = modifier.onDismiss else { return nil }
+        return { dismiss.run() }
+    }
+
     private func sync() {
         if modifier.presented {
-            if let presented, presented.isMounted {
+            if let presented, presented.isMounted, !presented.card.isLeaving {
                 presented.update(view: modifier.content.make())
+                presented.onGone = afterwards
             } else {
-                let binding = modifier.binding, onDismiss = modifier.onDismiss
-                presented = runtime.present(kind: modifier.kind, view: modifier.content.make(), environment: environment, anchor: self) {
+                let binding = modifier.binding
+                presented = runtime.present(kind: modifier.kind, view: modifier.content.make(), environment: environment, anchor: self, fullScreen: modifier.fullScreen) {
                     binding.wrappedValue = false
-                    onDismiss?.run()
                 }
-                presented?.options.fullScreen = modifier.fullScreen
+                presented?.onGone = afterwards
             }
         } else if let presented {
             self.presented = nil
-            if presented.isMounted { runtime.remove(presentation: presented) }
-            modifier.onDismiss?.run()
+            if presented.isMounted, !presented.card.isLeaving { runtime.remove(presentation: presented) }
         }
     }
 
     override package func unmount() {
-        if let presented, presented.isMounted { runtime.remove(presentation: presented) }
+        if let presented, presented.isMounted, !presented.card.isLeaving {
+            presented.onGone = nil
+            runtime.remove(presentation: presented)
+        }
         presented = nil
         super.unmount()
     }
@@ -800,6 +972,16 @@ package final class PresentationOptionsNode<Content: View>: UnaryLayoutModifierN
                 if let detents = modifier.detents { presentation.options.detents = detents }
                 if let indicator = modifier.dragIndicator { presentation.options.dragIndicator = indicator }
                 if let disabled = modifier.interactiveDismissDisabled { presentation.options.interactiveDismissDisabled = disabled }
+                if let selected = modifier.selected {
+                    let moved = presentation.options.selectedDetent != selected && presentation.card.hasAppeared && presentation.card.detent != selected
+                    presentation.options.selectedDetent = selected
+                    presentation.options.selectDetent = modifier.select
+                    if moved { runtime.requestPresentationLayout() }
+                }
+                if let interaction = modifier.backgroundInteraction { presentation.options.backgroundInteraction = interaction.kind }
+                if let content = modifier.contentInteraction { presentation.options.contentScrollsFirst = content == .scrolls }
+                if let radius = modifier.cornerRadius { presentation.options.cornerRadius = radius }
+                if let background = modifier.background { presentation.options.background = background }
                 return
             }
             current = node.parent
@@ -867,7 +1049,7 @@ package final class WindowCloseButton: ViewNode, _Interactive {
     package func pressBegan() {}
     package func pressEnded(inside: Bool) { if inside { owner?.dismiss() } }
     package var semantics: SemanticsNode {
-        SemanticsNode(role: .button, label: "Close", frame: owner?.closeButtonFrame ?? .zero, identifier: ObjectIdentifier(self).hashValue)
+        SemanticsNode(role: .button, label: _SystemStrings.close(environment.locale), frame: owner?.closeButtonFrame ?? .zero, identifier: ObjectIdentifier(self).hashValue)
     }
     override package var nodeDescription: String { "WindowClose" }
 }

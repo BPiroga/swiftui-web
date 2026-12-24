@@ -64,10 +64,13 @@ public final class CanvasHost {
         case "macos": runtime.hostPlatformProfile = .macOS
         default: runtime.hostPlatformProfile = host.hasCoarsePointer ? .iOS : .macOS
         }
-        // Marges de l'écran d'iPhone, demandées par la page (`data-safe-top`, `data-safe-bottom`).
+        runtime.animatesMotion = true
+        // The device's safe area, asked for by the page (`data-safe-top`, `data-safe-bottom`).
         if let data = JSObject.global.document.object?.getElementById?("app").object?.dataset.object {
             runtime.safeAreaInsets = EdgeInsets(top: CGFloat(Double(data.safeTop.string ?? "") ?? 0), leading: 0,
                                                 bottom: CGFloat(Double(data.safeBottom.string ?? "") ?? 0), trailing: 0)
+            // With a notch or an island the bars and sheets are an iPhone 17's.
+            if runtime.safeAreaInsets.top > 20, runtime.hostPlatformProfile.isIOS { runtime.hostPlatformProfile = .iPhone }
         }
         // Links open in a new tab; share links use Web Share where the browser offers it.
         let host = self.host

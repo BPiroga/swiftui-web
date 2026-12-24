@@ -5,7 +5,7 @@
 /// Where a toolbar item goes. On macOS every placement but `navigation` and `principal` lands
 /// in the trailing group.
 public struct ToolbarItemPlacement: Hashable, Sendable {
-    package enum Group: Hashable, Sendable { case leading, principal, trailing, hidden, bottom }
+    package enum Group: Hashable, Sendable { case leading, principal, trailing, hidden, bottom, largeTitle }
     package let group: Group
     package let name: String
     /// iOS puts a cancellation action at the bar's leading end (ios/sheet/nav: Dismiss leads, Add
@@ -14,6 +14,7 @@ public struct ToolbarItemPlacement: Hashable, Sendable {
         switch name {
         case "cancellationAction": .leading
         case "bottomBar": .bottom
+        case "largeTitle", "largeSubtitle": .largeTitle
         default: group
         }
     }
@@ -21,7 +22,7 @@ public struct ToolbarItemPlacement: Hashable, Sendable {
     package var isInIOSNavigationBar: Bool {
         switch iOSGroup {
         case .leading, .principal, .trailing: true
-        case .hidden, .bottom: false
+        case .hidden, .bottom, .largeTitle: false
         }
     }
     /// iOS bolds the confirmation action's label (ios/sheet/nav: Add, Show sheet).
@@ -34,9 +35,10 @@ public struct ToolbarItemPlacement: Hashable, Sendable {
     public static let title = ToolbarItemPlacement(group: .principal, name: "title")
     /// The navigation subtitle's place (iOS 26), shown with the title as a principal item.
     public static let subtitle = ToolbarItemPlacement(group: .principal, name: "subtitle")
-    /// The large navigation title's place (iOS 26), shown with the title as a principal item.
+    /// The large navigation title's place (iOS 26): the item is drawn there, scrolls away with it
+    /// and leaves the inline bar the `navigationTitle`.
     public static let largeTitle = ToolbarItemPlacement(group: .principal, name: "largeTitle")
-    /// The large navigation subtitle's place (iOS 26), shown with the title as a principal item.
+    /// The large navigation subtitle's place (iOS 26), under the large title.
     public static let largeSubtitle = ToolbarItemPlacement(group: .principal, name: "largeSubtitle")
     public static let navigation = ToolbarItemPlacement(group: .leading, name: "navigation")
     public static let primaryAction = ToolbarItemPlacement(group: .trailing, name: "primaryAction")
@@ -79,6 +81,8 @@ public struct _ToolbarItemData: @unchecked Sendable {
     /// the bar mounts the item (an `environment(\.editMode, …)` outside `toolbar` reaches its
     /// `EditButton`, as in SwiftUI).
     package var environment: EnvironmentValues?
+    /// A `ToolbarSpacer`: no view, it parts the items on its two sides (iOS 26's glass groups).
+    package var isSpacer = false
 }
 
 /// Gives a toolbar item the environment captured where its `toolbar` modifier sits, keeping
@@ -479,7 +483,9 @@ public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
     }
 
     public var body: Never { return fatalError("ToolbarSpacer has no body") }
-    nonisolated public var _toolbarItems: [_ToolbarItemData] { [] }
+    nonisolated public var _toolbarItems: [_ToolbarItemData] {
+        MainActor.assumeIsolated { [_ToolbarItemData(id: nil, placement: placement, view: AnyView(EmptyView()), isGroup: false, isSpacer: true)] }
+    }
 }
 
 /// The title menu of a toolbar: actions shown when the navigation title is pressed. In a

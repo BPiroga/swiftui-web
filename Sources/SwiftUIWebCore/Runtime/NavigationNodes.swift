@@ -30,7 +30,16 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// A push or pop sliding between two screens (iOS), and its progress: a paint-only
     /// animation driven by the frame subscribers, so the page is not laid out again each frame.
     private var slide: Slide?
-    private var slideTween: Tween?
+    /// How far the upper screen of the slide covers the lower one, in thousandths: a spring
+    /// (or a finger, `isSwiping`) moves it, so a movement can turn back on its way.
+    private var slideSpring: MotionSpring?
+    private var slideClock: Double?
+    private var isSwiping = false
+    private var slideIsSubscribed = false
+    /// The bars' hosted items per screen, kept while a slide shows two screens.
+    private var chromes: [ObjectIdentifier: ScreenChrome] = [:]
+    /// The bars of the last layout, for painting and scrolling without searching the screens.
+    private var laidOutBars: [Bar?] = []
     /// iOS (ios/search): the `searchable` field at the bottom of the top screen, and the scope
     /// bar under the hidden bar while the search is presented; laid out with the screens.
     private var searchBar: TypedNode<AnyView>?
@@ -38,7 +47,6 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// iOS (ios/sheet/nav): the `toolbar` items in the screens' subtrees, shown as pills in the
     /// top screen's bar; a hosted subtree like the search chrome, hit tested as a child.
     private var toolbarSources: [ToolbarSource] = []
-    private var itemsBar: TypedNode<AnyView>?
     /// The top screen's bottom toolbar (`.bottomBar` items), and whether it shows this pass.
     private var bottomItemsBar: TypedNode<AnyView>?
     /// The top bar's title as a control (iOS): a menu when the title is a binding or has a
@@ -49,6 +57,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     private var bottomBarShown = false
 
     package func registerToolbar(_ node: ViewNode, items: [_ToolbarItemData]) {
+        let items = usesDeviceBars ? items : items.filter { !$0.isSpacer }
         if let index = toolbarSources.firstIndex(where: { $0.node === node }) {
             toolbarSources[index].items = items
         } else {
@@ -64,7 +73,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     /// The items whose `toolbar` sits in one of `nodes`' subtrees (a screen's).
     private func toolbarItems(over nodes: [ViewNode]) -> [_ToolbarItemData] {
-        toolbarSources.filter { source in
+        // An iPhone's bar shows an outer `toolbar`'s items before those of the views inside it.
+        (usesDeviceBars ? toolbarSources.reversed() : toolbarSources).filter { source in
             guard let node = source.node, node.isMounted else { return false }
             var current: ViewNode? = node
             while let candidate = current {
@@ -76,13 +86,36 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         }.flatMap(\.items)
     }
 
-    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower.
-    private var barTopInset: CGFloat {
+    /// The items over one screen: its toolbar's and, on iOS 26, the views standing for its large
+    /// title and subtitle.
+    @MainActor private final class ScreenChrome {
+        var items: TypedNode<AnyView>?
+        var largeTitle: TypedNode<AnyView>?
+        func unmount() {
+            items?.unmount()
+            items = nil
+            largeTitle?.unmount()
+            largeTitle = nil
+        }
+    }
+
+    private func key(of screen: Screen) -> ObjectIdentifier { screen.entry.map { ObjectIdentifier($0) } ?? ObjectIdentifier(self) }
+
+    /// An iPhone whose bars sit in the device's safe area: the stack reaches the window's edges,
+    /// a screen that scrolls runs under its bar and only its content is inset.
+    private var usesDeviceBars: Bool { environment.platformProfile.metrics.barsUseDeviceSafeArea }
+    override package var extendsIntoSafeArea: Bool { usesDeviceBars }
+
+    /// Inside a sheet (ios/sheet/nav) the bar sits `sheetNavigationBarTopInset` lower; an iPhone
+    /// without a Home button has its safe area above it.
+    private var barTopInset: CGFloat { sheetInset + (usesDeviceBars ? safeAreaOverlap.top : 0) }
+
+    private var sheetInset: CGFloat {
         guard environment.platformProfile.isIOS else { return 0 }
         var current = parent
         while let node = current {
             if let presentation = node as? PresentationNode {
-                return presentation.kind == .sheet && !presentation.options.fullScreen ? PlatformMetrics.sheetNavigationBarTopInset : 0
+                return presentation.kind == .sheet && !presentation.options.fullScreen ? environment.platformProfile.metrics.sheetNavigationBarTopInset : 0
             }
             if node is NavigationStackNode { return 0 }
             current = node.parent
@@ -108,7 +141,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if pushed { environment.isPresented = true }
         environment._underNavigationBar = environment.platformProfile.isIOS && large
         environment._navigationBarOverhang = environment.platformProfile.isIOS
-            ? (large ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset : 0
+            ? (large ? environment.platformProfile.metrics.navigationBarLargeHeight : environment.platformProfile.metrics.navigationBarInlineHeight)
+                + sheetInset + (usesDeviceBars ? runtime.safeAreaInsets.top : 0) : 0
         return environment
     }
 
@@ -171,6 +205,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var menu: AnyView? = nil
         /// The screen's `navigationSubtitle`, drawn under the inline title.
         var subtitle: String? = nil
+        /// The items standing for the large title and subtitle (`ToolbarItemPlacement.largeTitle`).
+        var largeItems: [_ToolbarItemData] = []
+        /// The large title's own height, which the scroll takes away.
+        var collapse: CGFloat = 0
         var showsLargeTitle: Bool { large && !collapsed }
         /// Whether the inline title is a control (a chevron that opens the title menu), mounted
         /// as `titleBar` rather than drawn (#649). A large title stays text.
@@ -219,7 +257,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let mode = (top.descendants(where: { $0 is any _NavigationTitleDisplayModeProviding }).first as? any _NavigationTitleDisplayModeProviding)?._titleDisplayMode ?? .automatic
         let hidesBack = (top.descendants(where: { $0 is any _NavigationBackButtonHiddenProviding }).first as? any _NavigationBackButtonHiddenProviding)?._hidesBackButton ?? false
         let back = (index > 0 || effectiveRootBack != nil) && !hidesBack
-        let items = toolbarItems(over: nodes).filter(\.placement.isInIOSNavigationBar)
+        let all = toolbarItems(over: nodes)
+        let items = all.filter(\.placement.isInIOSNavigationBar)
+        let largeItems = all.filter { $0.placement.iOSGroup == .largeTitle }
         guard title != nil || back || !items.isEmpty else { return nil }
         var large: Bool
         switch mode {
@@ -234,9 +274,23 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if principal { large = false }
         let showsLarge = large && !collapsed
         let subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
-        return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back,
-                   height: (showsLarge ? PlatformMetrics.navigationBarLargeHeight : PlatformMetrics.navigationBarInlineHeight) + barTopInset, items: items,
-                   rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle)
+        let m = environment.platformProfile.metrics
+        var largeHeight = m.navigationBarLargeHeight
+        let hasSubtitle = (subtitle ?? "") != "" || largeItems.contains { $0.placement.name == "largeSubtitle" }
+        if large, usesDeviceBars, hasSubtitle {
+            // The subtitle's line goes under the title's, the block a little higher.
+            largeHeight = m.navigationLargeTitleTopWithSubtitle + lineHeight(.largeTitle) + m.navigationLargeTitleSubtitleGap + lineHeight(.subheadline) + m.navigationLargeTitleBottom
+        }
+        // On a device bar the large title scrolls with the content, which keeps its inset.
+        let height = (showsLarge || (large && usesDeviceBars) ? largeHeight : m.navigationBarInlineHeight) + barTopInset
+        return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back, height: height, items: items,
+                   rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle, largeItems: large ? largeItems : [],
+                   collapse: usesDeviceBars ? largeHeight - m.navigationBarInlineHeight : m.navigationLargeTitleCollapse)
+    }
+
+    private func lineHeight(_ style: Font.TextStyle) -> CGFloat {
+        let profile = environment.platformProfile
+        return profile.systemFontMetrics(for: Font.system(style).resolve(profile: profile)).lineHeight
     }
 
     /// The bars over `screens`, bottom to top.
@@ -340,28 +394,50 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     private var searchChromeNodes: [ViewNode] { (scopeBar?.layoutChildren ?? []) + (searchBar?.layoutChildren ?? []) }
 
-    /// Mounts, updates or drops the top screen's bar items (iOS) and places them across the bar.
-    private func layoutItemsBar(_ bar: Bar?) {
-        guard let bar, !bar.items.isEmpty else {
-            itemsBar?.unmount()
-            itemsBar = nil
+    /// Mounts, updates or drops a screen's bar items (iOS) and places them across the bar, its
+    /// large title's items under them.
+    private func layoutChrome(_ bar: Bar?, for key: ObjectIdentifier) {
+        guard let bar, !bar.items.isEmpty || !bar.largeItems.isEmpty else {
+            chromes[key]?.unmount()
+            chromes[key] = nil
             return
         }
-        let view = AnyView(_IOSBarItemsView(items: bar.items))
+        let chrome = chromes[key] ?? ScreenChrome()
+        chromes[key] = chrome
         var environment = environment
         environment._automaticLabelContext = .toolbar
-        if let itemsBar {
-            itemsBar.update(view: view, environment: environment, force: false)
-        } else {
-            itemsBar = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
+        func mount(_ view: AnyView, in node: inout TypedNode<AnyView>?, shown: Bool) {
+            guard shown else {
+                node?.unmount()
+                node = nil
+                return
+            }
+            if let node {
+                node.update(view: view, environment: environment, force: false)
+            } else {
+                node = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: environment))
+            }
         }
+        mount(AnyView(_IOSBarItemsView(items: bar.items)), in: &chrome.items, shown: !bar.items.isEmpty)
+        mount(AnyView(_IOSLargeTitleView(items: bar.largeItems)), in: &chrome.largeTitle, shown: !bar.largeItems.isEmpty)
         let band = CGRect(x: 0, y: barTopInset, width: frame.width, height: PlatformMetrics.navigationBarInlineHeight)
-        for node in itemsBar?.layoutChildren ?? [] {
+        for node in chrome.items?.layoutChildren ?? [] {
             node.place(at: band.origin, anchor: .topLeading, proposal: ProposedViewSize(band.size), by: self)
+        }
+        let inset = PlatformMetrics.navigationTitleInset
+        let top = bar.largeItems.contains { $0.placement.name == "largeSubtitle" } ? PlatformMetrics.navigationLargeTitleTopWithSubtitle : PlatformMetrics.navigationLargeTitleTop
+        for node in chrome.largeTitle?.layoutChildren ?? [] {
+            node.place(at: CGPoint(x: inset, y: barTopInset + top), anchor: .topLeading, proposal: ProposedViewSize(width: max(0, frame.width - 2 * inset), height: nil), by: self)
         }
     }
 
-    private var itemsBarNodes: [ViewNode] { itemsBar?.layoutChildren ?? [] }
+    private var topChrome: ScreenChrome? { screens.last.flatMap { chromes[key(of: $0)] } }
+    private var itemsBarNodes: [ViewNode] { topChrome?.items?.layoutChildren ?? [] }
+    /// The top screen's large title items, while they show.
+    private var largeTitleNodes: [ViewNode] {
+        guard let bar = laidOutBars.last ?? nil, bar.large, largeTitleScroll < bar.collapse else { return [] }
+        return topChrome?.largeTitle?.layoutChildren ?? []
+    }
 
     /// Mounts, updates or drops the top bar's title control (iOS) and centres it in the inline
     /// band: the title with a chevron that opens the title menu, or the rename field.
@@ -445,8 +521,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     /// The bars' hosted items over the screens: the top bar's, the bottom bar's, the search's.
     private var chromeNodes: [ViewNode] {
-        var nodes = itemsBarNodes
-        nodes += titleBarNodes
+        var nodes = titleBarNodes
         nodes += shownBottomBarNodes
         nodes += searchChromeNodes
         return nodes
@@ -464,7 +539,18 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// what is on screen stays put); back at the top it expands again. A little scrolling leaves
     /// the bar large with the content sliding under it (`row1`).
     package func scrollDidChange(_ node: ViewNode & _Scrollable) {
-        guard environment.platformProfile.isIOS, node === topScrollView, let screen = screens.last, let bar = bars.last ?? nil, bar.large else { return }
+        guard environment.platformProfile.isIOS, node === topScrollView else { return }
+        if usesDeviceBars {
+            // The bar draws from the offset; only a title that is a control has to be placed again.
+            guard let screen = screens.last, let bar = laidOutBars.last ?? nil, bar.large else { return }
+            let collapsed = screen.entry?.collapsed ?? rootCollapsed
+            let now = node.contentOffset.y >= bar.collapse - 0.5
+            guard now != collapsed else { return }
+            setCollapsed(now, on: screen)
+            if !runtime.isLayingOut, bar.rename != nil || bar.menu != nil { runtime.requestFullLayout() }
+            return
+        }
+        guard let screen = screens.last, let bar = bars.last ?? nil, bar.large else { return }
         let collapsed = screen.entry?.collapsed ?? rootCollapsed
         let offset = node.contentOffset.y
         let collapse = PlatformMetrics.navigationLargeTitleCollapse
@@ -490,7 +576,26 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// How far the top screen's content has scrolled the large title up, 0 to its height.
     private var largeTitleScroll: CGFloat {
         guard let scroll = topScrollView as? (ViewNode & _Scrollable) else { return 0 }
+        if usesDeviceBars { return scroll.contentOffset.y - scroll.stretched.height }
         return min(max(0, scroll.contentOffset.y), PlatformMetrics.navigationLargeTitleCollapse)
+    }
+
+    /// Where a scroll of the top screen that would rest at `projected` rests instead: at either
+    /// end of the large title, never with half of it gone. Nil when it may rest there.
+    package func restingOffset(for node: ViewNode, projected: CGFloat, maximum: CGFloat) -> CGFloat? {
+        guard usesDeviceBars, node === topScrollView, let bar = laidOutBars.last ?? nil, bar.large else { return nil }
+        guard projected > 0, projected < bar.collapse else { return nil }
+        return maximum < bar.collapse || projected < bar.collapse / 2 ? 0 : bar.collapse
+    }
+
+    /// The first scroll view of the top screen that scrolls up and down from under its bar.
+    private func findTopScrollView() -> ViewNode? {
+        guard let top = groups.last?.first else { return nil }
+        let scrolls = top.descendants(where: { $0 is any _Scrollable })
+        guard usesDeviceBars else { return scrolls.first }
+        // A screen replaced under a transition has two for a while: the newer one counts.
+        return scrolls.last { ($0 as? any _Scrollable)?.scrolls(.vertical) == true && $0.hasBeenPlaced && $0.safeAreaOverlap.top > 0 }
+            ?? scrolls.first { ($0 as? any _Scrollable)?.scrolls(.vertical) == true }
     }
 
     override package func update(view: _NavigationStackHost, environment: EnvironmentValues, force: Bool) {
@@ -562,12 +667,14 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     private func changingScreens(_ body: () -> [Entry]) {
         let before = groups.last ?? []
         let count = groups.count
+        let beforeKey = screens.last.map { key(of: $0) } ?? ObjectIdentifier(self)
         let retired = body()
         let after = groups.last ?? []
+        let afterKey = screens.last.map { key(of: $0) } ?? ObjectIdentifier(self)
         if groups.count > count {
-            beginSlide(push: true, lower: before, upper: after, leaving: retired)
+            beginSlide(push: true, lower: before, upper: after, keys: (beforeKey, afterKey), leaving: retired)
         } else if groups.count < count {
-            beginSlide(push: false, lower: after, upper: before, leaving: retired)
+            beginSlide(push: false, lower: after, upper: before, keys: (afterKey, beforeKey), leaving: retired)
         } else {
             for entry in retired { entry.node?.unmount() }
         }
@@ -662,28 +769,53 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     // MARK: The slide of a push or pop (iOS)
 
     /// The two screens a push or pop swaps: the pushed one slides in from the trailing edge
-    /// over the old top, which travels a little the other way under a dimming; a pop reverses it.
+    /// over the old top, which travels a little the other way; a pop, or a finger from the
+    /// leading edge, reverses it.
     private struct Slide {
-        let push: Bool
+        /// Whether the upper screen stays at the end.
+        var push: Bool
         /// The screen beneath: the old top of a push, the new top of a pop.
         let lower: [ViewNode]
         /// The screen on top: the pushed one, or the popped one on its way out.
         let upper: [ViewNode]
         /// The bar over the popped screen, read while its nodes were still the top.
-        let upperBar: Bar?
+        var upperBar: Bar?
+        let upperKey: ObjectIdentifier
+        let lowerKey: ObjectIdentifier
         /// Entries a pop retired, unmounted when the slide ends.
-        let leaving: [Entry]
+        var leaving: [Entry]
+        /// How far the lower screen's content had scrolled its bar's title.
+        var otherScroll: CGFloat
     }
 
-    private func beginSlide(push: Bool, lower: [ViewNode], upper: [ViewNode], leaving: [Entry]) {
-        finishSlide()
+    private func beginSlide(push: Bool, lower: [ViewNode], upper: [ViewNode], keys: (lower: ObjectIdentifier, upper: ObjectIdentifier), leaving: [Entry]) {
+        // The same two screens turning back (a pop during the push, a swipe let go): the
+        // movement goes on from where it is.
+        let continues = slide.map { $0.upperKey == keys.upper && $0.lowerKey == keys.lower } ?? false
+        let previous = slideSpring
+        let oldTopScroll = largeTitleScroll
+        if !continues { finishSlide() }
         guard environment.platformProfile.isIOS, hasBeenPlaced, !lower.isEmpty, !upper.isEmpty else {
             for entry in leaving { entry.node?.unmount() }
             return
         }
-        let upperBar = push ? nil : bar(over: upper, index: groups.count, previousLarge: bars.last??.large ?? false)
-        slide = Slide(push: push, lower: lower, upper: upper, upperBar: upperBar, leaving: leaving)
-        slideTween = Tween(from: [0], to: [1], animation: .easeInOut(duration: PlatformMetrics.navigationPushDuration), start: runtime.animationClock)
+        let upperBar = push ? nil : (continues ? slide?.upperBar : nil) ?? bar(over: upper, index: groups.count, previousLarge: laidOutBars.first??.large ?? false)
+        slide = Slide(push: push, lower: lower, upper: upper, upperBar: upperBar, upperKey: keys.upper, lowerKey: keys.lower, leaving: (continues ? slide?.leaving ?? [] : []) + leaving,
+                      otherScroll: continues ? slide?.otherScroll ?? 0 : oldTopScroll)
+        isSwiping = false
+        let response = PlatformMetrics.navigationPushDuration
+        if continues, let previous {
+            slideSpring = MotionSpring(value: previous.value, velocity: previous.velocity, target: push ? 1000 : 0, response: response)
+        } else {
+            slideSpring = MotionSpring(value: push ? 0 : 1000, target: push ? 1000 : 0, response: response)
+        }
+        startSlideFrames()
+    }
+
+    private func startSlideFrames() {
+        slideClock = nil
+        guard !slideIsSubscribed else { return }
+        slideIsSubscribed = true
         runtime.paintAnimations += 1
         runtime.subscribeFrames(self)
     }
@@ -691,31 +823,94 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     private func finishSlide() {
         guard let slide else { return }
         self.slide = nil
-        slideTween = nil
-        runtime.paintAnimations -= 1
-        runtime.unsubscribeFrames(self)
+        slideSpring = nil
+        isSwiping = false
+        if slideIsSubscribed {
+            slideIsSubscribed = false
+            runtime.paintAnimations -= 1
+            runtime.unsubscribeFrames(self)
+        }
         for entry in slide.leaving { entry.node?.unmount() }
+        // The other screen's items go with it.
+        let kept = screens.last.map { key(of: $0) }
+        for (key, chrome) in chromes where key != kept {
+            chrome.unmount()
+            chromes[key] = nil
+        }
         runtime.requestRepaint()
     }
 
     /// Each frame of a slide repaints (without laying the page out again); the last one
     /// settles the screens.
     package func frameDidAdvance() {
-        if let slideTween, slideTween.isFinished(at: runtime.animationClock) { finishSlide() }
+        guard var spring = slideSpring, !isSwiping else { return }
+        let now = runtime.animationClock
+        spring.advance(by: slideClock.map { now - $0 } ?? 1.0 / 60)
+        slideClock = now
+        slideSpring = spring
+        if abs(spring.value - spring.target) < 1, abs(spring.velocity) < 30 { finishSlide() }
         runtime.requestRepaint()
     }
 
-    /// The slide in flight with its progress, or nil once its tween ended (finishing it then).
-    private var activeSlide: (Slide, Double)? {
-        guard let slide, let slideTween else { return nil }
-        guard !slideTween.isFinished(at: runtime.animationClock) else {
-            finishSlide()
-            return nil
+    // MARK: Swiping back (iOS)
+
+    /// Whether a finger from the leading edge can take the top screen away.
+    package var canSwipeBack: Bool {
+        environment.platformProfile.isIOS && runtime.animatesMotion && !entries.isEmpty && hasBeenPlaced && (laidOutBars.last ?? nil)?.back == true
+    }
+
+    package func beginSwipeBack() {
+        let screens = self.screens
+        guard canSwipeBack, screens.count > 1 else { return }
+        let lower = screens[screens.count - 2], upper = screens[screens.count - 1]
+        if slide == nil {
+            slide = Slide(push: true, lower: lower.nodes, upper: upper.nodes, upperBar: nil, upperKey: key(of: upper), lowerKey: key(of: lower), leaving: [], otherScroll: collapsedScroll(of: lower))
+            slideSpring = MotionSpring(value: 1000, target: 1000, response: PlatformMetrics.navigationPushDuration)
         }
-        return (slide, slideTween.value(at: runtime.animationClock).first ?? 1)
+        isSwiping = true
+        // The screen under it was not laid out since it was covered.
+        runtime.requestFullLayout()
+    }
+
+    /// The finger has moved `distance` from where it set off.
+    package func swipeBack(to distance: CGFloat) {
+        guard isSwiping, frame.width > 0 else { return }
+        slideSpring?.value = 1000 * (1 - min(1, max(0, distance / frame.width)))
+        runtime.requestRepaint()
+    }
+
+    /// The finger lifted at `velocity` (to the trailing side positive): the screen goes on, or
+    /// comes back.
+    package func endSwipeBack(velocity: CGFloat) {
+        guard isSwiping, let spring = slideSpring, frame.width > 0 else { return }
+        isSwiping = false
+        let speed = -velocity / frame.width * 1000
+        slideSpring?.velocity = speed
+        if spring.value + speed * 0.2 < 500 {
+            pop()
+        } else {
+            slideSpring?.target = 1000
+            startSlideFrames()
+        }
+    }
+
+    /// The lower screen's scroll under its bar, which its large title followed.
+    private func collapsedScroll(of screen: Screen) -> CGFloat {
+        let scrolls = screen.nodes.first?.descendants(where: { $0 is any _Scrollable }) ?? []
+        guard let scroll = scrolls.first(where: { ($0 as? any _Scrollable)?.scrolls(.vertical) == true }) as? any _Scrollable else { return 0 }
+        return scroll.contentOffset.y
+    }
+
+    /// The slide in flight with the upper screen's cover of the lower one, 0 to 1.
+    private var activeSlide: (Slide, Double)? {
+        guard let slide, let slideSpring else { return nil }
+        return (slide, min(1, max(0, Double(slideSpring.value) / 1000)))
     }
 
     // MARK: Layout
+
+    /// What the top screen's search and bottom toolbar take from it, for its safe area.
+    private var screenBands: (top: CGFloat, bottom: CGFloat) = (0, 0)
 
     private func size(of group: [ViewNode], _ proposal: ProposedViewSize) -> CGSize {
         group.reduce(CGSize.zero) { size, node in
@@ -729,10 +924,18 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// safearea-ignored). A scroll view or list is laid out under the bar as well rather than
     /// extending and insetting (the goldens place its frame there).
     override package func providedSafeAreaInsets(for child: ViewNode) -> EdgeInsets {
-        let bars = self.bars
+        let bars = laidOutBars
         for (index, screen) in screens.enumerated() where screen.nodes.contains(where: { $0 === child }) {
-            guard index < bars.count, let bar = bars[index] else { return EdgeInsets() }
-            return EdgeInsets(top: bar.height, leading: 0, bottom: 0, trailing: 0)
+            var insets = EdgeInsets()
+            if index < bars.count, let bar = bars[index] { insets.top = bar.height }
+            if usesDeviceBars {
+                insets.top = max(0, insets.top - safeAreaOverlap.top)
+                if index == screens.count - 1 {
+                    insets.top += screenBands.top
+                    insets.bottom = screenBands.bottom
+                }
+            }
+            return insets
         }
         return EdgeInsets()
     }
@@ -757,8 +960,13 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         // A search presented since the last update hides the bar: the screens read the bar
         // modes again before they are placed (the list under it drops its top inset).
         settleBarModes(force: false)
-        topScrollView = groups.last?.first?.descendants(where: { $0 is any _Scrollable }).first
+        topScrollView = findTopScrollView()
         var bars = self.bars
+        laidOutBars = bars
+        if usesDeviceBars {
+            layoutDeviceScreens(proposal: proposal)
+            return
+        }
         for pass in 0..<2 {
             // Only the root and the top screen are laid out (screens between them are not:
             // their probes never report in nav/path-change). The frame is the top screen's
@@ -795,7 +1003,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 }
             }
             layoutSearchChrome(chrome, barHeight: (bars.last ?? nil)?.height ?? 0)
-            layoutItemsBar(bars.last ?? nil)
+            layoutChromes(bars)
             layoutTitleBar(bars.last ?? nil)
             placeBottomBar(band: bottomBand, below: chrome?.bottom ?? 0)
             // Placing the content may have scrolled it (a programmatic target) past the large
@@ -803,54 +1011,134 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             guard pass == 0, collapseChanged else { break }
             collapseChanged = false
             bars = self.bars
+            laidOutBars = bars
         }
         // The back button sits at the leading edge of the top screen's bar.
         backButton.isShown = (bars.last ?? nil)?.back ?? false
         if backButton.isShown {
             let inset = PlatformMetrics.navigationBackButtonInset
-            backButton.place(at: CGPoint(x: inset, y: inset + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
+            backButton.place(at: CGPoint(x: inset, y: PlatformMetrics.navigationBackButtonTop + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
         }
+    }
+
+    /// The bar items of the top screen and, during a slide, of the other one.
+    private func layoutChromes(_ bars: [Bar?]) {
+        let screens = self.screens
+        guard let top = screens.last else { return }
+        var live: Set<ObjectIdentifier> = [key(of: top)]
+        layoutChrome(bars.last ?? nil, for: key(of: top))
+        if let slide {
+            let other = slide.lowerKey == key(of: top) ? slide.upperKey : slide.lowerKey
+            let bar = screens.firstIndex { key(of: $0) == other }.flatMap { $0 < bars.count ? bars[$0] : nil } ?? (other == slide.upperKey ? slide.upperBar : nil)
+            live.insert(other)
+            layoutChrome(bar, for: other)
+        }
+        for (key, chrome) in chromes where !live.contains(key) {
+            chrome.unmount()
+            chromes[key] = nil
+        }
+    }
+
+    /// iPhone without a Home button: the top screen (and the one under it while a slide shows
+    /// both) fills the stack; a scroll view runs under the bar and to the window's bottom, its
+    /// content inset, anything else is centred in the part the bars leave.
+    private func layoutDeviceScreens(proposal: ProposedViewSize) {
+        let screens = self.screens
+        let bars = laidOutBars
+        let chrome = searchChrome(over: groups.last ?? [])
+        let bottomBand = mountBottomBar(over: groups.last ?? [])
+        screenBands = (chrome?.top ?? 0, (chrome?.bottom ?? 0) + bottomBand)
+        let size = frame.size
+        var shown = [screens.count - 1]
+        if let slide, let other = screens.firstIndex(where: { [slide.lowerKey, slide.upperKey].contains(key(of: $0)) }), other != screens.count - 1 { shown.insert(other, at: 0) }
+        for index in shown where index >= 0 {
+            let isTop = index == screens.count - 1
+            let above = (bars[index]?.height ?? safeAreaOverlap.top) + (isTop ? screenBands.top : 0)
+            let below = safeAreaOverlap.bottom + (isTop ? screenBands.bottom : 0)
+            for node in screens[index].nodes {
+                if node.extendsIntoSafeArea {
+                    node.safeAreaOverlap = EdgeInsets(top: above, leading: safeAreaOverlap.leading, bottom: below, trailing: safeAreaOverlap.trailing)
+                    node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(size), by: self)
+                } else {
+                    let inner = CGSize(width: size.width, height: max(0, size.height - above - below))
+                    let fit = node.sizeThatFits(ProposedViewSize(inner))
+                    node.place(at: CGPoint(x: (size.width - fit.width) / 2, y: above + (inner.height - fit.height) / 2), anchor: .topLeading, proposal: ProposedViewSize(inner), by: self)
+                }
+            }
+        }
+        if topScrollView == nil || topScrollView?.isMounted == false || (topScrollView?.safeAreaOverlap.top ?? 0) == 0 { topScrollView = findTopScrollView() }
+        layoutSearchChrome(chrome, barHeight: (bars.last ?? nil)?.height ?? 0)
+        layoutChromes(bars)
+        layoutTitleBar(bars.last ?? nil)
+        placeBottomBar(band: bottomBand, below: chrome?.bottom ?? 0)
+        backButton.isShown = (bars.last ?? nil)?.back ?? false
+        if backButton.isShown {
+            backButton.place(at: CGPoint(x: PlatformMetrics.navigationBackButtonInset, y: PlatformMetrics.navigationBackButtonTop + barTopInset), anchor: .topLeading, proposal: .unspecified, by: self)
+        }
+        collapseChanged = false
     }
 
     // MARK: Painting
 
     override package func paintChildren(into list: inout DisplayList, context: PaintContext) {
-        let bars = self.bars
-        guard let (slide, progress) = activeSlide else {
+        let bars = laidOutBars
+        let topKey = screens.last.map { key(of: $0) } ?? ObjectIdentifier(self)
+        guard let (slide, cover) = activeSlide else {
             var top = bars.last ?? nil
             // The title control (`titleBar`) draws the inline title itself.
             if titleBar != nil, top?.titleIsControl == true { top?.title = nil }
-            paintScreen(groups.last ?? [], bar: top, shift: 0, barOpacity: 1, into: &list, context: context)
+            paintScreen(groups.last ?? [], bar: top, shift: 0, barOpacity: 1, scroll: largeTitleScroll, chrome: chromes[topKey], into: &list, context: context)
+            paintItems(of: chromes[topKey], bar: top, opacity: 1, into: &list, context: context)
             for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
             return
         }
         let bounds = absoluteBounds(context)
         let width = bounds.width
         let parallax = PlatformMetrics.navigationPushParallax
-        let lowerBar = slide.push ? (bars.count >= 2 ? bars[bars.count - 2] : nil) : bars.last ?? nil
-        let upperBar = slide.push ? bars.last ?? nil : slide.upperBar
-        // The upper screen's cover of the lower one: the pushed screen arriving, or the popped one still there.
-        let cover = slide.push ? progress : 1 - progress
+        let upperIsTop = slide.upperKey == topKey
+        let index = screens.firstIndex { key(of: $0) == slide.lowerKey }
+        let lowerBar = index.flatMap { $0 < bars.count ? bars[$0] : nil }
+        let upperBar = upperIsTop ? bars.last ?? nil : slide.upperBar
+        let scroll = largeTitleScroll
         list.append(.save)
         list.append(.clipRect(bounds))
-        paintScreen(slide.lower, bar: lowerBar, shift: -width * parallax * cover, barOpacity: 1 - cover, into: &list, context: context)
+        paintScreen(slide.lower, bar: lowerBar, shift: -width * parallax * cover, barOpacity: 1 - cover, scroll: upperIsTop ? slide.otherScroll : scroll, chrome: chromes[slide.lowerKey],
+                    into: &list, context: context)
         if cover > 0 { list.append(.fillRect(bounds, RGBA(r: 0, g: 0, b: 0, a: PlatformMetrics.navigationPushDim * cover))) }
-        paintScreen(slide.upper, bar: upperBar, shift: width * (1 - cover), barOpacity: cover, into: &list, context: context)
+        paintScreen(slide.upper, bar: upperBar, shift: width * (1 - cover), barOpacity: cover, scroll: upperIsTop ? scroll : slide.otherScroll, chrome: chromes[slide.upperKey],
+                    into: &list, context: context)
         list.append(.restore)
+        // The bars' buttons stay where they are and fade into one another (iOS 26).
+        paintItems(of: chromes[slide.lowerKey], bar: lowerBar, opacity: max(0, 1 - 2 * cover), into: &list, context: context)
+        paintItems(of: chromes[slide.upperKey], bar: upperBar, opacity: max(0, 2 * cover - 1), into: &list, context: context)
         for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
     }
 
+    /// A screen's back button and toolbar items at `opacity`.
+    private func paintItems(of chrome: ScreenChrome?, bar: Bar?, opacity: Double, into list: inout DisplayList, context: PaintContext) {
+        guard opacity > 0 else { return }
+        if bar?.back == true {
+            let bounds = absoluteBounds(context)
+            backButton.paintLook(into: &list, at: CGPoint(x: bounds.minX, y: bounds.minY + barTopInset), opacity: opacity, context: context)
+        }
+        for node in chrome?.items?.layoutChildren ?? [] {
+            let start = list.commands.count
+            node.paint(into: &list, context: context.child(at: node.presentedFrame))
+            list.fade(from: start, by: opacity)
+        }
+    }
+
     /// One screen shifted sideways by `shift`: its ground (a grouped list's continues under the
-    /// bar, as on iOS: ios/nav/basic is grey throughout), its nodes, then its bar, which travels
-    /// with the screen and fades to `barOpacity` (iOS cross-fades the bars' contents while they
-    /// slide part of the way; the whole way keeps the two titles apart).
-    private func paintScreen(_ nodes: [ViewNode], bar: Bar?, shift: CGFloat, barOpacity: Double,
+    /// bar, as on iOS: ios/nav/basic is grey throughout), its nodes, then its bar's band and
+    /// title, which travel with the screen and fade to `barOpacity`.
+    private func paintScreen(_ nodes: [ViewNode], bar: Bar?, shift: CGFloat, barOpacity: Double, scroll: CGFloat, chrome: ScreenChrome?,
                              into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         if shift != 0 {
             list.append(.save)
             list.append(.concat(CGAffineTransform(translationX: shift, y: 0)))
         }
+        let start = list.commands.count
         if bar != nil, let top = nodes.first,
            let ground = (top.descendants(where: { $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
             list.append(.fillRect(bounds, ground.resolve(in: environment)))
@@ -860,8 +1148,80 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             list.append(.fillRect(bounds, environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme)))
         }
         for node in nodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
-        if let bar, barOpacity > 0 { paintBar(bar, opacity: barOpacity, into: &list, context: context) }
+        if let bar {
+            if usesDeviceBars {
+                // A `safeAreaBar` under the bar blurs the content up to the window's edge itself.
+                let covered = nodes.contains { !$0.descendants(where: { ($0 as? any _EdgeBar)?.coversTopEdge == true }).isEmpty }
+                paintDeviceBar(bar, opacity: barOpacity, scroll: scroll, ground: list.ground(from: start, over: bounds), coversTopEdge: covered, chrome: chrome, into: &list, context: context)
+            } else if barOpacity > 0 {
+                paintBar(bar, opacity: barOpacity, into: &list, context: context)
+            }
+        }
         if shift != 0 { list.append(.restore) }
+    }
+
+    /// iPhone without a Home button (iPhone 17): the content that went under the bar shows
+    /// blurred through a tint of the screen's own ground, down to a sharp edge at the bar's
+    /// bottom; a large title scrolls away with the content and the inline one takes its place.
+    private func paintDeviceBar(_ bar: Bar, opacity: Double, scroll: CGFloat, ground: RGBA?, coversTopEdge: Bool, chrome: ScreenChrome?, into list: inout DisplayList, context: PaintContext) {
+        let bounds = absoluteBounds(context)
+        let profile = environment.platformProfile
+        let top = bounds.minY + barTopInset
+        let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: barTopInset + PlatformMetrics.navigationBarInlineHeight)
+        let past = bar.large ? scroll - bar.collapse : scroll
+        let background = runtime.toolbarBackground(for: .navigationBar)
+        if let style = background.style {
+            style._fill(Path(band), in: band, eoFill: false, environment: environment, scale: context.scale, into: &list)
+        } else if background.visibility == .visible {
+            list.append(.fillRect(band, ground ?? environment._windowBackground))
+        } else if background.visibility != .hidden, past > 0, !coversTopEdge {
+            _EdgeBand.paint(band, strength: min(1, Double(past) / 8), ground: ground ?? environment._windowBackground, environment: environment, into: &list)
+        }
+        guard opacity > 0 else { return }
+        let ink = (environment.foregroundColor ?? .primary).resolve(in: environment)
+        if bar.large {
+            // Pulled down, the title goes with the content.
+            let gone = min(1, max(0, Double(scroll / max(1, bar.collapse))))
+            let shown = opacity * min(1, max(0, 1.25 * (1 - gone)))
+            if shown > 0 {
+                let start = list.commands.count
+                if let nodes = chrome?.largeTitle?.layoutChildren, !nodes.isEmpty {
+                    for node in nodes { node.paint(into: &list, context: context.child(at: node.presentedFrame.offsetBy(dx: 0, dy: -scroll))) }
+                } else if let title = bar.title {
+                    let font = Font.largeTitle.bold().resolve(profile: profile)
+                    let metrics = profile.systemFontMetrics(for: font)
+                    let line = bar.subtitle == nil ? PlatformMetrics.navigationLargeTitleTop : PlatformMetrics.navigationLargeTitleTopWithSubtitle
+                    let x = bounds.minX + PlatformMetrics.navigationTitleInset
+                    list.append(.drawText(title, DisplayFont(font), origin: CGPoint(x: x, y: top + line + metrics.baseline - scroll), ink))
+                    if let subtitle = bar.subtitle {
+                        let subFont = Font.subheadline.resolve(profile: profile)
+                        list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: x, y: top + line + metrics.lineHeight + PlatformMetrics.navigationLargeTitleSubtitleGap + profile.systemFontMetrics(for: subFont).baseline - scroll),
+                                              Color.secondary.resolve(in: environment)))
+                    }
+                }
+                list.fade(from: start, by: shown)
+            }
+        }
+        // The inline title: over a large one, once that is under the bar.
+        let inline = bar.large ? min(1, max(0, Double(scroll - bar.collapse + 14) / 14)) : 1
+        guard inline > 0, let title = bar.title, !(titleBar != nil && bar.titleIsControl) else { return }
+        let centre = top + PlatformMetrics.navigationBarItemHeight / 2
+        let color = ink.multiplyingAlpha(by: opacity * inline)
+        if let subtitle = bar.subtitle, !bar.large {
+            // The title and its subtitle share the bar's height (15 and 12 pt).
+            let font = Font.subheadline.weight(.semibold).resolve(profile: profile), subFont = Font.caption.resolve(profile: profile)
+            let metrics = profile.systemFontMetrics(for: font), subMetrics = profile.systemFontMetrics(for: subFont)
+            let first = centre - (metrics.lineHeight + subMetrics.lineHeight) / 2
+            let width = runtime.layoutText(title, font: font, width: nil).size.width, subWidth = runtime.layoutText(subtitle, font: subFont, width: nil).size.width
+            list.append(.drawText(title, DisplayFont(font), origin: CGPoint(x: bounds.midX - width / 2, y: first + metrics.baseline), color))
+            list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: bounds.midX - subWidth / 2, y: first + metrics.lineHeight + subMetrics.baseline),
+                                  Color.secondary.resolve(in: environment).multiplyingAlpha(by: opacity)))
+        } else {
+            let font = Font.headline.resolve(profile: profile)
+            let metrics = profile.systemFontMetrics(for: font)
+            let width = runtime.layoutText(title, font: font, width: nil).size.width
+            list.append(.drawText(title, DisplayFont(font), origin: CGPoint(x: bounds.midX - width / 2, y: centre - metrics.lineHeight / 2 + metrics.baseline), color))
+        }
     }
 
     /// The bar's title and back button at `opacity` (multiplied into the colours: an opacity
@@ -873,16 +1233,6 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// is none.
     private func paintGlass(strength: Double, into list: inout DisplayList, bounds: CGRect) {
         guard strength > 0 else { return }
-        let top = runtime.safeAreaInsets.top
-        if top > 0 {
-            // Écran à encoche : le contenu s'efface dans le fond, de l'heure jusqu'à la barre.
-            let zone = CGRect(x: bounds.minX, y: bounds.minY - top, width: bounds.width, height: top + PlatformMetrics.navigationGlassHeight)
-            let stops = [(0.0, 1.0), (0.6, 0.94), (0.8, 0.7), (1.0, 0.0)].map {
-                DisplayGradient.Stop(location: $0.0, color: environment._windowBackground.multiplyingAlpha(by: $0.1 * strength))
-            }
-            list.append(.fillGradient(Path(zone), DisplayGradient(kind: .linear(start: zone.origin, end: CGPoint(x: zone.minX, y: zone.maxY)), stops: stops)))
-            return
-        }
         let zone = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: PlatformMetrics.navigationGlassHeight)
         let ink = environment._isDark ? RGBA(r: 255, g: 255, b: 255) : RGBA(r: 0, g: 0, b: 0)
         let stops = [(0.0, 37.0), (0.25, 34.0), (0.5, 24.0), (0.75, 9.0), (1.0, 1.0)].map {
@@ -913,16 +1263,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             if bar.showsLargeTitle {
                 // The large title scrolls up with the content until it is under the inline zone
                 // (the bar collapses once it is gone).
-                let font = Font.system(.largeTitle, design: .rounded, weight: .black).resolve(profile: profile) // Provisoire : devrait venir du `ToolbarItem(placement: .largeTitle)` de l’app
+                let font = Font.largeTitle.bold().resolve(profile: profile)
                 let metrics = profile.systemFontMetrics(for: font)
                 let scroll = largeTitleScroll
                 let origin = CGPoint(x: bounds.minX + PlatformMetrics.navigationTitleInset, y: bounds.minY + PlatformMetrics.navigationLargeTitleTop + metrics.baseline - scroll)
-                if let subtitle = bar.subtitle {
-                    let subFont = Font.system(.subheadline, design: .rounded, weight: .medium).resolve(profile: profile)
-                    let fade = 1 - min(1, scroll / PlatformMetrics.navigationLargeTitleCollapse)
-                    list.append(.drawText(subtitle, DisplayFont(subFont), origin: CGPoint(x: origin.x, y: origin.y + 25),
-                                          (environment._tint ?? .accentColor).resolve(in: environment).multiplyingAlpha(by: opacity * fade)))
-                }
                 if scroll > 0, profile.isIOS {
                     // iOS 26 (ios/nav/scroll `row1`): the title fades as it travels under the bar's
                     // glass, the window colour thinning to nothing over the inline zone; it is
@@ -943,7 +1287,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 let font = Font.headline.resolve(profile: profile)
                 let metrics = profile.systemFontMetrics(for: font)
                 let width = runtime.layoutText(title, font: font, width: nil).size.width
-                if let subtitle = bar.subtitle, !profile.isIOS {
+                if let subtitle = bar.subtitle {
                     // `navigationSubtitle` (unmeasured): the title and a footnote subtitle in the
                     // secondary colour stack as one block, centred where the title alone sits.
                     let subFont = Font.footnote.resolve(profile: profile)
@@ -959,19 +1303,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
                 }
             }
         }
-        if bar.back { backButton.paintLook(into: &list, at: bounds.origin, opacity: opacity, context: context) }
     }
 
     override package var paintedChildren: [ViewNode] {
         var children: [ViewNode] = groups.last ?? []
         if backButton.isShown { children.append(backButton) }
+        children += largeTitleNodes
         children += itemsBarNodes
         children += titleBarNodes
         children += shownBottomBarNodes
         children += searchChromeNodes
         return children
     }
-    override package var structuralChildren: [ViewNode] { [root as ViewNode] + entries.compactMap(\.node) + [scopeBar, searchBar, itemsBar, titleBar, bottomItemsBar].compactMap { $0 } }
+    override package var structuralChildren: [ViewNode] { [root as ViewNode] + entries.compactMap(\.node) + [scopeBar, searchBar, titleBar, bottomItemsBar].compactMap { $0 } + chromes.values.flatMap { [$0.largeTitle, $0.items].compactMap { $0 } } }
 
     /// Preferences come from the root and the top screen when the top is a pushed view
     /// (nav/path-change `present`: a value screen under a presented one reports no probe); the
@@ -986,7 +1330,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             }
         }
         // The bar's items (iOS) report too: ios/sheet/nav probes a button in the bar.
-        if let itemsBar { sources.append(itemsBar) }
+        if let items = topChrome?.items { sources.append(items) }
         if let bottomItemsBar { sources.append(bottomItemsBar) }
         var result: K.Value?
         for child in sources {
@@ -1007,8 +1351,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         entries.removeAll()
         searchBar?.unmount()
         searchBar = nil
-        itemsBar?.unmount()
-        itemsBar = nil
+        for chrome in chromes.values { chrome.unmount() }
+        chromes.removeAll()
         titleBar?.unmount()
         titleBar = nil
         bottomItemsBar?.unmount()
@@ -1043,35 +1387,41 @@ package final class NavigationBackButtonNode: LeafNode<_NavigationBackButton>, _
 
     package func pressBegan() {
         isPressed = true
-        runtime.setNeedsDisplay()
+        runtime.requestRepaint()
     }
 
     package func pressEnded(inside: Bool) {
         isPressed = false
-        runtime.setNeedsDisplay()
+        runtime.requestRepaint()
         if inside { (parent as? NavigationStackNode)?.pop() }
     }
 
     package var semantics: SemanticsNode {
-        SemanticsNode(role: .button, label: "Back", frame: frameInRoot, identifier: identifier)
+        SemanticsNode(role: .button, label: _SystemStrings.back(environment.locale), frame: frameInRoot, identifier: identifier)
     }
 
-    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). The chevron is
-    /// the accent colour, as on iOS: Catalyst's inactive window draws it grey (Docs/elements/iOS.md).
+    /// The circle and chevron at the bar whose origin is `barOrigin` (absolute). The chevron
+    /// is the label's colour, as iOS 26 draws it whatever the tint (Docs/elements/iOS.md).
     package func paintLook(into list: inout DisplayList, at barOrigin: CGPoint, opacity: Double = 1, context: PaintContext) {
         let inset = PlatformMetrics.navigationBackButtonInset
         let diameter = PlatformMetrics.navigationBackButtonDiameter
-        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + inset, y: barOrigin.y - context.origin.y + inset, width: diameter, height: diameter))
-        let fill = environment.colorScheme == .dark ? PlatformMetrics.navigationBackFillDark : PlatformMetrics.navigationBackFill
+        let circle = context.absoluteRect(CGRect(x: barOrigin.x - context.origin.x + inset, y: barOrigin.y - context.origin.y + PlatformMetrics.navigationBackButtonTop, width: diameter, height: diameter))
+        let start = list.commands.count
+        let device = environment.platformProfile.metrics.barsUseDeviceSafeArea
+        if device { _GlassPainter.paint(Path(roundedRect: circle, cornerRadius: diameter / 2, style: .circular), in: circle, radius: diameter / 2, environment: environment, into: &list) }
+        let shown = opacity
+        defer { if device { list.fade(from: start, by: shown * (isPressed ? 0.6 : 1)) } }
+        let opacity = device ? 1 : opacity
+        let fill = device ? RGBA(red: 0, green: 0, blue: 0, alpha: 0) : environment.colorScheme == .dark ? PlatformMetrics.navigationBackFillDark : PlatformMetrics.navigationBackFill
         list.append(.fillRRect(circle, cornerRadius: diameter / 2, fill.multiplyingAlpha(by: opacity)))
-        if isPressed { list.append(.fillRRect(circle, cornerRadius: diameter / 2, environment._ink(PlatformMetrics.navigationBackPressedAlpha * opacity))) }
+        if isPressed, !device { list.append(.fillRRect(circle, cornerRadius: diameter / 2, environment._ink(PlatformMetrics.navigationBackPressedAlpha * opacity))) }
         let size = PlatformMetrics.navigationBackChevronSize
         let centre = CGPoint(x: circle.midX + PlatformMetrics.navigationBackChevronOffset.x, y: circle.midY + PlatformMetrics.navigationBackChevronOffset.y)
         var chevron = Path()
         chevron.move(to: CGPoint(x: centre.x + size.width / 2, y: centre.y - size.height / 2))
         chevron.addLine(to: CGPoint(x: centre.x - size.width / 2, y: centre.y))
         chevron.addLine(to: CGPoint(x: centre.x + size.width / 2, y: centre.y + size.height / 2))
-        let tint = (environment.isEnabled ? Color.accentColor.resolve(in: environment) : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
+        let tint = (environment.isEnabled ? Color.primary.resolve(in: environment) : environment._ink(PlatformMetrics.disabledLabelOpacity)).multiplyingAlpha(by: opacity)
         list.append(.strokePath(chevron, style: StrokeStyle(lineWidth: PlatformMetrics.navigationBackChevronStroke, lineCap: .round, lineJoin: .round), tint))
     }
 }
@@ -1190,6 +1540,17 @@ package final class NavigationTitleNode<Content: View>: UnaryLayoutModifierNode<
 }
 
 extension Runtime {
+    /// The stack whose top screen a finger at `point` can swipe away: the innermost one there.
+    package func swipeBackStack(at point: CGPoint) -> NavigationStackNode? {
+        guard animatesMotion else { return nil }
+        let (roots, _) = touchedRoots(at: point)
+        for root in roots.reversed() {
+            let stacks = root.descendants(where: { $0 is NavigationStackNode }).compactMap { $0 as? NavigationStackNode }
+            if let stack = stacks.last(where: { $0.canSwipeBack && windowFrame(of: $0).contains(point) }) { return stack }
+        }
+        return nil
+    }
+
     /// Pops the innermost navigation stack that has something pushed (a host's back button or
     /// key). Returns false when nothing was popped.
     @discardableResult

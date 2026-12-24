@@ -134,7 +134,11 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
         super.unmount()
     }
 
-    private var spacing: CGFloat { modifier.spacing ?? 8 }
+    /// The gap between the inset view and the content; an inset without a view takes nothing.
+    private var spacing: CGFloat {
+        guard let node = insets.values.first ?? (isMakingInset ? nil : insetNode(for: targets.first ?? self)), !node.layoutChildren.isEmpty else { return 0 }
+        return modifier.spacing ?? (modifier.isBar && environment.platformProfile.metrics.barsUseDeviceSafeArea ? 0 : 8)
+    }
     private var isVertical: Bool { modifier.edge == .top || modifier.edge == .bottom }
 
     /// The inset view's proposal: the cross length, nothing along the edge's axis.
@@ -194,7 +198,52 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
         super.paintedChildren(of: target) + (isMakingInset ? [] : insetNode(for: target).layoutChildren)
     }
 
+    // MARK: The bar's edge effect (iPhone, iOS 27)
+
+    /// The band between the window's edge and the content, in this node's space; nil when the
+    /// inset is not a bar over content that reaches the edge.
+    private var edgeBand: CGRect? {
+        guard modifier.isBar, isVertical, environment.platformProfile.metrics.barsUseDeviceSafeArea, extendsIntoSafeArea, let target = targets.first else { return nil }
+        let length = insetLength(for: ProposedViewSize(frame.size))
+        guard length > 0 else { return nil }
+        if modifier.edge == .top { return CGRect(x: 0, y: 0, width: frame.width, height: target.safeAreaOverlap.top - spacing) }
+        return CGRect(x: 0, y: frame.height - target.safeAreaOverlap.bottom, width: frame.width, height: target.safeAreaOverlap.bottom)
+    }
+
+    /// Whether the bar paints the edge down from the window's top itself (a navigation bar above
+    /// it leaves the band to it).
+    package var coversTopEdge: Bool { modifier.edge == .top && edgeBand != nil }
+
+    override package func paintChildren(into list: inout DisplayList, context: PaintContext) {
+        guard let band = edgeBand, let target = targets.first else { super.paintChildren(into: &list, context: context); return }
+        let start = list.commands.count
+        target.paint(into: &list, context: context.child(at: target.presentedFrame))
+        let scroll = target.descendants(where: { ($0 as? any _Scrollable)?.scrolls(.vertical) == true }).last as? any _Scrollable
+        let hidden = scroll.map { modifier.edge == .top ? $0.contentOffset.y - $0.stretched.height : $0.contentBelow + $0.stretched.height } ?? 0
+        if hidden > 0 {
+            _EdgeBand.paint(context.absoluteRect(band), strength: min(1, Double(hidden) / 8), ground: list.ground(from: start, over: context.absoluteRect(band)) ?? environment._windowBackground,
+                            environment: environment, into: &list)
+        }
+        for child in paintedChildren where child !== target { child.paint(into: &list, context: context.child(at: child.presentedFrame)) }
+    }
+
     override package var nodeDescription: String { "SafeAreaInset" }
+}
+
+/// A bar over the content (`safeAreaBar`).
+@MainActor
+package protocol _EdgeBar: AnyObject { var coversTopEdge: Bool { get } }
+extension SafeAreaInsetNode: _EdgeBar {}
+
+/// The band of a bar over content that scrolled under it: a blur and a tint of the screen's
+/// ground (62 % measured over a dark card), with a sharp edge.
+@MainActor
+package enum _EdgeBand {
+    package static func paint(_ band: CGRect, strength: Double, ground: RGBA, environment: EnvironmentValues, into list: inout DisplayList) {
+        let opaque = environment.accessibilityReduceTransparency
+        if !opaque { list.append(.backdropBlur(Path(band), bounds: band, radius: PlatformMetrics.navigationEdgeBlur * strength)) }
+        list.append(.fillRect(band, ground.multiplyingAlpha(by: (opaque ? 0.95 : PlatformMetrics.navigationEdgeTint) * strength)))
+    }
 }
 
 /// `safeAreaPadding`: fixed insets, no view.

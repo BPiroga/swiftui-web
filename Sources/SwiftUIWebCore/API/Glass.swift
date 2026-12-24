@@ -164,3 +164,24 @@ extension PrimitiveButtonStyle where Self == GlassProminentButtonStyle {
     /// A button style that draws the button on prominent glass.
     public static var glassProminent: GlassProminentButtonStyle { GlassProminentButtonStyle() }
 }
+
+/// Liquid Glass as the system's own bars, bar buttons and search fields wear it on an iPhone:
+/// the content beneath blurred under a thin tint, a hairline around the shape, a soft shadow.
+@MainActor
+package enum _GlassPainter {
+    package static func paint(_ shape: Path, in rect: CGRect, radius: CGFloat, environment: EnvironmentValues, into list: inout DisplayList) {
+        let dark = environment.colorScheme == .dark
+        if !dark {
+            for (spread, alpha) in [(2.0, 0.012), (8.0, 0.012), (16.0, 0.01), (26.0, 0.006)] {
+                list.append(.fillRRect(rect.insetBy(dx: -spread / 2, dy: -spread / 2).offsetBy(dx: 0, dy: spread / 3), cornerRadius: radius + spread / 2, RGBA(red: 0, green: 0, blue: 0, alpha: alpha)))
+            }
+        }
+        if environment.accessibilityReduceTransparency {
+            list.append(.fillPath(shape, dark ? RGBA(r: 28, g: 38, b: 46) : RGBA(r: 252, g: 252, b: 252), eoFill: false))
+        } else {
+            list.append(.backdropBlur(shape, bounds: rect, radius: 6))
+            list.append(.fillPath(shape, dark ? RGBA(red: 0.55, green: 0.66, blue: 0.72, alpha: 0.2) : RGBA(red: 0.99, green: 0.99, blue: 0.99, alpha: 0.72), eoFill: false))
+        }
+        list.append(.strokePath(shape, style: StrokeStyle(lineWidth: 0.5), dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.18) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.16)))
+    }
+}

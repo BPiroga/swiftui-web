@@ -278,6 +278,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var sheetMediumHeightFraction: CGFloat = 0.5          // iOS 351/667: the medium detent's height over the window's
     package var sheetMediumSideInset: CGFloat = 0                 // iOS 6: the medium card floats in from the sides
     package var sheetMediumBottomInset: CGFloat = 0               // iOS 6: and from the bottom
+    /// iPhone without a Home button (iPhone 17, iOS 26): a card resting below the window's top is
+    /// the full-width sheet drawn smaller, so its content is laid out at the window's width and
+    /// scaled to the card's (386/402).
+    package var sheetScalesFloatingContent = false
+    package var sheetFloatingBottomRadius: CGFloat = 0            // the floating card's bottom corners, following the screen's (0: like the top ones)
+    package var sheetOpenResponse = 0.42                          // iPhone 17: the card is still after 470 ms
+    package var sheetCloseResponse = 0.46                         // 530 to 700 ms
+    package var coverOpenResponse = 0.45                          // 500 to 530 ms
+    package var coverCloseResponse = 0.34                         // 370 ms
     package var sheetGrabberSize: CGSize = CGSize(width: 36, height: 5)
     package var sheetGrabberTop: CGFloat = 5
     package var sheetGrabberAlpha = 0.25                          // iOS: (180) over the card's 239
@@ -329,6 +338,8 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabBarInnerPadding: CGFloat = 5.625               // the slots share the capsule's width less this at each end
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
+    package var tabStep: CGFloat = 0                              // between two tabs' centres; 0 shares the capsule's width out
+    package var tabIconCentre: CGFloat = 0                        // the symbol's middle below the pill's top; 0 places its top at `tabIconTop`
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)
     package var tabIconTop: CGFloat = 7.5                         // from the pill's top
@@ -843,6 +854,15 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     // top, under the large title at 122; 99 and 116.5 at the window's top).
     package var sheetNavigationBarTopInset: CGFloat = 0
     package var navigationBackButtonInset: CGFloat = 10
+    package var navigationBackButtonTop: CGFloat = 10
+    /// iPhone without a Home button: stacks, tab views and sheets reach the window's edges and
+    /// their bars sit in the device's safe area (iPhone 17, iOS 26).
+    package var barsUseDeviceSafeArea = false
+    package var navigationLargeTitleSubtitleGap: CGFloat = 6
+    package var navigationLargeTitleTopWithSubtitle: CGFloat = 40             // iPhone 17: the title's line under a `largeSubtitle`'s
+    package var navigationEdgeBlur: CGFloat = 8                               // the content blurred under a bar
+    package var navigationEdgeTint = 0.62                                     // and tinted with the screen's ground
+    package var navigationLargeTitleBottom: CGFloat = 8                       // under the subtitle's line
     package var navigationBackButtonDiameter: CGFloat = 44
     package var navigationBackFill = RGBA(r: 246, g: 246, b: 246, a: 0.66)    // white → 249.5, the grey ground → 243
     package var navigationBackFillDark = RGBA(r: 70, g: 70, b: 70, a: 0.66)   // unmeasured

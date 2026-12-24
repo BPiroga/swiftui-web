@@ -70,6 +70,20 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
     package private(set) var tabs: [Tab] = []
     package private(set) var bar: CGRect = .zero
     private var selectedIndex: Int?
+    /// The selected tab's pill on its way to another tab.
+    private var pill: MotionSpring?
+    private var pillClock: Double?
+
+    /// An iPhone whose bars sit in the device's safe area: the tab view reaches the window's
+    /// edges and its content runs under the floating bar.
+    private var usesDeviceBars: Bool { environment.platformProfile.metrics.barsUseDeviceSafeArea }
+    override package var extendsIntoSafeArea: Bool { usesDeviceBars }
+    /// What the bar takes from the window's bottom, for the content's safe area.
+    private var bottomInset: CGFloat { max(PlatformMetrics.tabBarContentBottomInset, safeAreaOverlap.bottom) }
+    override package func providedSafeAreaInsets(for child: ViewNode) -> EdgeInsets {
+        guard usesDeviceBars, tabs.contains(where: { $0.node === child }) else { return super.providedSafeAreaInsets(for: child) }
+        return EdgeInsets(top: 0, leading: 0, bottom: bottomInset - safeAreaOverlap.bottom, trailing: 0)
+    }
 
     package init(_ context: _NodeContext<_TabViewPrimitive>) {
         nextTabIdentifier += 1
@@ -114,8 +128,10 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             if bottomBar {
                 // The selected tab takes `tint(_:)` when set, as UIKit's tab bar takes tintColor.
                 let tint: Color = selected ? (environment._tint ?? .accentColor) : .primary
-                text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: .medium)).foregroundStyle(tint))
-                let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize)).foregroundStyle(tint))
+                text = AnyView(Text(result[index].title).font(.system(size: PlatformMetrics.tabLabelSize, weight: usesDeviceBars ? .semibold : .medium)).foregroundStyle(tint))
+                // iOS draws a tab's symbol filled where it has a filled variant.
+                let icon = AnyView(Image(systemName: result[index].symbol ?? "").font(.system(size: PlatformMetrics.tabIconSize, weight: usesDeviceBars ? .medium : .regular))
+                    .symbolVariant(usesDeviceBars ? .fill : .none).foregroundStyle(tint))
                 if index < icons.count {
                     icons[index].update(view: icon, environment: environment, force: false)
                 } else {
@@ -150,13 +166,19 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
     private func planBottomBar(size: CGSize) -> (tabs: [Tab], bar: CGRect, selected: Int?) {
         var tabs = collectTabs()
         let selected = tabs.firstIndex { view.selection.isSelected($0.tag) } ?? (tabs.isEmpty ? nil : 0)
-        let inset = PlatformMetrics.tabBarCapsuleSideInset
+        var inset = PlatformMetrics.tabBarCapsuleSideInset
+        let pill = PlatformMetrics.tabPillSize
+        let count = CGFloat(tabs.count)
+        if PlatformMetrics.tabStep > 0, count > 0 {
+            inset = max(inset, (size.width - pill.width - (count - 1) * PlatformMetrics.tabStep) / 2 - PlatformMetrics.tabBarInnerPadding)
+        }
         let bar = CGRect(x: inset, y: size.height - PlatformMetrics.tabBarCapsuleBottomInset - PlatformMetrics.tabBarCapsuleHeight,
                          width: max(0, size.width - 2 * inset), height: PlatformMetrics.tabBarCapsuleHeight)
         let slot = tabs.isEmpty ? 0 : (bar.width - 2 * PlatformMetrics.tabBarInnerPadding) / CGFloat(tabs.count)
-        let pill = PlatformMetrics.tabPillSize
+        let step = count > 1 ? (bar.width - 2 * PlatformMetrics.tabBarInnerPadding - pill.width) / (count - 1) : 0
         for index in tabs.indices {
-            let centre = bar.minX + PlatformMetrics.tabBarInnerPadding + slot * (CGFloat(index) + 0.5)
+            let centre = PlatformMetrics.tabStep > 0 ? bar.minX + PlatformMetrics.tabBarInnerPadding + pill.width / 2 + step * CGFloat(index)
+                : bar.minX + PlatformMetrics.tabBarInnerPadding + slot * (CGFloat(index) + 0.5)
             tabs[index].segment = CGRect(x: centre - pill.width / 2, y: bar.minY + PlatformMetrics.tabPillTop, width: pill.width, height: pill.height)
         }
         return (tabs, bar, selected)
@@ -229,14 +251,16 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
     /// centred in the slot; the content fills the area above the bar's region.
     private func layoutBottomBar() {
         let plan = planBottomBar(size: frame.size)
+        let old = selectedIndex
         tabs = plan.tabs
         bar = plan.bar
+        movePill(from: old, to: plan.selected)
         selectedIndex = plan.selected
         for (index, tab) in tabs.enumerated() {
             let pill = tab.segment
             if let icon = tab.icon {
                 let size = icon.sizeThatFits(.unspecified)
-                icon.place(at: CGPoint(x: pill.midX - size.width / 2, y: pill.minY + PlatformMetrics.tabIconTop), anchor: .topLeading,
+                icon.place(at: CGPoint(x: pill.midX - size.width / 2, y: pill.minY + (PlatformMetrics.tabIconCentre > 0 ? PlatformMetrics.tabIconCentre - size.height / 2 : PlatformMetrics.tabIconTop)), anchor: .topLeading,
                            proposal: ProposedViewSize(size), by: self)
             }
             if let shown = tab.shown {
@@ -252,7 +276,16 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
                 badge.place(at: CGPoint(x: capsule.midX - size.width / 2, y: capsule.midY - size.height / 2), anchor: .topLeading,
                             proposal: ProposedViewSize(size), by: self)
             }
-            if index == plan.selected {
+            if index == plan.selected, usesDeviceBars {
+                let insets = EdgeInsets(top: safeAreaOverlap.top, leading: safeAreaOverlap.leading, bottom: bottomInset, trailing: safeAreaOverlap.trailing)
+                if tab.node.extendsIntoSafeArea {
+                    tab.node.safeAreaOverlap = insets
+                    tab.node.place(at: .zero, anchor: .topLeading, proposal: ProposedViewSize(frame.size), by: self)
+                } else {
+                    let area = CGRect(x: insets.leading, y: insets.top, width: max(0, frame.width - insets.leading - insets.trailing), height: max(0, frame.height - insets.top - insets.bottom))
+                    tab.node.place(at: CGPoint(x: area.midX, y: area.midY), anchor: .center, proposal: ProposedViewSize(area.size), by: self)
+                }
+            } else if index == plan.selected {
                 let area = CGRect(x: 0, y: 0, width: frame.width, height: max(0, frame.height - PlatformMetrics.tabBarContentBottomInset))
                 let contentSize = tab.node.sizeThatFits(ProposedViewSize(area.size))
                 tab.node.place(at: CGPoint(x: area.midX - contentSize.width / 2, y: area.midY - contentSize.height / 2), anchor: .topLeading,
@@ -281,6 +314,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         for node in titles { node.unmount() }
         for node in icons { node.unmount() }
         for node in badges { node.unmount() }
+        stopPill()
         super.unmount()
     }
 
@@ -326,6 +360,7 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
         let barRect = context.absoluteRect(bar)
         let radius = bar.height / 2
+        if usesDeviceBars { paintDeviceBar(barRect, into: &list, context: context); return }
         // The shadow: a few rings below the capsule, fading out over 20 pt (approximate: the real one is blurred).
         for (spread, alpha) in [(2.0, 0.035), (6.0, 0.025), (11.0, 0.018), (17.0, 0.012)] {
             list.append(.fillRRect(barRect.insetBy(dx: -spread / 2, dy: -spread / 2).offsetBy(dx: 0, dy: spread / 2), cornerRadius: radius + spread / 2, black(alpha)))
@@ -355,13 +390,79 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
         }
     }
 
+    /// iPhone: the capsule of glass over the content that runs under it, a hairline around it,
+    /// the pill where its spring is, then the symbols and labels.
+    private func paintDeviceBar(_ barRect: CGRect, into list: inout DisplayList, context: PaintContext) {
+        let radius = barRect.height / 2
+        let shape = Path(roundedRect: barRect, cornerRadius: radius, style: .circular)
+        let background = runtime.toolbarBackground(for: .tabBar)
+        if let style = background.style {
+            style._fill(shape, in: barRect, eoFill: false, environment: environment, scale: context.scale, into: &list)
+        } else if background.visibility != .hidden {
+            _GlassPainter.paint(shape, in: barRect, radius: radius, environment: environment, into: &list)
+        }
+        if let selectedIndex, selectedIndex < tabs.count {
+            var segment = tabs[selectedIndex].segment
+            if let pill { segment.origin.x = pill.value }
+            let rect = context.absoluteRect(segment)
+            list.append(.fillRRect(rect, cornerRadius: rect.height / 2, environment.colorScheme == .dark ? RGBA(red: 0, green: 0, blue: 0, alpha: 0.28) : black(PlatformMetrics.tabPillAlpha)))
+        }
+        for tab in tabs {
+            if let icon = tab.icon { icon.paint(into: &list, context: context.child(at: icon.presentedFrame)) }
+            if let shown = tab.shown { shown.paint(into: &list, context: context.child(at: shown.presentedFrame)) }
+            if let badge = tab.badgeLabel, let icon = tab.icon {
+                let capsule = context.absoluteRect(badgeCapsule(for: badge.frame.size, icon: icon.frame))
+                list.append(.fillRRect(capsule, cornerRadius: capsule.height / 2, PlatformMetrics.tabBadgeFill))
+                badge.paint(into: &list, context: context.child(at: badge.presentedFrame))
+            }
+        }
+    }
+
+    /// Sends the pill from the old tab to the new one; a tap on a third tab turns it on its way.
+    private func movePill(from old: Int?, to new: Int?) {
+        guard usesDeviceBars, runtime.animatesMotion, !runtime.hostReducesMotion, let old, let new, old != new, tabs.indices.contains(old), tabs.indices.contains(new) else { return }
+        let start = pill ?? MotionSpring(value: tabs[old].segment.minX, target: 0, response: 0.32)
+        if pill == nil {
+            pillClock = nil
+            runtime.paintAnimations += 1
+            runtime.subscribeFrames(self)
+        }
+        pill = MotionSpring(value: start.value, velocity: start.velocity, target: tabs[new].segment.minX, response: 0.32)
+    }
+
+    private func stopPill() {
+        guard pill != nil else { return }
+        pill = nil
+        runtime.paintAnimations -= 1
+        runtime.unsubscribeFrames(self)
+    }
+
+    package func frameDidAdvance() {
+        guard var spring = pill else { return }
+        let now = runtime.animationClock
+        spring.advance(by: pillClock.map { now - $0 } ?? 1.0 / 60)
+        pillClock = now
+        pill = spring
+        if spring.isSettled { stopPill() }
+        runtime.requestRepaint()
+    }
+
     // MARK: Interaction
+
+    /// The floating bar is over the content: a press there is its own.
+    package func capturesPress(at point: CGPoint) -> Bool { bottomBar && usesDeviceBars && bar.contains(point) }
+    override package func capturesHit(at point: CGPoint) -> Bool { capturesPress(at: point) || super.capturesHit(at: point) }
 
     package func pressBegan() {}
     package func pressEnded(inside: Bool) {}
 
     package func pressEnded(inside: Bool, at point: CGPoint) {
-        guard inside, enabled, let tab = tabs.first(where: { $0.segment.contains(point) }), tab.isEnabled else { return }
+        guard inside, enabled else { return }
+        // On a device the pills overlap: the nearest one answers, anywhere in the bar.
+        let hit = usesDeviceBars && bottomBar
+            ? (bar.contains(point) ? tabs.min { abs($0.segment.midX - point.x) < abs($1.segment.midX - point.x) } : nil)
+            : tabs.first { $0.segment.contains(point) }
+        guard let tab = hit, tab.isEnabled else { return }
         view.selection.select(tab.tag)
         runtime.setNeedsDisplay()
     }
@@ -392,6 +493,8 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
     }
     package var exposesChildren: Bool { true }
 }
+
+extension TabViewNode: _FrameSubscriber {}
 
 /// A node that titles a tab (the `tabItem` modifier node).
 @MainActor

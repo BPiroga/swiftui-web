@@ -82,7 +82,8 @@ import SwiftUIWebCore
         #expect(try cardTop([.medium, .height(200)]) == 667 - 200)
         #expect(try cardTop([.medium]) == 667 - (667 * 351.0 / 667).rounded())
         #expect(try cardTop([.fraction(0.5)]) == 667 - (646 * 0.5).rounded())
-        #expect(try cardTop([.medium, .large]) == 21)
+        // The smallest wins even with `.large` in the set: the card opens at medium and grows.
+        #expect(try cardTop([.medium, .large]) == 667 - (667 * 351.0 / 667).rounded())
     }
 }
 #endif

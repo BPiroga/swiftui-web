@@ -209,8 +209,7 @@ extension Runtime {
     }
 
     private func local(_ point: CGPoint, in node: ViewNode) -> CGPoint {
-        let origin = node.frameInRoot.origin
-        return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+        layoutPoint(point, in: node)
     }
 
     /// Pointer released at `point`. Activates the pressed node if the pointer is still over it
@@ -251,9 +250,11 @@ extension Runtime {
     /// `simultaneousGesture` nodes above it.
     private func pinchTargets(at point: CGPoint) -> [ViewNode & _PinchTarget] {
         let accepts: (ViewNode) -> Bool = { ($0 as? _PinchTarget)?.acceptsPinch == true }
-        var roots: [ViewNode] = root.layoutChildren
-        for presentation in presentations { roots += presentation.semanticsRoots }
+        var roots: [ViewNode] = []
         var deepest: ViewNode?
+        let touched = touchedRoots(at: point)
+        roots = touched.roots
+        let point = touched.point
         for node in roots.reversed() {
             let shift = node.hitTestOffset
             let local = CGPoint(x: point.x - node.frame.minX - shift.x, y: point.y - node.frame.minY - shift.y)
@@ -319,24 +320,45 @@ extension Runtime {
                 var element = entry.element
                 var frame = entry.node.frameInRoot
                 if let relative = entry.relativeFrame { frame = relative.offsetBy(dx: frame.minX, dy: frame.minY) }
-                if var input = element.textInput {
-                    input.textRect = input.textRect.offsetBy(dx: frame.minX - element.frame.minX, dy: frame.minY - element.frame.minY)
-                    element.textInput = input
-                }
-                element.frame = frame
+                if let presentation = entry.presentation { frame = presentation.windowRect(frame) }
+                element = Self.moved(element, to: frame)
                 return element
             }
         }
         var entries: [SemanticsEntry] = []
-        for node in toolbar?.layoutChildren ?? [] { collectSemantics(node, attributes: nil, into: &entries) }
-        for node in root.layoutChildren { collectSemantics(node, attributes: nil, into: &entries) }
-        for presentation in presentations {
+        // Under a modal presentation (iOS) the window is out of reach, for assistive technology too.
+        let covering = presentations.last { $0.isModal && $0.environment.platformProfile.isIOS }
+        if covering == nil {
+            for node in toolbar?.layoutChildren ?? [] { collectSemantics(node, attributes: nil, into: &entries) }
+            for node in root.layoutChildren { collectSemantics(node, attributes: nil, into: &entries) }
+        }
+        for presentation in presentations where covering.map({ presentation.order >= $0.order }) ?? true {
+            let start = entries.count
             for node in presentation.semanticsRoots { collectSemantics(node, attributes: nil, into: &entries) }
+            guard presentation.isCard else { continue }
+            for index in start..<entries.count {
+                entries[index].presentation = presentation
+                entries[index].element = Self.moved(entries[index].element, to: presentation.windowRect(entries[index].element.frame))
+            }
         }
         resolveRotors(in: &entries)
         semanticsCache = entries
         semanticsCacheLayout = fullLayoutCount
         return entries.map(\.element)
+    }
+
+    /// An element shown at another place: its text input's rectangle goes with it.
+    private static func moved(_ element: SemanticsNode, to frame: CGRect) -> SemanticsNode {
+        guard frame != element.frame else { return element }
+        var element = element
+        if var input = element.textInput {
+            let scale = element.frame.width > 0 ? frame.width / element.frame.width : 1
+            input.textRect = CGRect(x: frame.minX + (input.textRect.minX - element.frame.minX) * scale, y: frame.minY + (input.textRect.minY - element.frame.minY) * scale,
+                                    width: input.textRect.width * scale, height: input.textRect.height * scale)
+            element.textInput = input
+        }
+        element.frame = frame
+        return element
     }
 
     /// Increments or decrements an adjustable element (arrow keys on a stepper or slider).

@@ -296,6 +296,16 @@ open class ViewNode {
         return CGRect(origin: origin, size: frame.size)
     }
 
+    /// Whether `ancestor` is this node or above it.
+    package func isInside(_ ancestor: ViewNode) -> Bool {
+        var current: ViewNode? = self
+        while let node = current {
+            if node === ancestor { return true }
+            current = node.parent
+        }
+        return false
+    }
+
     // MARK: Preferences
 
     /// The subtree's value for `key`, or `nil` if nothing in it writes the key.

@@ -48,6 +48,13 @@ public struct _SafeAreaInsetModifier<Inset: View> {
     public var alignment: Alignment
     public var spacing: CGFloat?
     public var inset: Inset
+    /// A `safeAreaBar`: content scrolling under it shows blurred through a tint of the ground.
+    package var isBar = false
+
+    package init(edge: Edge, alignment: Alignment, spacing: CGFloat?, inset: Inset, isBar: Bool) {
+        self.init(edge: edge, alignment: alignment, spacing: spacing, inset: inset)
+        self.isBar = isBar
+    }
 
     public init(edge: Edge, alignment: Alignment, spacing: CGFloat?, inset: Inset) {
         self.edge = edge

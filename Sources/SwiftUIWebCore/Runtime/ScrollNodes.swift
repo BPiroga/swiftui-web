@@ -29,11 +29,22 @@ package protocol _Scrollable: AnyObject {
     func beginMomentum(velocity: CGSize)
     /// Whether momentum is still carrying the content.
     var isDecelerating: Bool { get }
-    /// A finger pulling the content down past its top: the scroll view takes the distance
-    /// (`refreshable`); returns whether it did.
-    func pull(by distance: CGFloat) -> Bool
-    /// The finger lifted after a pull: a pull past the threshold starts the refresh.
+    /// Whether a finger can take the content past its edges along `axis` (iOS).
+    func bounces(_ axis: Axis) -> Bool
+    /// The finger went on past an edge by `delta` (scroll direction): the content follows,
+    /// resisting.
+    func stretch(by delta: CGSize)
+    /// The finger moved by `delta` while the content is past an edge: the content comes back
+    /// first; returns the rest.
+    func relax(by delta: CGSize) -> CGSize
+    /// The finger lifted: a pull past the refresh threshold starts the refresh.
     func endPull()
+    /// How much content is still below the window of the scroll view.
+    var contentBelow: CGFloat { get }
+    /// How far the content is past its edges (down and right positive).
+    var stretched: CGSize { get }
+    /// The scroll view scrolls, or would with more content, along `axis`.
+    func scrolls(_ axis: Axis) -> Bool
     /// Stops momentum where the content is (a finger landing on a decelerating scroll view).
     func stopMomentum()
     /// Advances momentum and indicator fading by `elapsed` seconds; true while still animating.
@@ -67,8 +78,13 @@ package protocol _SwipeWheelReceiving: AnyObject {
 /// (fixture `scroll/children`), which is the single content node placed at `-contentOffset`.
 @MainActor
 extension _Scrollable {
-    package func pull(by distance: CGFloat) -> Bool { false }
+    package func bounces(_ axis: Axis) -> Bool { false }
+    package func stretch(by delta: CGSize) {}
+    package func relax(by delta: CGSize) -> CGSize { delta }
     package func endPull() {}
+    package var contentBelow: CGFloat { 0 }
+    package var stretched: CGSize { .zero }
+    package func scrolls(_ axis: Axis) -> Bool { axis == .vertical }
     package func beginTracking() {}
     package func endTracking(velocity: CGSize) { beginMomentum(velocity: velocity) }
     package var dismissesKeyboardOnScroll: Bool { false }
@@ -209,6 +225,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     }
 
     /// The largest offset along each scroll axis for the current content and viewport.
+    package var contentBelow: CGFloat { maximumOffset.y - contentOffset.y }
     package var maximumOffset: CGPoint {
         let insets = contentInsets
         return CGPoint(x: axes.contains(.horizontal) ? max(0, contentSize.width + insets.leading + insets.trailing - frame.width) : 0,
@@ -337,7 +354,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// Where the content's top-left sits: the safe-area inset, scrolled by the offset; content
     /// shorter than the viewport is placed by the alignment anchor (`scroll/anchor-roles`).
     private var contentOrigin: CGPoint {
-        var origin = CGPoint(x: contentInsets.leading - contentOffset.x, y: contentInsets.top - contentOffset.y + refreshOffset)
+        var origin = CGPoint(x: contentInsets.leading - contentOffset.x + stretched.width, y: contentInsets.top - contentOffset.y + stretched.height + refreshOffset)
         if let anchor = environment._defaultScrollAnchorForAlignment {
             for axis in Axis.allCases where axes.contains(Axis.Set(axis)) {
                 let available = frame.size[axis] - insetsAlong(axis)
@@ -384,7 +401,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     /// The geometry as `ScrollGeometry` reports it: the offset from the content's origin
     /// (negative at rest under an inset) and the inset container (`scroll/geometry`).
     package var scrollGeometry: ScrollGeometry {
-        ScrollGeometry(contentOffset: CGPoint(x: contentOffset.x - contentInsets.leading, y: contentOffset.y - contentInsets.top),
+        ScrollGeometry(contentOffset: CGPoint(x: contentOffset.x - stretched.width - contentInsets.leading, y: contentOffset.y - stretched.height - contentInsets.top),
                        contentSize: contentSize, contentInsets: contentInsets,
                        containerSize: CGSize(width: max(0, frame.width - insetsAlong(.horizontal)), height: max(0, frame.height - insetsAlong(.vertical))))
     }
@@ -490,35 +507,120 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     // MARK: Pull to refresh (`refreshable`, iOS: Docs/elements/List.md)
 
-    /// The resisted distance of a pull in progress, then the band's height while refreshing.
-    private var pullDistance: CGFloat = 0
     package private(set) var isRefreshing = false
     private var refreshIndicator: TypedNode<AnyView>?
-    private var refreshOffset: CGFloat { isRefreshing ? PlatformMetrics.refreshHeight : pullDistance }
+    /// The band the content leaves at the top while refreshing.
+    private var refreshOffset: CGFloat { isRefreshing ? PlatformMetrics.refreshHeight : 0 }
+    /// The band's height now, for the spinner: the pull's or the refresh's.
+    private var refreshBand: CGFloat { canRefresh || isRefreshing ? max(0, refreshOffset + stretched.height) : 0 }
     private var canRefresh: Bool { environment.refresh != nil && axes.contains(.vertical) && environment.platformProfile.isIOS }
 
-    /// The finger's raw travel past the top; the content follows it through the rubber band.
-    private var pullTravel: CGFloat = 0
+    // MARK: Past the edges (iOS)
 
-    package func pull(by distance: CGFloat) -> Bool {
-        guard canRefresh, !isRefreshing, contentOffset.y <= 0 else { return false }
-        pullTravel = max(0, pullTravel + distance)
+    /// How far the content is drawn from where its offset puts it: down or right past its start
+    /// (positive), up or left past its end. A finger stretches it through UIScrollView's rubber
+    /// band and a spring brings it back.
+    package private(set) var stretched: CGSize = .zero
+    /// The finger's raw travel past the edge, which the rubber band turns into `stretched`.
+    private var stretchTravel: CGSize = .zero
+    /// The springs bringing the content back, or carrying momentum past the edge.
+    private var bounce: (x: MotionSpring?, y: MotionSpring?) = (nil, nil)
+    /// UIScrollView's spring back to an edge (critically damped).
+    private static var bounceResponse: Double { 0.575 }
+
+    package func scrolls(_ axis: Axis) -> Bool { axes.contains(Axis.Set(axis)) }
+
+    package func bounces(_ axis: Axis) -> Bool {
+        guard axes.contains(Axis.Set(axis)), isScrollEnabled, environment.platformProfile.isIOS else { return false }
+        guard runtime.animatesMotion else { return axis == .vertical && canRefresh }
+        let behavior = axis == .vertical ? environment.verticalScrollBounceBehavior : environment.horizontalScrollBounceBehavior
+        return behavior != .basedOnSize || maximumOffset[axis] > 0
+    }
+
+    private func rubberConstant() -> CGFloat { environment.platformProfile.metrics.refreshRubberBandConstant }
+
+    private func applyStretchTravel() {
         // UIScrollView's rubber band: the content moves (1 − 1 / (x·c/d + 1)) · d for a pull of
         // x against a view d tall, c = 0.55 — half the finger at first, ever less after.
-        let d = max(1, frame.height), c = environment.platformProfile.metrics.refreshRubberBandConstant
-        pullDistance = (1 - 1 / (pullTravel * c / d + 1)) * d
-        runtime.requestFullLayout()
-        return true
+        stretched = CGSize(width: _rubberBand(stretchTravel.width, length: max(1, frame.width), constant: rubberConstant()),
+                           height: _rubberBand(stretchTravel.height, length: max(1, frame.height), constant: rubberConstant()))
+        didStretch()
+    }
+
+    private func didStretch() {
+        environment._navigationContext?.stack?.scrollDidChange(self)
+        runtime.noteScrolled(self)
+        runtime.requestLayout(invalidatingSizes: false)
+    }
+
+    package func stretch(by delta: CGSize) {
+        var changed = false
+        for axis in Axis.allCases where delta[axis] != 0 && bounces(axis) && !(axis == .vertical && isRefreshing && delta.height < 0) {
+            let sign: CGFloat = axis == .horizontal && mirrorsPlacements ? -1 : 1
+            // Without motion only the pull to refresh shows (a pull past the bottom does nothing).
+            if !runtime.animatesMotion, delta[axis] > 0 { continue }
+            stretchTravel[axis] -= sign * delta[axis]
+            changed = true
+        }
+        if changed { applyStretchTravel() }
+    }
+
+    package func relax(by delta: CGSize) -> CGSize {
+        guard stretchTravel != .zero else { return delta }
+        var remaining = delta
+        for axis in Axis.allCases where stretchTravel[axis] != 0 && delta[axis] != 0 {
+            let sign: CGFloat = axis == .horizontal && mirrorsPlacements ? -1 : 1
+            let travel = stretchTravel[axis], next = travel - sign * delta[axis]
+            if (travel > 0) == (next > 0), next != 0 {
+                stretchTravel[axis] = next
+                remaining[axis] = 0
+            } else {
+                stretchTravel[axis] = 0
+                remaining[axis] = -sign * next
+            }
+        }
+        applyStretchTravel()
+        return remaining
     }
 
     package func endPull() {
-        guard pullDistance > 0 else { return }
-        let threshold = environment.platformProfile.metrics.refreshThreshold
-        let triggered = pullDistance >= threshold
-        pullDistance = 0
-        pullTravel = 0
-        if triggered { beginRefresh() }
-        runtime.requestFullLayout()
+        guard stretched != .zero else { return }
+        if canRefresh, !isRefreshing, stretched.height >= environment.platformProfile.metrics.refreshThreshold {
+            beginRefresh()
+            // The band stays open; the content above it settles from where the finger left it.
+            stretched.height -= PlatformMetrics.refreshHeight
+        }
+        stretchTravel = .zero
+        springBack(velocity: .zero)
+    }
+
+    /// Brings the content back to its edge from `stretched`, at `velocity` (of the content on
+    /// screen, down and right positive).
+    private func springBack(velocity: CGSize) {
+        guard runtime.animatesMotion else {
+            stretched = .zero
+            didStretch()
+            return
+        }
+        for axis in Axis.allCases where stretched[axis] != 0 || velocity[axis] != 0 {
+            let spring = MotionSpring(value: stretched[axis], velocity: velocity[axis], target: 0, response: Self.bounceResponse)
+            if axis == .horizontal { bounce.x = spring } else { bounce.y = spring }
+        }
+        phase = .decelerating
+        runtime.animate(self)
+    }
+
+    private func advanceBounce(elapsed: Double) -> Bool {
+        guard bounce.x != nil || bounce.y != nil else { return false }
+        func step(_ spring: MotionSpring?) -> MotionSpring? {
+            guard var spring else { return nil }
+            spring.advance(by: elapsed)
+            return spring.isSettled ? nil : spring
+        }
+        bounce = (step(bounce.x), step(bounce.y))
+        stretched = CGSize(width: bounce.x?.value ?? 0, height: bounce.y?.value ?? 0)
+        didStretch()
+        return bounce.x != nil || bounce.y != nil
     }
 
     /// Runs the environment's refresh action, the content moved down behind a spinner meanwhile.
@@ -530,17 +632,23 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             await action()
             guard let self, self.isMounted else { return }
             self.isRefreshing = false
+            if self.runtime.animatesMotion {
+                // The band closes with the same spring as a pull let go.
+                self.stretched.height += self.environment.platformProfile.metrics.refreshHeight
+                self.springBack(velocity: .zero)
+            }
             self.runtime.requestFullLayout()
         }
     }
 
     /// The spinner in the band above the content while pulling or refreshing.
     private func layoutRefreshIndicator() {
-        guard refreshOffset > 0 else {
+        let band = refreshBand
+        guard band > 0 else {
             if let node = refreshIndicator { node.unmount(); refreshIndicator = nil }
             return
         }
-        let view = AnyView(ProgressView().progressViewStyle(.circular).opacity(isRefreshing ? 1 : min(1, pullDistance / environment.platformProfile.metrics.refreshThreshold)))
+        let view = AnyView(ProgressView().progressViewStyle(.circular).opacity(isRefreshing ? 1 : min(1, band / environment.platformProfile.metrics.refreshThreshold)))
         let node: TypedNode<AnyView>
         if let existing = refreshIndicator {
             existing.update(view: view, environment: environment, force: false)
@@ -551,7 +659,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         }
         guard let target = node.layoutChildren.first else { return }
         let size = target.sizeThatFits(.unspecified)
-        target.place(at: CGPoint(x: (frame.width - size.width) / 2, y: contentInsets.top + (refreshOffset - size.height) / 2), anchor: .topLeading,
+        target.place(at: CGPoint(x: (frame.width - size.width) / 2, y: contentInsets.top + (band - size.height) / 2), anchor: .topLeading,
                      proposal: ProposedViewSize(size), by: self)
     }
 
@@ -571,6 +679,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     package func moveContent() {
         child.moveFrame(toOrigin: contentOrigin)
+        if refreshIndicator != nil || refreshBand > 0 { layoutRefreshIndicator() }
         publishGeometry()
     }
 
@@ -661,18 +770,41 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     package func beginTracking() {
         settle = nil
         wheelIdle = 0
+        // A finger landing on content springing back holds it where it is.
+        if bounce.x != nil || bounce.y != nil {
+            bounce = (nil, nil)
+            stretchTravel = CGSize(width: _rubberTravel(stretched.width, length: max(1, frame.width), constant: rubberConstant()),
+                                   height: _rubberTravel(stretched.height, length: max(1, frame.height), constant: rubberConstant()))
+        }
         trackingStartOffset = contentOffset
         phase = .tracking
     }
 
     package func endTracking(velocity: CGSize) {
+        if bounce.x != nil || bounce.y != nil { return }
         if environment._scrollTargetBehavior != nil {
             settleWithBehavior(velocity: velocity)
+        } else if settleTitle(velocity: velocity) {
+            return
         } else if velocity != .zero {
             beginMomentum(velocity: velocity)
         } else {
             phase = .idle
         }
+    }
+
+    /// A large title never stays half scrolled away (iOS): a scroll that would come to rest
+    /// there goes on to the nearer end. Returns whether it took the scroll over.
+    private func settleTitle(velocity: CGSize) -> Bool {
+        guard runtime.animatesMotion, axes.contains(.vertical), let stack = environment._navigationContext?.stack else { return false }
+        let rate = environment.platformProfile.metrics.scrollDecelerationRate
+        let projected = min(max(0, contentOffset.y + velocity.height * rate / (1 - rate) / 1000), maximumOffset.y)
+        guard let rest = stack.restingOffset(for: self, projected: projected, maximum: maximumOffset.y), rest != contentOffset.y else { return false }
+        self.velocity = .zero
+        settle = (contentOffset, CGPoint(x: contentOffset.x, y: rest), 0)
+        phase = .decelerating
+        runtime.animate(self)
+        return true
     }
 
     package var dismissesKeyboardOnScroll: Bool {
@@ -722,7 +854,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         runtime.animate(self)
     }
 
-    package var isDecelerating: Bool { velocity != .zero || settle != nil }
+    package var isDecelerating: Bool { velocity != .zero || settle != nil || bounce.x != nil || bounce.y != nil }
 
     package func stopMomentum() {
         velocity = .zero
@@ -764,15 +896,25 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         if velocity != .zero {
             let step = CGSize(width: velocity.width * elapsed, height: velocity.height * elapsed)
             let remaining = scroll(by: step)
-            // Momentum stops at an edge (no rubber band, see the element doc) and below a floor.
+            // Momentum past an edge goes on as a bounce where the scroll view bounces, else stops
+            // there; it ends below a floor.
             let decay = _decay(PlatformMetrics.scrollDecelerationRate, milliseconds: elapsed * 1000)
+            if runtime.animatesMotion {
+                var carried = CGSize.zero
+                for axis in Axis.allCases where remaining[axis] != 0 && bounces(axis) && wheelIdle == 0 { carried[axis] = -velocity[axis] }
+                if carried != .zero { springBack(velocity: carried) }
+            }
             velocity = CGSize(width: remaining.width == 0 ? velocity.width * decay : 0,
                               height: remaining.height == 0 ? velocity.height * decay : 0)
             if abs(velocity.width) < PlatformMetrics.scrollVelocityFloor { velocity.width = 0 }
             if abs(velocity.height) < PlatformMetrics.scrollVelocityFloor { velocity.height = 0 }
-            if velocity != .zero { animating = true } else if phase == .decelerating { phase = .idle }
+            if velocity != .zero { animating = true } else if phase == .decelerating, bounce.x == nil, bounce.y == nil { phase = .idle }
+            indicatorHold = PlatformMetrics.scrollerHoldSeconds
+        } else if bounce.x != nil || bounce.y != nil {
+            if advanceBounce(elapsed: elapsed) { animating = true } else { phase = .idle }
             indicatorHold = PlatformMetrics.scrollerHoldSeconds
         }
+        if bounce.x != nil || bounce.y != nil { animating = true }
         if indicatorOpacity > 0 {
             if indicatorHold > 0 {
                 indicatorHold = max(0, indicatorHold - elapsed)
@@ -807,7 +949,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         paintChildren(into: &list, context: context)
         if clips { list.append(.restore) }
         paintIndicators(into: &list, context: context)
-        if let indicator = refreshIndicator?.layoutChildren.first, refreshOffset > 0 {
+        if let indicator = refreshIndicator?.layoutChildren.first, refreshBand > 0 {
             indicator.paint(into: &list, context: context.child(at: indicator.presentedFrame))
         }
     }
@@ -886,15 +1028,35 @@ extension IDNode: _IdentifiedNode {
 
 // MARK: - Runtime: user scrolling
 
-/// A touch pan in progress: the scroll views under the finger, innermost first.
+/// A touch pan in progress: the scroll views under the finger, innermost first, the sheet it is
+/// on and the navigation stack it could take back.
 package struct PanState {
     package let nodes: [ViewNode & _Scrollable]
+    package var sheet: PresentationNode?
+    package var stack: NavigationStackNode?
     package let start: CGPoint
     package let startTime: Double
     package var last: CGPoint
     package var lastTime: Double
-    package var velocity: CGSize = .zero
+    /// The finger's recent positions, for the velocity it leaves with.
+    package var samples: [(point: CGPoint, time: Double)] = []
     package var active = false
+    /// What the finger moves once it has set off.
+    package enum Mode { case scroll, sheet, back }
+    package var mode = Mode.scroll
+
+    /// The scroll views' velocity (opposite to the finger's) over its last tenth of a second:
+    /// events that arrive together share a time, so a pair of samples would not tell.
+    package var velocity: CGSize {
+        guard let last = samples.last, let first = samples.first(where: { last.time - $0.time <= 0.1 }), last.time - first.time > 0.004 else { return .zero }
+        let dt = last.time - first.time
+        return CGSize(width: (first.point.x - last.point.x) / dt, height: (first.point.y - last.point.y) / dt)
+    }
+
+    package mutating func note(_ point: CGPoint, time: Double) {
+        if let index = samples.indices.last, samples[index].time == time { samples[index].point = point } else { samples.append((point, time)) }
+        if samples.count > 24 { samples.removeFirst(samples.count - 24) }
+    }
 }
 
 extension Runtime {
@@ -919,13 +1081,25 @@ extension Runtime {
                 return
             }
         }
-        for node in root.layoutChildren.reversed() {
+        let (roots, point) = touchedRoots(at: point)
+        for node in roots.reversed() {
             let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
             guard node.contains(local) else { continue }
             visit(node, local, into: &result)
             break
         }
         return result.reversed()
+    }
+
+    /// The nodes a touch at `point` can reach, and the point in their coordinates: those of the
+    /// topmost presentation there; none beside a modal one, whose window stays still; else the
+    /// window's.
+    package func touchedRoots(at point: CGPoint) -> (roots: [ViewNode], point: CGPoint) {
+        for presentation in presentations.reversed() {
+            if presentation.drawnPanel.contains(point) { return (presentation.semanticsRoots, presentation.layoutPoint(point)) }
+            if presentation.isModal { return ([], point) }
+        }
+        return (root.layoutChildren, point)
     }
 
     /// Applies a scroll delta (points; positive moves the content up and left) to the scroll
@@ -967,7 +1141,8 @@ extension Runtime {
 
     /// The deepest list under `point` that takes sideways scrolls as swipes.
     private func swipeWheelReceiver(at point: CGPoint) -> (ViewNode & _SwipeWheelReceiving)? {
-        for node in root.layoutChildren.reversed() {
+        let (roots, point) = touchedRoots(at: point)
+        for node in roots.reversed() {
             let local = CGPoint(x: point.x - node.frame.minX, y: point.y - node.frame.minY)
             if let hit = node.hitTest(local, where: { $0 is _SwipeWheelReceiving }) { return hit as? (ViewNode & _SwipeWheelReceiving) }
         }
@@ -990,11 +1165,15 @@ extension Runtime {
 
     // MARK: Touch panning
 
-    /// Starts tracking a touch that may become a pan of the scroll views under `point`.
+    /// Starts tracking a touch that may become a pan of the scroll views under `point`, a drag of
+    /// the sheet it lands on or a swipe back.
     package func beginPan(at point: CGPoint, time: Double) {
         let nodes = scrollableNodes(at: point)
-        guard !nodes.isEmpty else { return }
-        var state = PanState(nodes: nodes, start: point, startTime: time, last: point, lastTime: time)
+        let sheet = presentations.last(where: { $0.drawnPanel.contains(point) }).flatMap { $0.canDrag ? $0 : nil }
+        let stack = swipeBackStack(at: point)
+        guard !nodes.isEmpty || sheet != nil || stack != nil else { return }
+        var state = PanState(nodes: nodes, sheet: sheet, stack: stack, start: point, startTime: time, last: point, lastTime: time)
+        state.note(point, time: time)
         // A finger landing on decelerating content stops it where it is and owns the touch:
         // the content follows it at once and lifting delivers no press (iOS behaviour).
         let decelerating = nodes.filter(\.isDecelerating)
@@ -1015,42 +1194,96 @@ extension Runtime {
     /// wanders up or down still drives the slider rather than the scroll.
     package func continuePan(to point: CGPoint, time: Double) {
         guard var state = pan else { return }
+        state.note(point, time: time)
         if !state.active {
             let dx = point.x - state.start.x, dy = point.y - state.start.y
-            guard dx * dx + dy * dy >= PlatformMetrics.panSlop * PlatformMetrics.panSlop else { return }
-            if let pressed = pressedNode, !pressed.dragAxes.isEmpty {
-                let dominant: Axis.Set = abs(dx) >= abs(dy) ? .horizontal : .vertical
+            guard dx * dx + dy * dy >= PlatformMetrics.panSlop * PlatformMetrics.panSlop else { pan = state; return }
+            let dominant: Axis.Set = abs(dx) >= abs(dy) ? .horizontal : .vertical
+            let mode = panMode(state, dx: dx, dy: dy)
+            if let pressed = pressedNode, !pressed.dragAxes.isEmpty, mode != .back || state.start.x > Self.backEdgeWidth {
                 if pressed.dragAxes.contains(dominant) || time - state.startTime >= PlatformMetrics.touchHoldInterval {
                     pan = nil
                     state.nodes.first?.endTracking(velocity: .zero)
                     return
                 }
             }
+            // Nothing here follows this finger: the press goes on.
+            guard let mode else { pan = state; return }
             state.active = true
-            pressedNode?.pressEnded(inside: false)
+            state.mode = mode
+            if let pressed = pressedNode { pressed.pressCancelled(at: layoutPoint(point, in: pressed)) }
             pressedNode = nil
-            for node in simultaneousPressNodes { node.pressEnded(inside: false) }
+            for node in simultaneousPressNodes { node.pressCancelled(at: layoutPoint(point, in: node)) }
             simultaneousPressNodes = []
+            pendingDrag = nil
             // iOS: scrolling dismisses the keyboard (`scrollDismissesKeyboard`).
             if let first = state.nodes.first, first.dismissesKeyboardOnScroll { focusTextField(nil) }
+            switch mode {
+            case .sheet:
+                state.nodes.first?.endTracking(velocity: .zero)
+                state.sheet?.beginCardDrag()
+            case .back:
+                state.nodes.first?.endTracking(velocity: .zero)
+                state.stack?.beginSwipeBack()
+            case .scroll: break
+            }
         }
-        let delta = CGSize(width: state.last.x - point.x, height: state.last.y - point.y)
-        let remaining = scroll(by: delta, through: state.nodes)
-        // A finger past the top of a refreshable scroll view pulls it (iOS).
-        if remaining.height < 0, let first = state.nodes.first, first.pull(by: -remaining.height) { }
-        let dt = time - state.lastTime
-        if dt > 0 {
-            let sample = CGSize(width: delta.width / dt, height: delta.height / dt)
-            state.velocity = CGSize(width: 0.6 * sample.width + 0.4 * state.velocity.width,
-                                    height: 0.6 * sample.height + 0.4 * state.velocity.height)
+        var delta = CGSize(width: state.last.x - point.x, height: state.last.y - point.y)
+        switch state.mode {
+        case .back:
+            state.stack?.swipeBack(to: point.x - state.start.x)
+        case .sheet:
+            let vertical = state.nodes.filter { $0.scrolls(.vertical) }
+            delta.width = 0
+            // Up: the card first, then its content; down: the content back to its top first.
+            if delta.height > 0 {
+                delta.height = state.sheet?.dragCard(by: delta.height, stopsAtLargest: !vertical.isEmpty) ?? 0
+                if delta.height > 0 { _ = scroll(by: delta, through: vertical) }
+            } else if delta.height < 0 {
+                delta.height = scroll(by: delta, through: vertical).height
+                if delta.height < 0 { _ = state.sheet?.dragCard(by: delta.height, stopsAtLargest: false) }
+            }
+        case .scroll:
+            for node in state.nodes { delta = node.relax(by: delta) }
+            let remaining = scroll(by: delta, through: state.nodes)
+            // The innermost scroll view that can bounces past its edge.
+            for axis in Axis.allCases where remaining[axis] != 0 {
+                var past = CGSize.zero
+                past[axis] = remaining[axis]
+                state.nodes.first(where: { $0.bounces(axis) })?.stretch(by: past)
+            }
         }
         state.last = point
         state.lastTime = time
         pan = state
     }
 
-    /// Ends the pan; an active one hands its velocity to the innermost scroll view. Returns
-    /// whether a pan consumed the touch (so no press should be delivered).
+    /// What a finger setting off by (dx, dy) moves: the screen back from the edge or, sideways
+    /// over nothing that scrolls that way, from anywhere (iOS 26); the sheet when its content
+    /// has nowhere to go that way or the sheet can still grow; else the scroll views. Nil when
+    /// nothing here follows it.
+    private func panMode(_ state: PanState, dx: CGFloat, dy: CGFloat) -> PanState.Mode? {
+        let sideways = abs(dx) >= abs(dy)
+        if let _ = state.stack, dx > 0, sideways {
+            let fromEdge = state.start.x <= Self.backEdgeWidth
+            let taken = state.nodes.contains { $0.scrolls(.horizontal) } || (pressedNode?.dragAxes.contains(.horizontal) ?? false)
+            if fromEdge || !taken { return .back }
+        }
+        if let sheet = state.sheet, !sideways {
+            let vertical = state.nodes.filter { $0.scrolls(.vertical) }
+            if vertical.isEmpty { return .sheet }
+            if dy > 0, vertical.allSatisfy({ $0.contentOffset.y <= 0 }) { return .sheet }
+            if dy < 0, sheet.canGrow, !sheet.options.contentScrollsFirst { return .sheet }
+        }
+        return state.nodes.isEmpty ? nil : .scroll
+    }
+
+    /// How near the window's leading edge a swipe back starts whatever it is over.
+    package static let backEdgeWidth: CGFloat = 24
+
+    /// Ends the pan; an active one hands its velocity to the innermost scroll view, the sheet or
+    /// the navigation stack. Returns whether a pan consumed the touch (so no press should be
+    /// delivered).
     @discardableResult
     package func endPan(time: Double) -> Bool {
         guard let state = pan else { return false }
@@ -1059,11 +1292,35 @@ extension Runtime {
             state.nodes.first?.endTracking(velocity: .zero)
             return false
         }
-        state.nodes.first?.endPull()
         // A finger that stopped before lifting leaves no momentum.
         let velocity = time - state.lastTime < PlatformMetrics.panRestInterval ? state.velocity : .zero
-        state.nodes.first?.endTracking(velocity: velocity)
+        switch state.mode {
+        case .back:
+            state.stack?.endSwipeBack(velocity: -velocity.width)
+        case .sheet:
+            let vertical = state.nodes.first { $0.scrolls(.vertical) }
+            if let vertical, let sheet = state.sheet, sheet.isAtLargest, vertical.contentOffset.y > 0 {
+                sheet.endCardDrag(velocity: 0)
+                vertical.endTracking(velocity: CGSize(width: 0, height: velocity.height))
+            } else {
+                state.sheet?.endCardDrag(velocity: velocity.height)
+            }
+        case .scroll:
+            for node in state.nodes { node.endPull() }
+            // Momentum goes to the innermost scroll view that can still move that way.
+            let axis: Axis = abs(velocity.width) > abs(velocity.height) ? .horizontal : .vertical
+            let receiver = state.nodes.first { $0.scrolls(axis) } ?? state.nodes.first
+            for node in state.nodes where node !== receiver { node.endTracking(velocity: .zero) }
+            receiver?.endTracking(velocity: velocity)
+        }
         return true
+    }
+
+    /// `point` (window coordinates) in `node`'s coordinates, through the card it may be in.
+    package func layoutPoint(_ point: CGPoint, in node: ViewNode) -> CGPoint {
+        let point = presentation(containing: node)?.layoutPoint(point) ?? point
+        let origin = node.frameInRoot.origin
+        return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
 }
 

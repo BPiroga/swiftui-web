@@ -336,6 +336,8 @@ package struct SemanticsEntry {
     package var sortPriority: Double?
     package var rotors: [_AccessibilityRotor] = []
     package var rotorEntry: _RotorEntryKey?
+    /// The iOS sheet the element is in: its card may show it at another place and scale.
+    package weak var presentation: PresentationNode?
 
     package init(node: ViewNode, element: SemanticsNode, relativeFrame: CGRect? = nil) {
         self.node = node

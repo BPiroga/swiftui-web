@@ -65,6 +65,19 @@ public struct PlatformProfile: Sendable {
         .caption2: .init(size: 11, weight: .regular, boldTraitWeight: .semibold),
     ], defaultFont: .body, metrics: .iOS)
 
+    /// iOS on an iPhone without a Home button: the same text styles and controls, with the bars,
+    /// sheets and tab bar of a device whose screen has a safe area (a host picks it when it
+    /// gives the runtime one).
+    public static let iPhone: PlatformProfile = {
+        var profile = PlatformProfile.iOS
+        profile.metrics = .iPhone
+        return profile
+    }()
+
+    /// The line-metrics table its fonts use (`ResolvedFont.profile`): an iPhone's screen has its
+    /// own (thirds of a point, the text styles' leading only between lines).
+    package var fontProfile: String { metrics.barsUseDeviceSafeArea ? "iPhone" : name }
+
     /// Whether this is the iOS profile (control nodes branch on it).
     package var isIOS: Bool { name == "iOS" }
 }

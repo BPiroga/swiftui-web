@@ -712,11 +712,23 @@ public struct _PresentationOptionsModifier {
     package let detents: Set<PresentationDetent>?
     package let dragIndicator: Visibility?
     package let interactiveDismissDisabled: Bool?
+    /// The bound detent and what writes it (`presentationDetents(_:selection:)`).
+    package var selected: PresentationDetent?
+    package var select: (@MainActor (PresentationDetent) -> Void)?
+    package var backgroundInteraction: PresentationBackgroundInteraction?
+    package var contentInteraction: PresentationContentInteraction?
+    package var cornerRadius: CGFloat?
+    package var background: AnyShapeStyle?
 
     package init(detents: Set<PresentationDetent>? = nil, dragIndicator: Visibility? = nil, interactiveDismissDisabled: Bool? = nil) {
         self.detents = detents
         self.dragIndicator = dragIndicator
         self.interactiveDismissDisabled = interactiveDismissDisabled
+    }
+
+    package init(_ change: (inout _PresentationOptionsModifier) -> Void) {
+        self.init()
+        change(&self)
     }
 }
 
@@ -733,9 +745,13 @@ extension View {
         modifier(_PresentationOptionsModifier(detents: detents, dragIndicator: nil))
     }
 
-    /// Sets the heights and a binding to the selected one (the binding is not written here).
+    /// Sets the heights and a binding to the selected one: writing it moves the sheet, and the
+    /// sheet writes it when a finger leaves it at another height.
     nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View {
-        modifier(_PresentationOptionsModifier(detents: detents, dragIndicator: nil))
+        var options = _PresentationOptionsModifier(detents: detents, dragIndicator: nil)
+        options.selected = selection.wrappedValue
+        options.select = { selection.wrappedValue = $0 }
+        return modifier(options)
     }
 
     /// Shows or hides the sheet's drag indicator.
@@ -801,23 +817,29 @@ public struct PresentationContentInteraction: Equatable, Sendable {
 }
 
 extension View {
-    /// Sets the presentation background of the enclosing sheet. Stored only: the runtime's sheet
-    /// keeps its own background.
-    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { self }
+    /// Sets the presentation background of the enclosing sheet (iOS; macOS keeps its own).
+    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View {
+        modifier(_PresentationOptionsModifier { $0.background = AnyShapeStyle(style) })
+    }
 
     /// Sets the presentation background of the enclosing sheet to a custom view. Stored only:
     /// the runtime's sheet keeps its own background.
     nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { self }
 
-    /// Controls whether people can interact with the view behind a presentation. The runtime's
-    /// sheet always takes the presses outside it, which is the automatic behaviour.
-    nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { self }
+    /// Controls whether people can interact with the view behind a sheet: while they can, it is
+    /// not dimmed and takes the touches beside the card.
+    nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View {
+        modifier(_PresentationOptionsModifier { $0.backgroundInteraction = interaction })
+    }
 
-    /// Configures the behaviour of swipe gestures on a presentation. The runtime's sheet does
-    /// not resize by swiping, so its content always scrolls.
-    nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { self }
+    /// Whether a swipe up in a sheet's scrolling content grows the sheet first (the default) or
+    /// scrolls.
+    nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View {
+        modifier(_PresentationOptionsModifier { $0.contentInteraction = behavior })
+    }
 
-    /// Requests that the presentation have a specific corner radius. Stored only: the runtime's
-    /// sheet keeps the platform's radius.
-    nonisolated public func presentationCornerRadius(_ cornerRadius: CGFloat?) -> some View { self }
+    /// Requests that the sheet have a specific corner radius.
+    nonisolated public func presentationCornerRadius(_ cornerRadius: CGFloat?) -> some View {
+        modifier(_PresentationOptionsModifier { $0.cornerRadius = cornerRadius })
+    }
 }

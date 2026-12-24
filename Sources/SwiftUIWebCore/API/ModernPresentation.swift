@@ -245,7 +245,8 @@ extension View {
     /// safe area by its height.
     nonisolated public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil,
                                                  @ViewBuilder content: () -> V) -> some View {
-        safeAreaInset(edge: edge, alignment: alignment, spacing: spacing, content: content)
+        modifier(_SafeAreaInsetModifier(edge: edge == .top ? .top : .bottom, alignment: Alignment(horizontal: alignment, vertical: .center),
+                                        spacing: spacing, inset: content(), isBar: true))
     }
 
     /// Shows `content` along the horizontal edge as a bar in the safe area, insetting this

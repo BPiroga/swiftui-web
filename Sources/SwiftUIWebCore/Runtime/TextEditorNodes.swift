@@ -88,8 +88,6 @@ package final class TextEditorNode: LeafNode<_TextEditorHost>, _Interactive, _Te
     package func showIndicators() {}
     package func beginMomentum(velocity: CGSize) {}
     package var isDecelerating: Bool { false }
-    package func pull(by distance: CGFloat) -> Bool { false }
-    package func endPull() {}
     package func stopMomentum() {}
     package func advance(elapsed: Double) -> Bool { false }
     package var canMoveContentOnly: Bool { true }

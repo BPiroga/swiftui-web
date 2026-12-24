@@ -265,6 +265,14 @@ public final class Runtime {
 
     /// Sheets, popovers, alerts and menus over the window, bottom to top (Runtime/PresentationNodes.swift).
     package var presentations: [PresentationNode] = []
+    /// iOS sheets and covers dismissed and still sliding off: painted, out of reach of touches.
+    package var leavingPresentations: [PresentationNode] = []
+    package var presentationOrder = 0
+    /// Whether sheets slide, scroll views bounce and bars settle. Hosts that draw frame after
+    /// frame turn it on; a single rendered frame (fixtures, most tests) shows everything at rest.
+    public var animatesMotion = false
+    /// A sheet's card changed height: the next frame lays the presentations out alone.
+    package var presentationsNeedLayout = false
     /// The app's pasteboard (Runtime/PasteboardNodes.swift) and the host's clipboard writer for text.
     package var pasteboard: [_TransferItem] = []
     public var clipboardWriter: ((String) -> Void)?
@@ -383,7 +391,7 @@ public final class Runtime {
     /// Moves the root environment to another platform profile, re-applying the root view so
     /// every node lays out and paints in the new look.
     private func applyPlatformProfile(_ profile: PlatformProfile) {
-        guard profile.name != rootEnvironment.platformProfile.name else { return }
+        guard profile.metrics !== rootEnvironment.platformProfile.metrics else { return }
         rootEnvironment.platformProfile = profile
         root.environment = rootEnvironment
         root.reapply?(rootEnvironment)
@@ -609,7 +617,7 @@ public final class Runtime {
         let updating = scheduler.hasPendingWork
         if size != layoutSize || pendingAnimation != nil { sizesInvalidated = true }
         // A frame that only scrolled moves the scrolled content and keeps every frame else.
-        if !updating, !sizesInvalidated, !layoutForced, presentations.isEmpty, scrolledNodes.allSatisfy(\.canMoveContentOnly) {
+        if !updating, !sizesInvalidated, !layoutForced, !presentationsNeedLayout, presentations.allSatisfy(\.keepsPlace), scrolledNodes.allSatisfy(\.canMoveContentOnly) {
             for node in scrolledNodes { node.moveContent() }
             scrolledNodes.removeAll()
             layoutRequested = false
@@ -618,11 +626,26 @@ public final class Runtime {
             return
         }
         // A frame that only repaints keeps every frame and size.
-        if repaintOnly, !updating, !sizesInvalidated, presentations.isEmpty, scrolledNodes.isEmpty {
+        if repaintOnly, !updating, !sizesInvalidated, !layoutForced, !presentationsNeedLayout, presentations.allSatisfy(\.keepsPlace), scrolledNodes.isEmpty {
             repaintOnly = false
             layoutRequested = false
             updateAnimation = nil
             lastLayoutReason = "repaint"; lastLayoutMeasures = 0; lastLayoutComputes = 0
+            return
+        }
+        // A sheet between two heights lays out its own content, the window under it stands.
+        if presentationsNeedLayout, !updating, !sizesInvalidated, !layoutForced, scrolledNodes.allSatisfy(\.canMoveContentOnly) {
+            for node in scrolledNodes { node.moveContent() }
+            scrolledNodes.removeAll()
+            presentationsNeedLayout = false
+            repaintOnly = false
+            layoutRequested = false
+            updateAnimation = nil
+            isLayingOut = true
+            layoutPresentations(in: size)
+            isLayingOut = false
+            deliverPreferences()
+            lastLayoutReason = "presentation"; lastLayoutMeasures = 0; lastLayoutComputes = 0
             return
         }
         if reason.isEmpty {
@@ -659,6 +682,7 @@ public final class Runtime {
         }
         repaintOnly = false
         layoutForced = false
+        presentationsNeedLayout = false
         scrolledNodes.removeAll()
         fullLayoutCount += 1
         inLayoutPass = true
@@ -749,6 +773,19 @@ package final class RootNode: ViewNode {
 
     /// The host's safe area is the root view's.
     override package func providedSafeAreaInsets(for child: ViewNode) -> EdgeInsets { runtime.safeAreaInsets }
+
+    /// A presentation's content is placed through the root: its safe area is its card's.
+    override package func assignSafeArea(to child: ViewNode) {
+        guard let presentation = (runtime.presentations + runtime.leavingPresentations).first(where: { $0.contains(contentRoot: child) }) else {
+            super.assignSafeArea(to: child)
+            return
+        }
+        let insets = presentation.contentSafeArea ?? EdgeInsets()
+        let extends = child.extendsIntoSafeArea
+        child.safeAreaOverlap = extends ? insets : EdgeInsets()
+        child.safeAreaExtension = extends ? EdgeInsets() : insets
+        child.platformSafeAreaOverlap = child.safeAreaOverlap
+    }
 
     fileprivate func mount<V: View>(_ view: V) -> TypedNode<V> {
         if let existing = child as? TypedNode<V> {

@@ -387,6 +387,7 @@ package struct SearchSuggestionSource {
 struct _IOSSearchBarView: View {
     let source: SearchSource
     let presented: Bool
+    @Environment(\.locale) private var locale
     @FocusState private var focused: Bool
 
     private var text: String { source.text.wrappedValue }
@@ -407,7 +408,7 @@ struct _IOSSearchBarView: View {
                                         radius: PlatformMetrics.searchFieldShadowRadius, y: PlatformMetrics.searchFieldShadowOffset))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Cancel")
+                    .accessibilityLabel(_SystemStrings.cancel(locale))
                 }
             }
             .padding(.horizontal, presented ? PlatformMetrics.searchPresentedFieldInset : PlatformMetrics.searchFieldInset)
@@ -435,7 +436,7 @@ struct _IOSSearchBarView: View {
                 }
                 .padding(.trailing, PlatformMetrics.searchTokenTextGap)
             }
-            source.textField(source.prompt ?? "Search")
+            source.textField(source.prompt ?? _SystemStrings.search(locale))
                 .textFieldStyle(.plain)
                 .font(.body)
                 .focused($focused)

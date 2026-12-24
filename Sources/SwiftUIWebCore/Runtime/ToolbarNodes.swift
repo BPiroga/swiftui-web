@@ -41,9 +41,9 @@ package final class ToolbarNode<Content: View>: UnaryLayoutModifierNode<Content,
             return item
         }
         switch owner {
-        case .presentation(let presentation): presentation.registerToolbar(self, items: items)
+        case .presentation(let presentation): presentation.registerToolbar(self, items: items.filter { !$0.isSpacer })
         case .stack(let stack): stack.registerToolbar(self, items: items)
-        case .runtime: runtime.registerToolbar(self, items: items)
+        case .runtime: runtime.registerToolbar(self, items: items.filter { !$0.isSpacer })
         }
     }
 
@@ -433,6 +433,7 @@ package struct ToolbarVisibilitySource {
 /// precede the text as small grey tags (approximate: the toolbar is not capturable). The
 /// field's focus is the search's presentation.
 struct _SearchFieldView: View {
+    @Environment(\.locale) private var locale
     let source: SearchSource
     let presented: Bool
     @FocusState private var focused: Bool
@@ -452,7 +453,7 @@ struct _SearchFieldView: View {
                     }
                 }
             }
-            source.textField(source.prompt ?? "Search").textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
+            source.textField(source.prompt ?? _SystemStrings.search(locale)).textFieldStyle(.plain).font(.system(size: 13)).focused($focused)
         }
         .padding(.horizontal, 10)
         .frame(minWidth: 120, maxWidth: 325, minHeight: 36, maxHeight: 36)
@@ -488,13 +489,39 @@ struct _ToolbarScopeRowView: View {
 struct _IOSBarItemsView: View {
     let items: [_ToolbarItemData]
 
+    @Environment(\.platformProfile) private var profile
+    @Environment(\.colorScheme) private var scheme
+
+    /// The items of a side, split where the bar parts its glass: at a spacer and around a
+    /// prominent item (iOS 26: neighbours otherwise share one capsule).
+    private func runs(_ group: ToolbarItemPlacement.Group) -> [[(offset: Int, item: _ToolbarItemData)]] {
+        var runs: [[(offset: Int, item: _ToolbarItemData)]] = [[]]
+        for (offset, item) in items.enumerated() where item.placement.iOSGroup == group {
+            if item.isSpacer { runs.append([]); continue }
+            let alone = !profile.metrics.barsUseDeviceSafeArea || item.placement.isProminentOnIOS || group == .principal || item.isGroup
+            if alone { runs.append([(offset, item)]); runs.append([]) } else { runs[runs.count - 1].append((offset, item)) }
+        }
+        return runs.filter { !$0.isEmpty }
+    }
+
+    private func pill(_ item: _ToolbarItemData, shared: Bool) -> some View {
+        item.view
+            .buttonStyle(_IOSBarButtonStyle(prominent: item.placement.isProminentOnIOS, isShared: shared))
+            .font(.body)
+            .fixedSize(horizontal: true, vertical: false)
+            .modifier(_ToolbarItemEnvironment(captured: item.environment))
+    }
+
     private func pills(_ group: ToolbarItemPlacement.Group) -> some View {
-        ForEach(Array(items.enumerated()).filter { $0.element.placement.iOSGroup == group }, id: \.offset) { entry in
-            entry.element.view
-                .buttonStyle(_IOSBarButtonStyle(prominent: entry.element.placement.isProminentOnIOS))
-                .font(.body)
-                .fixedSize(horizontal: true, vertical: false)
-                .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
+        ForEach(runs(group), id: \.first!.offset) { run in
+            if run.count == 1 {
+                pill(run[0].item, shared: false)
+            } else {
+                HStack(spacing: 0) {
+                    ForEach(run, id: \.offset) { entry in pill(entry.item, shared: true) }
+                }
+                .background(Capsule().fill(Material(thickness: .systemGlass)))
+            }
         }
     }
 
@@ -513,23 +540,65 @@ struct _IOSBarItemsView: View {
     }
 }
 
+/// The items standing for an iOS screen's large title and subtitle, the title's line first.
+struct _IOSLargeTitleView: View {
+    let items: [_ToolbarItemData]
+
+    private var ordered: [_ToolbarItemData] {
+        items.filter { $0.placement.name == "largeTitle" } + items.filter { $0.placement.name != "largeTitle" }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(ordered.enumerated()), id: \.offset) { entry in
+                entry.element.view
+                    .font(entry.element.placement.name == "largeTitle" ? .largeTitle.bold() : .subheadline)
+                    .modifier(_ToolbarItemEnvironment(captured: entry.element.environment))
+                    .padding(.bottom, entry.offset == 0 && ordered.count > 1 ? PlatformMetrics.navigationLargeTitleSubtitleGap : 0)
+            }
+        }
+    }
+}
+
 /// An iOS 26 navigation bar button: the label in the body size (semibold for a confirmation
 /// action) in a 36 pt capsule of glass (approximate: a faint rim and a soft shadow over the
 /// bar, the interior a touch lighter than what is behind it), pressed darker.
 struct _IOSBarButtonStyle: ButtonStyle {
     let prominent: Bool
+    /// The capsule behind it is its group's.
+    var isShared = false
+    @Environment(\.platformProfile) private var profile
+    @Environment(\.isEnabled) private var isEnabled
+    /// The app's tint colours a bar's buttons; without one they are the label's.
+    @Environment(\._tint) private var tint
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .fontWeight(prominent ? .semibold : nil)
             .padding(.horizontal, PlatformMetrics.navigationBarItemPadding)
             .frame(minWidth: PlatformMetrics.navigationBarItemHeight, minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
-            .background(
-                Capsule()
-                    .fill(Color(.sRGB, white: 1, opacity: configuration.isPressed ? 0.3 : 0.45))
-                    .shadow(color: Color(.sRGB, white: 0, opacity: 0.08), radius: 4, y: 2)
-            )
-            .overlay(Capsule().strokeBorder(Color(.sRGB, white: 0, opacity: 0.06), lineWidth: 0.5))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+        if profile.metrics.barsUseDeviceSafeArea {
+            label
+                .imageScale(.large)
+                .foregroundStyle(prominent && isEnabled ? Color.white : tint ?? Color.primary)
+                .background {
+                    if prominent && isEnabled {
+                        Capsule().fill(tint ?? Color.accentColor)
+                    } else if !isShared {
+                        Capsule().fill(Material(thickness: .systemGlass))
+                    }
+                }
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        } else {
+            label
+                .background(
+                    Capsule()
+                        .fill(Color(.sRGB, white: 1, opacity: configuration.isPressed ? 0.3 : 0.45))
+                        .shadow(color: Color(.sRGB, white: 0, opacity: 0.08), radius: 4, y: 2)
+                )
+                .overlay(Capsule().strokeBorder(Color(.sRGB, white: 0, opacity: 0.06), lineWidth: 0.5))
+                .opacity(configuration.isPressed ? 0.7 : 1)
+        }
     }
 }
 

@@ -287,7 +287,7 @@ public protocol ProgressViewStyle {
 extension ProgressViewStyle {
     @MainActor
     package func makeBodyErased(_ configuration: Configuration) -> AnyView {
-        AnyView(makeBody(configuration: configuration))
+        _styleBody(self) { $0.makeBody(configuration: configuration) }
     }
 }
 

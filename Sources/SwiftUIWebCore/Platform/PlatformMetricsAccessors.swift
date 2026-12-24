@@ -214,6 +214,12 @@ extension PlatformMetrics {
     package static var sheetMediumHeightFraction: CGFloat { current.sheetMediumHeightFraction }
     package static var sheetMediumSideInset: CGFloat { current.sheetMediumSideInset }
     package static var sheetMediumBottomInset: CGFloat { current.sheetMediumBottomInset }
+    package static var sheetScalesFloatingContent: Bool { current.sheetScalesFloatingContent }
+    package static var sheetFloatingBottomRadius: CGFloat { current.sheetFloatingBottomRadius }
+    package static var sheetOpenResponse: Double { current.sheetOpenResponse }
+    package static var sheetCloseResponse: Double { current.sheetCloseResponse }
+    package static var coverOpenResponse: Double { current.coverOpenResponse }
+    package static var coverCloseResponse: Double { current.coverCloseResponse }
     package static var sheetGrabberSize: CGSize { current.sheetGrabberSize }
     package static var sheetGrabberTop: CGFloat { current.sheetGrabberTop }
     package static var sheetGrabberAlpha: Double { current.sheetGrabberAlpha }
@@ -262,6 +268,8 @@ extension PlatformMetrics {
     package static var tabBarInnerPadding: CGFloat { current.tabBarInnerPadding }
     package static var tabPillSize: CGSize { current.tabPillSize }
     package static var tabPillTop: CGFloat { current.tabPillTop }
+    package static var tabStep: CGFloat { current.tabStep }
+    package static var tabIconCentre: CGFloat { current.tabIconCentre }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }
     package static var tabIconTop: CGFloat { current.tabIconTop }
@@ -683,6 +691,13 @@ extension PlatformMetrics {
     package static var navigationBarItemSpacing: CGFloat { current.navigationBarItemSpacing }
     package static var sheetNavigationBarTopInset: CGFloat { current.sheetNavigationBarTopInset }
     package static var navigationBackButtonInset: CGFloat { current.navigationBackButtonInset }
+    package static var navigationBackButtonTop: CGFloat { current.navigationBackButtonTop }
+    package static var barsUseDeviceSafeArea: Bool { current.barsUseDeviceSafeArea }
+    package static var navigationLargeTitleSubtitleGap: CGFloat { current.navigationLargeTitleSubtitleGap }
+    package static var navigationLargeTitleTopWithSubtitle: CGFloat { current.navigationLargeTitleTopWithSubtitle }
+    package static var navigationEdgeBlur: CGFloat { current.navigationEdgeBlur }
+    package static var navigationEdgeTint: Double { current.navigationEdgeTint }
+    package static var navigationLargeTitleBottom: CGFloat { current.navigationLargeTitleBottom }
     package static var navigationBackButtonDiameter: CGFloat { current.navigationBackButtonDiameter }
     package static var navigationBackFill: RGBA { current.navigationBackFill }
     package static var navigationBackFillDark: RGBA { current.navigationBackFillDark }

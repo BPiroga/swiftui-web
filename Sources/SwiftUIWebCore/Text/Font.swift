@@ -174,7 +174,7 @@ extension Font {
             sizeCategory = nil
         }
         return ResolvedFont(family: family, size: size, weight: weight, italic: modifiers.italic,
-                            textStyle: textStyle, weightOverridden: weightOverridden, profile: profile.name,
+                            textStyle: textStyle, weightOverridden: weightOverridden, profile: profile.fontProfile,
                             tabularDigits: modifiers.monospacedDigit, sizeCategory: sizeCategory)
     }
 }
