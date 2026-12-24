@@ -660,7 +660,16 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
         }
         guard let target = node.layoutChildren.first else { return }
         let size = target.sizeThatFits(.unspecified)
-        target.place(at: CGPoint(x: (frame.width - size.width) / 2, y: contentInsets.top + (band - size.height) / 2), anchor: .topLeading,
+        var top = contentInsets.top, height = band
+        let metrics = environment.platformProfile.metrics
+        if metrics.barsUseDeviceSafeArea {
+            // An iPhone's large title and its search field come down with the content: the spinner
+            // stands above them, under the bar's buttons, and stays there as the pull goes on.
+            let bar = (frameInRoot.minY < 1 ? runtime.safeAreaInsets.top : 0) + metrics.navigationBarInlineHeight
+            top = min(top, bar)
+            height = min(band, metrics.refreshHeight)
+        }
+        target.place(at: CGPoint(x: (frame.width - size.width) / 2, y: top + (height - size.height) / 2), anchor: .topLeading,
                      proposal: ProposedViewSize(size), by: self)
     }
 
