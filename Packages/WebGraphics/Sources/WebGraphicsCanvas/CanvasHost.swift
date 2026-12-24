@@ -787,7 +787,10 @@ public final class CanvasSceneHost {
         // The gap between consecutive animation frames while frames run back to back: a gap
         // over one vsync with a short frame means the time went to the compositor, not here.
         frameGapMillis = lastFrameTime.map { (time - $0) * 1000 } ?? 0
-        let elapsed = lastFrameTime.map { min(0.1, time - $0) } ?? 0
+        // One frame far heavier than the others (a new screen being built) does not count in the
+        // animations it holds up: they go on from where they were instead of jumping ahead.
+        let stall = lastFrameWork > max(0.034, 2.5 * usualFrameWork) ? lastFrameWork - usualFrameWork : 0
+        let elapsed = lastFrameTime.map { min(0.1, max(1.0 / 120, time - $0 - stall)) } ?? 0
         advanceScriptedDrag(time: time)
         let animating = scene.advanceFrame(elapsed: elapsed)
         lastFrameTime = time
@@ -815,6 +818,8 @@ public final class CanvasSceneHost {
         lastDisplayList = list
         frameCount += 1
         frameMillis = (now - time) * 1000
+        lastFrameWork = now - time
+        usualFrameWork += (min(lastFrameWork, 0.1) - usualFrameWork) * 0.15
         framePhases = [(laidOut - time) * 1000, (rendered - laidOut) * 1000, (painted - rendered) * 1000 - jsPaintMillis, jsPaintMillis, semanticsMillis, (now - painted) * 1000 - semanticsMillis]
         // The first frame is on screen: a loading screen in the page can go (`index.html`
         // listens for `swiftuiwebready` on the container; it bubbles to the document).
@@ -830,6 +835,9 @@ public final class CanvasSceneHost {
 
     /// Time of the previous frame while frames run back to back (scroll animations).
     private var lastFrameTime: Double?
+    /// The seconds the last frame took to make, and a running average of them.
+    private var lastFrameWork = 0.0
+    private var usualFrameWork = 0.008
 
     /// A finger drag the debug bridge scripted (`__swiftuiwebDebug.drag`): one touch moving
     /// from `start` by `delta` over `duration` seconds, one step per frame, released at the

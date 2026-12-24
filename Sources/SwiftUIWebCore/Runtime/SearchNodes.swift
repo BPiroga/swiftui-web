@@ -17,6 +17,7 @@ package struct SearchSource {
     var keepsBar: Bool
     /// `searchSelection(_:)`: the field's selection binding.
     var selection: Binding<TextSelection?>? = nil
+    var placement: SearchFieldPlacement = .automatic
 
     @MainActor package var presented: Bool { isPresented() }
     @MainActor package var tokenCount: Int { tokens?.count() ?? 0 }
@@ -82,7 +83,7 @@ package final class SearchableNode<Content: View>: UnaryLayoutModifierNode<Conte
                      isPresented: { [weak self] in self?.isPresented ?? false },
                      setPresented: { [weak self] in self?.setPresented($0) },
                      keepsBar: environment._searchPresentationToolbarBehavior == .avoidHidingContent,
-                     selection: environment._searchSelection)
+                     selection: environment._searchSelection, placement: modifier.placement)
     }
 
     override package func update(view: ModifiedContent<Content, _SearchableModifier>, environment: EnvironmentValues, force: Bool) {
@@ -460,6 +461,89 @@ struct _IOSSearchBarView: View {
         .background(Capsule().fill(Color(PlatformMetrics.searchFieldFill))
             .shadow(color: Color.black.opacity(PlatformMetrics.searchFieldShadowAlpha),
                     radius: PlatformMetrics.searchFieldShadowRadius, y: PlatformMetrics.searchFieldShadowOffset))
+    }
+
+    private func cancel() {
+        source.text.wrappedValue = ""
+        source.setPresented(false)
+    }
+}
+
+/// The field of an iPhone's navigation bar drawer: a grey capsule under the title at rest; while
+/// the search is presented, glass in the bar's place with a circle that ends it.
+struct _IOSSearchDrawerView: View {
+    let source: SearchSource
+    let presented: Bool
+    @Environment(\.locale) private var locale
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: PlatformMetrics.searchDrawerCancelGap) {
+            field
+            if presented {
+                Button(action: cancel) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: PlatformMetrics.searchCancelGlyphSize, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: PlatformMetrics.searchDrawerFieldHeight, height: PlatformMetrics.searchDrawerFieldHeight)
+                        .background(Circle().fill(Material(thickness: .systemGlass)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(_SystemStrings.close(locale))
+            }
+        }
+        .padding(.horizontal, PlatformMetrics.searchDrawerFieldInset)
+        .onChange(of: focused) { _, now in
+            // Leaving the field keeps the search; only its circle ends it.
+            if now, !presented { source.setPresented(true) }
+        }
+        .onChange(of: presented, initial: true) { _, now in
+            if focused != now { focused = now }
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: PlatformMetrics.searchMagnifierSize))
+                .foregroundStyle(.primary)
+                .frame(width: PlatformMetrics.searchDrawerTextInset - PlatformMetrics.searchDrawerMagnifierInset, alignment: .leading)
+            if let tokens = source.tokens, tokens.count() > 0 {
+                HStack(spacing: PlatformMetrics.searchTokenGap) {
+                    ForEach(Array(tokens.views().enumerated()), id: \.offset) { entry in
+                        _SearchTokenTag(content: entry.element)
+                    }
+                }
+                .padding(.trailing, PlatformMetrics.searchTokenTextGap)
+            }
+            source.textField(source.prompt ?? _SystemStrings.search(locale))
+                .textFieldStyle(.plain)
+                .font(.body)
+                .focused($focused)
+            if presented && !source.text.wrappedValue.isEmpty {
+                Button(action: { source.text.wrappedValue = "" }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: PlatformMetrics.searchClearDiameter))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(_SystemStrings.clearText(locale))
+            }
+        }
+        .padding(.leading, PlatformMetrics.searchDrawerMagnifierInset)
+        .padding(.trailing, PlatformMetrics.searchDrawerMagnifierInset)
+        .frame(maxWidth: .infinity)
+        .frame(height: PlatformMetrics.searchDrawerFieldHeight)
+        .background { ground }
+    }
+
+    @ViewBuilder private var ground: some View {
+        if presented {
+            Capsule().fill(Material(thickness: .systemGlass))
+        } else {
+            Capsule().fill(Color(red: 118.0 / 255, green: 118.0 / 255, blue: 128.0 / 255).opacity(PlatformMetrics.searchDrawerFillAlpha))
+        }
     }
 
     private func cancel() {

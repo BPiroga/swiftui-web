@@ -445,21 +445,49 @@ extension _DialogContent: View {
     package var body: some View {
         let m = profile.metrics
         if profile.isIOS {
-            VStack(alignment: .leading, spacing: 0) {
+            _DialogColumn(fitsActions: m.dialogFitsLabels, minimum: m.dialogWidth - m.dialogInsets.leading - m.dialogInsets.trailing) {
                 if let title {
-                    title.font(.system(size: m.dialogTitleSize, weight: .bold)).padding(.horizontal, m.dialogTextInset).padding(.bottom, m.dialogTitleMessageGap)
+                    title.font(.system(size: m.dialogTitleSize, weight: m.dialogIsGlass ? .semibold : .bold)).padding(.horizontal, m.dialogTextInset).padding(.bottom, m.dialogTitleMessageGap)
                 }
-                message.font(.system(size: m.dialogMessageSize)).foregroundStyle(m.alertPlainButtonColorIsAccent ? Color.primary : Color.secondary).padding(.horizontal, m.dialogTextInset)
+                message.font(.system(size: m.dialogMessageSize)).lineSpacing(m.dialogMessageLineSpacing).foregroundStyle(m.alertPlainButtonColorIsAccent && !m.dialogIsGlass ? Color.primary : Color.secondary).padding(.horizontal, m.dialogTextInset)
                 _AlertActionsLayout(vertical: true, spacing: m.dialogButtonGap, stackedSpacing: m.dialogButtonGap, rowInset: 0, height: m.dialogButtonHeight) { actions }
                     .buttonStyle(_AlertButtonStyle(height: m.dialogButtonHeight, fillAlpha: m.dialogButtonFillAlpha, destructive: m.alertDestructiveColor, size: m.dialogTitleSize, dialog: true,
-                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent))
+                                                   cancelFilled: m.alertCancelFilled, plainIsAccent: m.alertPlainButtonColorIsAccent, onGlass: m.dialogIsGlass, labelInset: m.dialogLabelInset))
                     ._dismissesOnActivation()
                     .padding(.top, m.dialogMessageButtonsGap)
             }
             .padding(m.dialogInsets)
-            .frame(width: m.dialogWidth)
+            .frame(width: m.dialogFitsLabels ? nil : m.dialogWidth)
         } else {
             _AlertBody(title: title ?? Text(""), message: message, actions: actions)
+        }
+    }
+}
+
+/// A dialog's texts over its actions, from the leading edge: as wide as proposed or, on an
+/// iPhone, as its widest action needs.
+struct _DialogColumn: Layout {
+    let fitsActions: Bool
+    let minimum: CGFloat
+
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat? {
+        guard fitsActions, let actions = subviews.last else { return proposal.width }
+        let needed = max(minimum, actions.sizeThatFits(.unspecified).width)
+        return min(needed, proposal.width ?? needed)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = width(proposal, subviews)
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        return CGSize(width: width ?? sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for subview in subviews {
+            let inner = ProposedViewSize(width: bounds.width, height: nil)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: inner)
+            y += subview.sizeThatFits(inner).height
         }
     }
 }
@@ -482,18 +510,23 @@ package struct _AlertButtonStyle: ButtonStyle {
     /// the accent; iOS 27 draws every button on the grey capsule, cancel bold, in the primary colour.
     var cancelFilled = true
     var plainIsAccent = true
+    /// An iPhone's glass dialog: its actions wear the tint, in medium weight.
+    var onGlass = false
+    var labelInset: CGFloat = 0
+    @Environment(\.colorScheme) private var scheme
 
     package func makeBody(configuration: Configuration) -> some View {
         let cancel = configuration.role == .cancel && !dialog
         let filled = cancel && cancelFilled
         let color: Color = configuration.role == .destructive ? Color(red: destructive.red, green: destructive.green, blue: destructive.blue)
-            : filled ? .white : dialog || !plainIsAccent ? .primary : ._controlTint
+            : filled ? .white : onGlass ? ._controlTint : dialog || !plainIsAccent ? .primary : ._controlTint
         return configuration.label
-            .font(.system(size: size, weight: cancel ? .semibold : .regular))
+            .font(.system(size: size, weight: cancel ? .semibold : onGlass ? .medium : .regular))
             .foregroundStyle(color)
+            .padding(.horizontal, labelInset)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-            .background(Capsule().fill(filled ? Color._controlTint : Color.black.opacity(fillAlpha)))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .background(Capsule().fill(filled ? Color._controlTint : onGlass ? Color.primary.opacity(configuration.isPressed ? fillAlpha * 2.5 : fillAlpha) : scheme == .dark ? Color.white.opacity(fillAlpha * 1.8) : Color.black.opacity(fillAlpha)))
+            .opacity(configuration.isPressed && !onGlass ? 0.7 : 1)
     }
 }
 
@@ -521,7 +554,8 @@ package struct _AlertActionsLayout: Layout {
     package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let count = shown(subviews).count
         guard count > 0 else { return .zero }
-        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +)
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let width = proposal.width ?? (vertical ? widths.max() ?? 0 : widths.reduce(0, +))
         return CGSize(width: width, height: stacks(count) ? CGFloat(count) * height + CGFloat(count - 1) * stackedSpacing : height)
     }
 

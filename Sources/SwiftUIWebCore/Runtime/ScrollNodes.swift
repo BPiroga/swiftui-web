@@ -590,6 +590,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
             // The band stays open; the content above it settles from where the finger left it.
             stretched.height -= PlatformMetrics.refreshHeight
         }
+        if stretched.height > 0, let stack = environment._navigationContext?.stack { stretched.height -= stack.revealDrawer(for: self, pulled: stretched.height) }
         stretchTravel = .zero
         springBack(velocity: .zero)
     }

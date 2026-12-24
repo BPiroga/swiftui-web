@@ -262,7 +262,8 @@ package final class SafeAreaPaddingNode<Content: View>: SafeAreaNode<Content, _S
 @MainActor
 package final class IgnoresSafeAreaNode<Content: View>: UnaryLayoutModifierNode<Content, _IgnoresSafeAreaModifier> {
     override package var paintsOutsideFrame: Bool { true }
-    override package var changesChildSize: Bool { true }
+    /// On an iPhone a scroll view inside still runs under the bars of the edges it does not ignore.
+    override package var changesChildSize: Bool { !modifier.edges.isEmpty && !environment.platformProfile.metrics.barsUseDeviceSafeArea }
 
     /// The unsafe depth beyond each ignored edge (zero on the others).
     private var ignored: EdgeInsets {

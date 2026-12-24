@@ -8,6 +8,10 @@ package final class ShapeNode<V: _ShapePainting>: LeafNode<V> {
         view._shapeSizeThatFits(proposal)
     }
 
+    override package func update(view: V, environment: EnvironmentValues, force: Bool) {
+        blendingColors { super.update(view: view, environment: environment, force: force) }
+    }
+
     override package func paintSelf(into list: inout DisplayList, context: PaintContext) {
         _withContainerShape(for: self) { view._paintShape(in: absoluteBounds(context), environment: environment, scale: context.scale, into: &list) }
     }

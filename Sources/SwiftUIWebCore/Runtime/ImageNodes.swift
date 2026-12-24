@@ -34,8 +34,10 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
     override package func update(view: Image, environment: EnvironmentValues, force: Bool) {
         let previousSymbol = symbol
         let previousName: String? = { if case .system(let name) = self.view.source { return name } else { return nil } }()
-        super.update(view: view, environment: environment, force: force)
-        resolve()
+        blendingColors {
+            super.update(view: view, environment: environment, force: force)
+            resolve()
+        }
         updateSymbolEffects()
         if case .system(let name) = view.source, let previousName, name != previousName, let previousSymbol, environment.contentTransition.fades,
            let animation = runtime.effectiveUpdateAnimation(for: self) {
@@ -89,7 +91,8 @@ package final class ImageNode: LeafNode<Image>, _FrameSubscriber, _ImageNodeMark
             resource = nil
             // The environment's variants pick the named variant symbol: the first candidate with a
             // glyph and a measured size, else the first with a glyph (sized like the star).
-            let font = environment._resolvedFont
+            var font = environment._resolvedFont
+            font.size *= environment._symbolSizeFactor
             let candidates = environment.symbolVariants.names(for: base)
             // The iOS profile follows the iOS 26 simulator's sizes (the OS 26 generation); macOS the 27 table.
             func measure(_ name: String) -> SystemSymbolMetrics.Size? {

@@ -170,7 +170,8 @@ extension View {
 
     /// Expands this view out of its safe area on `edges`.
     nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View {
-        modifier(_IgnoresSafeAreaModifier(regions: regions, edges: edges))
+        // Only the container's insets are laid out here: the keyboard's region, or none, leaves them.
+        modifier(_IgnoresSafeAreaModifier(regions: regions, edges: regions.contains(.container) ? edges : []))
     }
 
     /// The older spelling of `ignoresSafeArea`.

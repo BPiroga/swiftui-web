@@ -51,8 +51,10 @@ package final class NodePresentation {
     package var color: Tween?
     package var effect: Tween?
     package var transition: TransitionState?
+    /// The colours a leaf's drawing starts from as it takes others, and how far it has gone.
+    package var blend: (from: [RGBA], progress: Tween)?
 
-    package var isEmpty: Bool { frame == nil && opacity == nil && color == nil && effect == nil && transition == nil }
+    package var isEmpty: Bool { frame == nil && opacity == nil && color == nil && effect == nil && transition == nil && blend == nil }
 }
 
 /// A weak reference for the runtime's list of animating nodes.
@@ -85,6 +87,7 @@ extension Runtime {
             if let tween = presentation.opacity, tween.isFinished(at: now) { presentation.opacity = nil }
             if let tween = presentation.color, tween.isFinished(at: now) { presentation.color = nil }
             if let tween = presentation.effect, tween.isFinished(at: now) { presentation.effect = nil }
+            if let blend = presentation.blend, blend.progress.isFinished(at: now) { presentation.blend = nil }
             if let transition = presentation.transition, transition.isFinished(at: now) {
                 presentation.transition = nil
                 if let onFinish = transition.onFinish { finished.append(onFinish) }
@@ -249,6 +252,71 @@ package final class TransactionScopeNode<Content: View>: TypedNode<ModifiedConte
     override package var nodeDescription: String { "Transaction" }
 }
 
+extension ViewNode {
+    /// Runs `update` and, when it changed the colours this leaf draws with under an animation,
+    /// carries them from the old ones to the new (a style resolves at painting: only the
+    /// drawing tells what changed).
+    package func blendingColors(_ update: () -> Void) {
+        guard hasBeenPlaced, let animation = runtime.effectiveUpdateAnimation(for: self) else { update(); return }
+        let before = drawnColors(blended: true)
+        update()
+        let after = drawnColors(blended: false)
+        guard before.count == after.count, before != after else { return }
+        let presentation = self.presentation ?? NodePresentation()
+        presentation.blend = (before, Tween(from: [0], to: [1], animation: animation, start: runtime.animationClock))
+        self.presentation = presentation
+        runtime.register(animating: self)
+    }
+
+    private func drawnColors(blended: Bool) -> [RGBA] {
+        let previousMetrics = PlatformMetrics.select(environment.platformProfile)
+        defer { PlatformMetrics.current = previousMetrics }
+        var list = DisplayList()
+        paintSelf(into: &list, context: PaintContext(origin: .zero, scale: 1))
+        if blended { blendColors(in: &list, from: 0) }
+        return list.commands.compactMap(\._ink)
+    }
+
+    /// Draws the commands since `start` in the colours of the blend in flight.
+    package func blendColors(in list: inout DisplayList, from start: Int) {
+        guard let blend = presentation?.blend else { return }
+        let t = blend.progress.value(at: runtime.animationClock)[0]
+        guard t < 1 else { return }
+        let inked = list.commands.indices[start...].filter { list.commands[$0]._ink != nil }
+        guard inked.count == blend.from.count else { return }
+        for (index, from) in zip(inked, blend.from) {
+            guard let to = list.commands[index]._ink else { continue }
+            // Mixed premultiplied, so that a colour coming from clear does not darken on its way.
+            let alpha = from.alpha + (to.alpha - from.alpha) * t
+            func mix(_ a: Double, _ b: Double) -> Double { alpha <= 0 ? b : min(1, max(0, (a * from.alpha * (1 - t) + b * to.alpha * t) / alpha)) }
+            list.commands[index]._ink = RGBA(red: mix(from.red, to.red), green: mix(from.green, to.green), blue: mix(from.blue, to.blue), alpha: min(1, max(0, alpha)))
+        }
+    }
+}
+
+extension DisplayCommand {
+    /// The plain colour the command draws with.
+    fileprivate var _ink: RGBA? {
+        get {
+            switch self {
+            case .fillRect(_, let color), .fillRRect(_, _, let color), .fillPath(_, let color, _), .strokePath(_, _, let color), .drawText(_, _, _, let color): color
+            default: nil
+            }
+        }
+        set {
+            guard let newValue else { return }
+            switch self {
+            case .fillRect(let rect, _): self = .fillRect(rect, newValue)
+            case .fillRRect(let rect, let radius, _): self = .fillRRect(rect, cornerRadius: radius, newValue)
+            case .fillPath(let path, _, let eoFill): self = .fillPath(path, newValue, eoFill: eoFill)
+            case .strokePath(let path, let style, _): self = .strokePath(path, style: style, newValue)
+            case .drawText(let text, let font, let origin, _): self = .drawText(text, font, origin: origin, newValue)
+            default: break
+            }
+        }
+    }
+}
+
 /// Records a transition for its content; identity for layout.
 @MainActor
 package protocol _TransitionProviding: AnyObject {
@@ -274,8 +342,8 @@ extension ViewNode {
     }
 
     /// Starts an insertion or removal transition on this node.
-    package func beginTransition(insertion: Bool, animation: Animation, onFinish: (@MainActor () -> Void)? = nil) {
-        let transition = declaredTransition()
+    package func beginTransition(insertion: Bool, animation: Animation, transition: AnyTransition? = nil, onFinish: (@MainActor () -> Void)? = nil) {
+        let transition = transition ?? declaredTransition()
         let effects = transition.effects(insertion: insertion)
         guard !effects.isIdentity || onFinish != nil else { return }
         let presentation = self.presentation ?? NodePresentation()
@@ -287,7 +355,7 @@ extension ViewNode {
 
     /// Replaces `child` (a structural child of this node) with a ghost that keeps painting
     /// through its removal transition when an animation is active, else unmounts it.
-    package func retire(_ child: ViewNode) {
+    package func retire(_ child: ViewNode, transition: AnyTransition? = nil) {
         guard let animation = runtime.effectiveUpdateAnimation(for: self) else { child.unmount(); return }
         let layoutNodes = child.layoutChildren
         guard !layoutNodes.isEmpty else { child.unmount(); return }
@@ -295,7 +363,7 @@ extension ViewNode {
         var pending = layoutNodes.count
         for node in layoutNodes {
             node.markExiting()
-            node.beginTransition(insertion: false, animation: animation) { [weak self, weak child] in
+            node.beginTransition(insertion: false, animation: animation, transition: transition) { [weak self, weak child] in
                 pending -= 1
                 guard pending == 0, let self, let child, let index = self.exitingChildren.firstIndex(where: { $0 === child }) else { return }
                 self.exitingChildren.remove(at: index)
@@ -305,9 +373,9 @@ extension ViewNode {
     }
 
     /// Starts insertion transitions on a freshly created structural child when an animation is active.
-    package func noteInserted(_ child: ViewNode) {
+    package func noteInserted(_ child: ViewNode, transition: AnyTransition? = nil) {
         guard let animation = runtime.effectiveUpdateAnimation(for: self) else { return }
-        for node in child.layoutChildren { node.beginTransition(insertion: true, animation: animation) }
+        for node in child.layoutChildren { node.beginTransition(insertion: true, animation: animation, transition: transition) }
     }
 
     /// Ghosts left by structural descendants that are not layout nodes, painted by this node.

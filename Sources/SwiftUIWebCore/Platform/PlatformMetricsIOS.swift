@@ -36,11 +36,11 @@ extension PlatformMetricsTable {
         t.listGroupedContentInset = 20
         t.listLabelIconScale = nil
         t.listGroupedRowPadding = 13.5
-        // A compact date: a 33 pt capsule, its text 12 in.
-        t.datePillHeight = 33
-        t.dateTimePillHeight = 33
-        t.datePillPadding = 12
-        t.datePillCornerRadius = 16.5
+        // A compact date: a 34.5 pt capsule, its text 12.5 in.
+        t.datePillHeight = 34.5
+        t.dateTimePillHeight = 34.5
+        t.datePillPadding = 12.5
+        t.datePillCornerRadius = 17.25
         // Sheets: the large card starts at the safe area's top, a floating one 8 from the edges;
         // the bar inside 16 below the card's top.
         t.sheetTopInset = 62
@@ -49,8 +49,27 @@ extension PlatformMetricsTable {
         t.sheetMediumBottomInset = 8
         t.sheetScalesFloatingContent = true
         t.sheetFloatingBottomRadius = 54
-        t.sheetGrabberSize = CGSize(width: 36, height: 5)
+        t.sheetGrabberSize = CGSize(width: 60, height: 5)
         t.sheetNavigationBarTopInset = 16
+        // A confirmation dialog: 48 pt capsules 8 apart, 16 in; the text 30 in.
+        t.dialogFitsLabels = true
+        t.dialogIsGlass = true
+        t.dialogLabelInset = 25
+        t.dialogWindowMargin = 10
+        t.dialogCornerRadius = 38
+        t.dialogInsets = EdgeInsets(top: 22, leading: 16, bottom: 16, trailing: 16)
+        t.dialogTextInset = 14
+        t.dialogMessageSize = 15
+        t.dialogMessageLineSpacing = 2
+        t.dialogTitleMessageGap = 7.5
+        t.dialogMessageButtonsGap = 20.5
+        t.dialogButtonHeight = 48
+        t.dialogButtonGap = 8
+        t.dialogButtonFillAlpha = 0.06
+        t.dialogArrowWidth = 27
+        t.dialogCentredOnSource = false
+        t.dialogSourceGap = 1.25
+        t.dialogArrowHeight = 13
         return t
     }()
 

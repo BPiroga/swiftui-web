@@ -23,7 +23,7 @@ extension Runtime {
     /// ends them all.
     package func updateHover(at point: CGPoint?) {
         var current: [ViewNode & _HoverTracking] = []
-        if let point {
+        if let point, !fingerIsDown {
             for node in hoverTrackingNodes where node.frameInRoot.contains(point) { current.append(node) }
         }
         for node in hovered where !current.contains(where: { $0 === node }) {
@@ -228,7 +228,8 @@ package final class HoverEffectNode<Content: View>: UnaryLayoutModifierNode<Cont
     private var isInside = false
 
     private var effectKind: HoverEffect.Kind? {
-        guard environment.platformProfile.isIOS, environment._hoverEffectsEnabled, modifier.isEnabled ?? true, environment.isEnabled else { return nil }
+        // The effects are iPadOS's: an iPhone has no pointer to hover with.
+        guard environment.platformProfile.isIOS, !environment.platformProfile.metrics.barsUseDeviceSafeArea, environment._hoverEffectsEnabled, modifier.isEnabled ?? true, environment.isEnabled else { return nil }
         let effect = modifier.effect.kind == .automatic ? (environment._defaultHoverEffect?.kind ?? .highlight) : modifier.effect.kind
         if effect == .empty { return nil }
         return effect == .automatic ? .highlight : effect
@@ -246,7 +247,7 @@ package final class HoverEffectNode<Content: View>: UnaryLayoutModifierNode<Cont
         presentation.effect = Tween(from: [old], to: [inside ? 1 : 0], animation: .easeInOut(duration: PlatformMetrics.hoverEffectDuration), start: runtime.animationClock)
         self.presentation = presentation
         runtime.register(animating: self)
-        runtime.setNeedsDisplay()
+        runtime.requestRepaint()
     }
 
     override package var paintsOutsideFrame: Bool { true }

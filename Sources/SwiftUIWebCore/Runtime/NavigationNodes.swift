@@ -209,6 +209,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var largeItems: [_ToolbarItemData] = []
         /// The large title's own height, which the scroll takes away.
         var collapse: CGFloat = 0
+        /// What the search field's drawer adds under the title (`navigationBarDrawer`), which the
+        /// scroll takes away first.
+        var drawer: CGFloat = 0
         var showsLargeTitle: Bool { large && !collapsed }
         /// Whether the inline title is a control (a chevron that opens the title menu), mounted
         /// as `titleBar` rather than drawn (#649). A large title stays text.
@@ -250,7 +253,13 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if nodes.contains(where: Self.holdsStack) { return nil }
         // A presented search hides the bar (ios/search/active) unless the search keeps it; the
         // content still lays out as under its bar (`settleBarModes`: the list keeps no top inset).
-        if hiddenBySearch, let search = search(over: nodes), search.isPresented, !search.searchSource.keepsBar { return nil }
+        let search = search(over: nodes)
+        let inDrawer = search.map(usesDrawer) ?? false
+        if hiddenBySearch, let search, search.isPresented, !search.searchSource.keepsBar {
+            // The drawer's field takes the place of the bar's title and buttons.
+            guard inDrawer else { return nil }
+            return Bar(title: nil, large: false, collapsed: false, back: false, height: barTopInset + environment.platformProfile.metrics.navigationBarInlineHeight, items: [])
+        }
         let titleProvider = top.descendants(where: { $0 is any _NavigationTitleProviding }).first as? any _NavigationTitleProviding
         let title = titleProvider?._navigationTitle
         let menu = (top.descendants(where: { $0 is any _ToolbarTitleMenuProviding }).first as? any _ToolbarTitleMenuProviding)?._titleMenu
@@ -285,10 +294,11 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             largeHeight = m.navigationLargeTitleTopWithSubtitle + lineHeight(.largeTitle) + m.navigationLargeTitleSubtitleGap + lineHeight(.subheadline) + m.navigationLargeTitleBottom
         }
         // On a device bar the large title scrolls with the content, which keeps its inset.
-        let height = (showsLarge || (large && usesDeviceBars) ? largeHeight : m.navigationBarInlineHeight) + barTopInset
+        let drawer = inDrawer && search.map(showsDrawer) == true ? m.searchDrawerHeight : 0
+        let height = (showsLarge || (large && usesDeviceBars) ? largeHeight : m.navigationBarInlineHeight) + barTopInset + drawer
         return Bar(title: title == "" || principal || withoutTitle ? nil : title, large: large, collapsed: large && collapsed, back: back, height: height, items: items,
                    rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle, largeItems: large ? largeItems : [],
-                   collapse: usesDeviceBars ? largeHeight - m.navigationBarInlineHeight : m.navigationLargeTitleCollapse)
+                   collapse: usesDeviceBars ? largeHeight - m.navigationBarInlineHeight : m.navigationLargeTitleCollapse, drawer: drawer)
     }
 
     private func lineHeight(_ style: Font.TextStyle) -> CGFloat {
@@ -336,6 +346,136 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         return nil
     }
 
+    // MARK: The search drawer (iPhone)
+
+    /// The searches whose drawer shows its field at rest: after a search, or pulled down.
+    private var drawersShown: Set<ObjectIdentifier> = []
+    /// The search whose field the last layout placed in the drawer, and whether it was presented.
+    private var drawerSearch: (key: ObjectIdentifier, presented: Bool)?
+    /// The field on its way between the drawer and the bar's place: how far it is presented, in
+    /// thousandths, and what that changes of the bar.
+    private var drawerSpring: MotionSpring?
+    private var drawerMove: (rest: Bar, distance: CGFloat, fieldDistance: CGFloat)?
+    private var drawerClock: Double?
+
+    /// Whether the field goes in the bar's drawer: asked for, or left to the system in a tab view,
+    /// whose bar holds the bottom of the screen.
+    private func usesDrawer(_ search: any _SearchProviding) -> Bool {
+        guard usesDeviceBars else { return false }
+        let name = search.searchSource.placement.name
+        if name.hasPrefix("navigationBarDrawer") { return true }
+        guard name == "automatic" else { return false }
+        var node = parent
+        while let current = node, !(current is PresentationNode) {
+            if current is TabViewNode { return true }
+            node = current.parent
+        }
+        return false
+    }
+
+    private func isAlwaysShown(_ search: any _SearchProviding) -> Bool { search.searchSource.placement.name == "navigationBarDrawerAlways" }
+    private func showsDrawer(_ search: any _SearchProviding) -> Bool { isAlwaysShown(search) || drawersShown.contains(ObjectIdentifier(search)) }
+
+    /// Starts the field's movement when the search was presented or dismissed since the last
+    /// layout of the same screen; a dismissed one leaves its field in the drawer.
+    private func followDrawer() {
+        guard let search = search(over: groups.last ?? []), usesDrawer(search) else {
+            drawerSearch = nil
+            endDrawerMove()
+            return
+        }
+        let key = ObjectIdentifier(search), presented = search.isPresented
+        defer { drawerSearch = (key, presented) }
+        guard let previous = drawerSearch, previous.key == key, previous.presented != presented else { return }
+        let screens = self.screens
+        let index = screens.count - 1
+        func restBar() -> Bar? {
+            bar(over: screens[index].nodes, index: index, previousLarge: index > 0 && laidOutBars.count > index - 1 ? laidOutBars[index - 1]?.large ?? false : false, hiddenBySearch: false)
+        }
+        let before = restBar()
+        if !presented { drawersShown.insert(key) }
+        guard let after = restBar(), let before, runtime.animatesMotion, !search.searchSource.keepsBar else { return }
+        let rest = presented ? before : after
+        let m = environment.platformProfile.metrics
+        let inline = barTopInset + m.navigationBarInlineHeight
+        let scroll = presented ? min(max(0, largeTitleScroll), rest.height - inline) : 0
+        drawerMove = (rest, rest.height - inline - scroll, rest.height - inline - scroll - (presented && rest.drawer == 0 ? 0 : rest.drawer))
+        drawerSpring = MotionSpring(value: drawerSpring?.value ?? (presented ? 0 : 1000), velocity: drawerSpring?.velocity ?? 0, target: presented ? 1000 : 0,
+                                    response: presented ? m.searchOpenResponse : m.searchCloseResponse)
+        drawerClock = nil
+        if !drawerSubscribed {
+            drawerSubscribed = true
+            runtime.paintAnimations += 1
+            if !slideIsSubscribed { runtime.subscribeFrames(self) }
+        }
+    }
+    private var drawerSubscribed = false
+
+    private func endDrawerMove() {
+        drawerSpring = nil
+        drawerMove = nil
+        guard drawerSubscribed else { return }
+        drawerSubscribed = false
+        runtime.paintAnimations -= 1
+        if !slideIsSubscribed { runtime.unsubscribeFrames(self) }
+        runtime.requestLayout(invalidatingSizes: false)
+    }
+
+    private func advanceDrawer(now: Double) {
+        guard var spring = drawerSpring else { return }
+        spring.advance(by: drawerClock.map { now - $0 } ?? 1.0 / 60)
+        drawerClock = now
+        drawerSpring = spring
+        if abs(spring.value - spring.target) < 2, abs(spring.velocity) < 40 { endDrawerMove() }
+        runtime.requestRepaint()
+    }
+
+    /// How far the field is presented, 0 to 1, while it moves.
+    private var drawerProgress: Double? { drawerSpring.map { min(1, max(0, Double($0.value) / 1000)) } }
+
+    /// The content let go `distance` below its place: the drawer opens in what it uncovered.
+    /// Returns the height the bar took of it.
+    package func revealDrawer(for node: ViewNode, pulled distance: CGFloat) -> CGFloat {
+        guard node === topScrollView, let bar = laidOutBars.last ?? nil, bar.drawer == 0, let search = search(over: groups.last ?? []), usesDrawer(search), !search.isPresented,
+              distance >= environment.platformProfile.metrics.searchDrawerHeight else { return 0 }
+        drawersShown.insert(ObjectIdentifier(search))
+        runtime.requestFullLayout()
+        return environment.platformProfile.metrics.searchDrawerHeight
+    }
+
+    /// The scroll left to the large title once the drawer has closed under it.
+    private func titleScroll(_ scroll: CGFloat, under bar: Bar?) -> CGFloat {
+        guard let drawer = bar?.drawer, drawer > 0, scroll > 0 else { return scroll }
+        return max(0, scroll - drawer)
+    }
+
+    /// The field over the screen: in its drawer, closing as the content scrolls, or in the bar's
+    /// place while the search is presented.
+    private func paintDrawer(bar: Bar?, into list: inout DisplayList, context: PaintContext) {
+        guard let drawerSearch, let nodes = searchBar?.layoutChildren, !nodes.isEmpty else { return }
+        let bounds = absoluteBounds(context)
+        let start = list.commands.count
+        var shift: CGFloat = 0, opacity = 1.0
+        if let progress = drawerProgress, let move = drawerMove {
+            shift = move.fieldDistance * (drawerSearch.presented ? 1 - progress : -progress)
+            if drawerSearch.presented, move.rest.drawer == 0 { opacity = min(1, progress * 2) }
+        } else if !drawerSearch.presented {
+            guard let bar, bar.drawer > 0 else { return }
+            let scroll = largeTitleScroll
+            shift = scroll < 0 ? -scroll : 0
+            let left = PlatformMetrics.searchDrawerFieldHeight - max(0, scroll)
+            guard left > 0 else { return }
+            if scroll > 0 {
+                opacity = Double(max(0, 1 - scroll / (PlatformMetrics.searchDrawerFieldHeight * 0.6)))
+                list.append(.save)
+                list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY + (nodes[0].frame.minY), width: bounds.width, height: left)))
+            }
+        }
+        for node in nodes { node.paint(into: &list, context: context.child(at: node.presentedFrame.offsetBy(dx: 0, dy: shift))) }
+        if opacity < 1 { list.fade(from: start, by: opacity) }
+        if drawerSearch.presented == false, drawerProgress == nil, largeTitleScroll > 0 { list.append(.restore) }
+    }
+
     /// What the search takes from a screen (ios/search): a 76 pt band at the bottom for the
     /// field at rest, 60 while presented; presented, the hidden bar leaves a 10 pt inset at the
     /// top and an active scope bar a 44 pt band under it.
@@ -345,6 +485,8 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         var scopes: SearchScopeSource?
         var top: CGFloat
         var bottom: CGFloat
+        /// The field is in the bar's drawer (or, presented, in the bar's place).
+        var inDrawer = false
     }
 
     private func searchChrome(over nodes: [ViewNode]) -> SearchChrome? {
@@ -352,6 +494,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let source = provider.searchSource
         let presented = provider.isPresented
         let scopes = presented ? runtime.activeSearchScopes : nil
+        if usesDrawer(provider) {
+            guard presented || showsDrawer(provider) else { return nil }
+            return SearchChrome(source: source, presented: presented, scopes: scopes, top: scopes == nil ? 0 : PlatformMetrics.searchScopeBandHeight, bottom: 0, inDrawer: true)
+        }
         var top: CGFloat = presented && !source.keepsBar ? PlatformMetrics.searchPresentedTopInset : 0
         if scopes != nil { top += PlatformMetrics.searchScopeBandHeight }
         return SearchChrome(source: source, presented: presented, scopes: scopes, top: top,
@@ -367,13 +513,18 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             scopeBar = nil
             return
         }
-        let barView = AnyView(_IOSSearchBarView(source: chrome.source, presented: chrome.presented))
+        let barView = chrome.inDrawer ? AnyView(_IOSSearchDrawerView(source: chrome.source, presented: chrome.presented))
+            : AnyView(_IOSSearchBarView(source: chrome.source, presented: chrome.presented))
         if let searchBar {
             searchBar.update(view: barView, environment: environment, force: false)
         } else {
             searchBar = AnyView._makeNode(_NodeContext(view: barView, parent: self, environment: environment))
         }
-        let band = CGRect(x: 0, y: frame.height - chrome.bottom, width: frame.width, height: chrome.bottom)
+        var band = CGRect(x: 0, y: frame.height - chrome.bottom, width: frame.width, height: chrome.bottom)
+        if chrome.inDrawer {
+            band.size.height = PlatformMetrics.searchDrawerFieldHeight
+            band.origin.y = chrome.presented ? barTopInset : barHeight - PlatformMetrics.searchDrawerHeight
+        }
         for node in searchBar?.layoutChildren ?? [] {
             node.place(at: band.origin, anchor: .topLeading, proposal: ProposedViewSize(band.size), by: self)
         }
@@ -395,7 +546,12 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         }
     }
 
-    private var searchChromeNodes: [ViewNode] { (scopeBar?.layoutChildren ?? []) + (searchBar?.layoutChildren ?? []) }
+    private var searchChromeNodes: [ViewNode] {
+        var nodes = scopeBar?.layoutChildren ?? []
+        // A field the scroll has closed the drawer on cannot be touched.
+        if drawerSearch?.presented != false || largeTitleScroll < PlatformMetrics.searchDrawerFieldHeight / 2 { nodes += searchBar?.layoutChildren ?? [] }
+        return nodes
+    }
 
     /// Mounts, updates or drops a screen's bar items (iOS) and places them across the bar, its
     /// large title's items under them.
@@ -435,10 +591,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     }
 
     private var topChrome: ScreenChrome? { screens.last.flatMap { chromes[key(of: $0)] } }
-    private var itemsBarNodes: [ViewNode] { topChrome?.items?.layoutChildren ?? [] }
+    private var itemsBarNodes: [ViewNode] { drawerSearch?.presented == true ? [] : topChrome?.items?.layoutChildren ?? [] }
     /// The top screen's large title items, while they show.
     private var largeTitleNodes: [ViewNode] {
-        guard let bar = laidOutBars.last ?? nil, bar.large, largeTitleScroll < bar.collapse else { return [] }
+        guard let bar = laidOutBars.last ?? nil, bar.large, titleScroll(largeTitleScroll, under: bar) < bar.collapse else { return [] }
         return topChrome?.largeTitle?.layoutChildren ?? []
     }
 
@@ -545,9 +701,19 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         guard environment.platformProfile.isIOS, node === topScrollView else { return }
         if usesDeviceBars {
             // The bar draws from the offset; only a title that is a control has to be placed again.
-            guard let screen = screens.last, let bar = laidOutBars.last ?? nil, bar.large else { return }
+            guard let screen = screens.last, let bar = laidOutBars.last ?? nil else { return }
+            if bar.drawer > 0, node.contentOffset.y >= bar.drawer, !runtime.isLayingOut, let search = search(over: screen.nodes), !isAlwaysShown(search) {
+                // The drawer is closed: the bar gives its height back and the content stays put.
+                drawersShown.remove(ObjectIdentifier(search))
+                laidOutBars[laidOutBars.count - 1]?.drawer = 0
+                laidOutBars[laidOutBars.count - 1]?.height -= bar.drawer
+                _ = node.scroll(by: CGSize(width: 0, height: -bar.drawer))
+                runtime.requestFullLayout()
+                return
+            }
+            guard bar.large else { return }
             let collapsed = screen.entry?.collapsed ?? rootCollapsed
-            let now = node.contentOffset.y >= bar.collapse - 0.5
+            let now = node.contentOffset.y >= bar.collapse + bar.drawer - 0.5
             guard now != collapsed else { return }
             setCollapsed(now, on: screen)
             if !runtime.isLayingOut, bar.rename != nil || bar.menu != nil { runtime.requestFullLayout() }
@@ -586,7 +752,12 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// Where a scroll of the top screen that would rest at `projected` rests instead: at either
     /// end of the large title, never with half of it gone. Nil when it may rest there.
     package func restingOffset(for node: ViewNode, projected: CGFloat, maximum: CGFloat) -> CGFloat? {
-        guard usesDeviceBars, node === topScrollView, let bar = laidOutBars.last ?? nil, bar.large else { return nil }
+        guard usesDeviceBars, node === topScrollView, let bar = laidOutBars.last ?? nil, bar.large || bar.drawer > 0 else { return nil }
+        if bar.drawer > 0 {
+            // The drawer rests open or closed as well.
+            guard projected > 0, projected < bar.drawer + bar.collapse / 2, maximum >= bar.drawer else { return nil }
+            return projected < bar.drawer / 2 ? 0 : bar.drawer
+        }
         guard projected > 0, projected < bar.collapse else { return nil }
         return maximum < bar.collapse || projected < bar.collapse / 2 ? 0 : bar.collapse
     }
@@ -822,7 +993,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         guard !slideIsSubscribed else { return }
         slideIsSubscribed = true
         runtime.paintAnimations += 1
-        runtime.subscribeFrames(self)
+        if !drawerSubscribed { runtime.subscribeFrames(self) }
     }
 
     private func finishSlide() {
@@ -833,7 +1004,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if slideIsSubscribed {
             slideIsSubscribed = false
             runtime.paintAnimations -= 1
-            runtime.unsubscribeFrames(self)
+            if !drawerSubscribed { runtime.unsubscribeFrames(self) }
         }
         for entry in slide.leaving { entry.node?.unmount() }
         // The other screen's items go with it.
@@ -848,6 +1019,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// Each frame of a slide repaints (without laying the page out again); the last one
     /// settles the screens.
     package func frameDidAdvance() {
+        advanceDrawer(now: runtime.animationClock)
         guard var spring = slideSpring, !isSwiping else { return }
         let now = runtime.animationClock
         spring.advance(by: slideClock.map { now - $0 } ?? 1.0 / 60)
@@ -966,6 +1138,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         // modes again before they are placed (the list under it drops its top inset).
         settleBarModes(force: false)
         topScrollView = findTopScrollView()
+        if usesDeviceBars { followDrawer() }
         var bars = self.bars
         laidOutBars = bars
         if usesDeviceBars {
@@ -1031,7 +1204,12 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let screens = self.screens
         guard let top = screens.last else { return }
         var live: Set<ObjectIdentifier> = [key(of: top)]
-        layoutChrome(bars.last ?? nil, for: key(of: top))
+        if drawerSearch?.presented == true, let rest = bar(over: top.nodes, index: screens.count - 1, previousLarge: false, hiddenBySearch: false) {
+            // Out of sight under the presented field, they come back with its dismissal.
+            layoutChrome(rest, for: key(of: top))
+        } else {
+            layoutChrome(bars.last ?? nil, for: key(of: top))
+        }
         if let slide {
             let other = slide.lowerKey == key(of: top) ? slide.upperKey : slide.lowerKey
             let bar = screens.firstIndex { key(of: $0) == other }.flatMap { $0 < bars.count ? bars[$0] : nil } ?? (other == slide.upperKey ? slide.upperBar : nil)
@@ -1092,9 +1270,17 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             var top = bars.last ?? nil
             // The title control (`titleBar`) draws the inline title itself.
             if titleBar != nil, top?.titleIsControl == true { top?.title = nil }
-            paintScreen(groups.last ?? [], bar: top, shift: 0, barOpacity: 1, scroll: largeTitleScroll, chrome: chromes[topKey], into: &list, context: context)
-            paintItems(of: chromes[topKey], bar: top, opacity: 1, into: &list, context: context)
-            for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
+            if let progress = drawerProgress, let move = drawerMove, let drawerSearch {
+                // The content goes with the field; the bar's title and buttons fade under it.
+                let presented = drawerSearch.presented
+                paintScreen(groups.last ?? [], bar: move.rest, shift: 0, contentShift: move.distance * (presented ? 1 - progress : -progress), barOpacity: 1 - min(1, progress * 2),
+                            scroll: presented ? 0 : move.distance * progress, chrome: chromes[topKey], into: &list, context: context)
+                paintItems(of: chromes[topKey], bar: move.rest, opacity: 1 - min(1, progress * 2), into: &list, context: context)
+            } else {
+                paintScreen(groups.last ?? [], bar: top, shift: 0, barOpacity: 1, scroll: largeTitleScroll, chrome: chromes[topKey], into: &list, context: context)
+                if drawerSearch?.presented != true { paintItems(of: chromes[topKey], bar: top, opacity: 1, into: &list, context: context) }
+            }
+            paintChromeNodes(bar: top, into: &list, context: context)
             return
         }
         let bounds = absoluteBounds(context)
@@ -1116,7 +1302,18 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         // The bars' buttons stay where they are and fade into one another (iOS 26).
         paintItems(of: chromes[slide.lowerKey], bar: lowerBar, opacity: max(0, 1 - 2 * cover), into: &list, context: context)
         paintItems(of: chromes[slide.upperKey], bar: upperBar, opacity: max(0, 2 * cover - 1), into: &list, context: context)
-        for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
+        paintChromeNodes(bar: bars.last ?? nil, into: &list, context: context)
+    }
+
+    /// The hosted items over the screens, the drawer's field where the scroll and its own
+    /// movement have it.
+    private func paintChromeNodes(bar: Bar?, into list: inout DisplayList, context: PaintContext) {
+        guard drawerSearch != nil, searchBar != nil else {
+            for node in chromeNodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
+            return
+        }
+        for node in titleBarNodes + shownBottomBarNodes + (scopeBar?.layoutChildren ?? []) { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
+        if slide == nil { paintDrawer(bar: bar, into: &list, context: context) }
     }
 
     /// A screen's back button and toolbar items at `opacity`.
@@ -1136,7 +1333,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// One screen shifted sideways by `shift`: its ground (a grouped list's continues under the
     /// bar, as on iOS: ios/nav/basic is grey throughout), its nodes, then its bar's band and
     /// title, which travel with the screen and fade to `barOpacity`.
-    private func paintScreen(_ nodes: [ViewNode], bar: Bar?, shift: CGFloat, barOpacity: Double, scroll: CGFloat, chrome: ScreenChrome?,
+    private func paintScreen(_ nodes: [ViewNode], bar: Bar?, shift: CGFloat, contentShift: CGFloat = 0, barOpacity: Double, scroll: CGFloat, chrome: ScreenChrome?,
                              into list: inout DisplayList, context: PaintContext) {
         let bounds = absoluteBounds(context)
         if shift != 0 {
@@ -1144,15 +1341,16 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             list.append(.concat(CGAffineTransform(translationX: shift, y: 0)))
         }
         let start = list.commands.count
+        let opaque = usesDeviceBars ? runtime.presentation(containing: self)?.groundOpacity ?? 1 : 1
         if bar != nil, let top = nodes.first,
            let ground = (top.descendants(where: { $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
-            list.append(.fillRect(bounds, ground.resolve(in: environment)))
+            list.append(.fillRect(bounds, ground.resolve(in: environment).multiplyingAlpha(by: opaque)))
         } else if environment.platformProfile.isIOS {
             // An iOS screen is opaque: the window's colour (white; black in the dark appearance)
             // behind content without a ground of its own (ios/dark/nav `push`).
-            list.append(.fillRect(bounds, environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme)))
+            list.append(.fillRect(bounds, environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme).multiplyingAlpha(by: opaque)))
         }
-        for node in nodes { node.paint(into: &list, context: context.child(at: node.presentedFrame)) }
+        for node in nodes { node.paint(into: &list, context: context.child(at: node.presentedFrame.offsetBy(dx: 0, dy: contentShift))) }
         if let bar {
             if usesDeviceBars {
                 // A `safeAreaBar` under the bar blurs the content up to the window's edge itself.
@@ -1173,6 +1371,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let profile = environment.platformProfile
         let top = bounds.minY + barTopInset
         let band = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: barTopInset + PlatformMetrics.navigationBarInlineHeight)
+        let scroll = titleScroll(scroll, under: bar)
         let past = bar.large ? scroll - bar.collapse : scroll
         let background = runtime.toolbarBackground(for: .navigationBar)
         if let style = background.style {
@@ -1352,6 +1551,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     override package func unmount() {
         finishSlide()
+        endDrawerMove()
         for entry in entries { entry.node?.unmount() }
         entries.removeAll()
         searchBar?.unmount()

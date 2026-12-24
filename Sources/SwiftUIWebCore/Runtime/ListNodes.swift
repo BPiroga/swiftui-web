@@ -210,7 +210,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
                 }
                 // `listSectionMargins(.top, length)`: the header text starts that far below.
                 if let margin = element.node.environment._listSectionMargins?.top { top = margin }
-                let size = element.node.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+                var size = element.node.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+                let limit = contentWidth - 2 * profile.contentInset
+                if size.width > limit { size = element.node.sizeThatFits(ProposedViewSize(width: limit, height: nil)) }
                 element.contentFrame = CGRect(x: profile.margin + profile.contentInset, y: y + top,
                                               width: min(size.width, contentWidth - 2 * profile.contentInset), height: size.height)
                 element.frame = CGRect(x: 0, y: y, width: width, height: top + size.height + profile.headerBottom)
@@ -218,7 +220,9 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
             case .footer where iOSLayout:
                 // iOS (ios/list/footer): the footnote text 8 below its card in a 21 pt slot (UIKit's
                 // label height for the 18.5 pt line), the next card 23.5 below the slot.
-                let size = element.node.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+                var size = element.node.sizeThatFits(ProposedViewSize(width: nil, height: nil))
+                let limit = contentWidth - 2 * profile.contentInset
+                if size.width > limit { size = element.node.sizeThatFits(ProposedViewSize(width: limit, height: nil)) }
                 let followedByHeader = index + 1 < elements.count && elements[index + 1].kind == .header
                 element.contentFrame = CGRect(x: profile.margin + profile.contentInset, y: y + PlatformMetrics.listGroupedFooterTop,
                                               width: min(size.width, contentWidth - 2 * profile.contentInset), height: size.height)

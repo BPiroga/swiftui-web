@@ -324,6 +324,14 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var dialogSourceGap: CGFloat = 1.25                   // from the arrow's tip to the source's edge
     package var dialogCentredOnSource = false                     // iOS 27: the panel is centred on its source (no arrow), clamped to the window
     package var dialogGlassFill: RGBA = RGBA(r: 245, g: 246, b: 246)    // iOS: the material over white, no dim
+    package var dialogFitsLabels = false                         // iPhone 17: as wide as its widest action needs, `dialogWidth` at least
+    package var dialogLabelInset: CGFloat = 0                     // a label's sides in its capsule, for that width
+    package var dialogWindowMargin: CGFloat = 0                   // kept from the window's sides
+    package var dialogMessageLineSpacing: CGFloat = 0
+    package var dialogIsGlass = false                             // blurs what is under it; its actions wear the tint in medium weight
+    package var presentationPopOpenResponse = 0.3                 // iPhone 17: a dialog is still after 230 to 400 ms
+    package var presentationPopCloseResponse = 0.22
+    package var sheetGlassTintAlpha = 0.72                         // iPhone 17: a floating sheet without a background: 235 over the dimmed white
     package var dialogButtonFillAlpha = 16.0 / 255                // (230) over the panel's 245
     package var tabBarAtBottom = false                            // iOS: the floating capsule at the window's bottom
     package var tabBarContentBottomInset: CGFloat = 83            // iOS: the content area ends 83 above the window's bottom
@@ -886,6 +894,17 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var searchPresentedFieldInset: CGFloat = 12
     package var searchFieldTop: CGFloat = 1                                   // below the band's top at rest
     package var searchPresentedFieldTop: CGFloat = 0.5
+    // The field in the navigation bar's drawer (iPhone 17, iOS 26.1): under the title at rest, in
+    // the bar's place while presented, next to a circle that ends the search.
+    package var searchDrawerHeight: CGFloat = 54
+    package var searchDrawerFieldHeight: CGFloat = 44
+    package var searchDrawerFieldInset: CGFloat = 16
+    package var searchDrawerMagnifierInset: CGFloat = 12
+    package var searchDrawerTextInset: CGFloat = 39
+    package var searchDrawerCancelGap: CGFloat = 11
+    package var searchDrawerFillAlpha = 0.12
+    package var searchOpenResponse = 0.42
+    package var searchCloseResponse = 0.3
     package var searchFieldFill = RGBA(r: 252, g: 253, b: 255, a: 0.8)        // (250, 251, 254) over the grey ground, 252 over white
     package var searchFieldShadowAlpha = 0.08
     package var searchFieldShadowRadius: CGFloat = 8

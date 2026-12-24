@@ -19,9 +19,26 @@ enum PainterScript {
       let tabularSlot = 0;
       const slotCache = new Map();
       function isDigit(ch) { return ch >= '0' && ch <= '9'; }
+      // Where the system has no rounded face the page's Nunito stands in; at the same weight it is
+      // lighter than San Francisco Rounded, so it is drawn heavier.
+      let hasRounded, standIns = new Map();
+      function drawnFont(ctx, css) {
+        if (css.indexOf('ui-rounded, Nunito') < 0) return css;
+        if (hasRounded === undefined) {
+          const width = family => { ctx.font = '72px ' + family; return ctx.measureText('mmmiiiWW').width; };
+          hasRounded = width('ui-rounded, monospace') !== width('monospace') || width('ui-rounded, serif') !== width('serif');
+        }
+        if (hasRounded) return css;
+        let drawn = standIns.get(css);
+        if (drawn === undefined) {
+          drawn = css.replace(/^(italic )?(\d+) /, (_, italic, weight) => (italic || '') + Math.min(1000, Number(weight) + (weight >= 600 ? 90 : weight >= 500 ? 70 : 50)) + ' ');
+          standIns.set(css, drawn);
+        }
+        return drawn;
+      }
       function setFont(ctx, font) {
         const parts = font.split('|');
-        ctx.font = parts[0];
+        ctx.font = drawnFont(ctx, parts[0]);
         if (parts.length > 2 && parts[2][0] === 't') {
           let slot = slotCache.get(font);
           if (slot === undefined) { slot = ctx.measureText('0').width * Number(parts[2].slice(1)); slotCache.set(font, slot); }
@@ -33,9 +50,14 @@ enum PainterScript {
         if ('letterSpacing' in ctx) { ctx.letterSpacing = spacing + 'px'; return 0; }
         return spacing;
       }
+      // San Francisco draws a narrow no-break space about as wide as a no-break one; the fonts
+      // of a page often have none (or an empty one), so it is drawn and measured as that.
+      const narrowSpace = String.fromCharCode(0x202F), noBreakSpace = String.fromCharCode(0xA0);
+      function spaced(text) { return text.indexOf(narrowSpace) < 0 ? text : text.split(narrowSpace).join(noBreakSpace); }
       // Draws text with `spacing` after every character when the context cannot space itself,
       // and digits centred in fixed slots when the font is tabular.
       function fillSpacedText(ctx, text, x, y, spacing) {
+        text = spaced(text);
         if (!spacing && !tabularSlot) { ctx.fillText(text, x, y); return; }
         let cursor = x;
         const slot = tabularSlot;
@@ -650,7 +672,7 @@ enum PainterScript {
               // Gradient text: the text is drawn into an offscreen the size of its ink, the
               // gradient is filled through it (source-in) in the same absolute coordinates, and
               // the result is composited back.
-              const text = strings[buf[i++]], font = strings[buf[i++]], x = buf[i++], y = buf[i++];
+              const text = spaced(strings[buf[i++]]), font = strings[buf[i++]], x = buf[i++], y = buf[i++];
               setFont(ctx, font);
               const m = ctx.measureText(text);
               const ascent = (m.actualBoundingBoxAscent || 0) + 2, descent = (m.actualBoundingBoxDescent || 0) + 2;
@@ -754,6 +776,7 @@ enum PainterScript {
       // A bundled font arrived: widths measured with its fallback face are stale.
       function forgetMeasurements() { measureCache.clear(); slotCache.clear(); }
       function measure(ctx, font, text) {
+        text = spaced(text);
         const k = font + ' ' + text;
         let w = measureCache.get(k);
         if (w === undefined) {

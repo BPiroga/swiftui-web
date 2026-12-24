@@ -580,13 +580,14 @@ struct _IOSBarButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label
-            .fontWeight(prominent && !profile.metrics.barsUseDeviceSafeArea ? .semibold : nil)
+            .fontWeight(prominent ? .semibold : nil)
             .padding(.horizontal, PlatformMetrics.navigationBarItemPadding)
             .frame(minWidth: PlatformMetrics.navigationBarItemHeight, minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
         if profile.metrics.barsUseDeviceSafeArea {
             // A confirmation action looks like its neighbours (measured on an iPhone 17, iOS 27).
             label
                 .imageScale(.large)
+                .environment(\._symbolSizeFactor, 0.88)
                 .foregroundStyle(tint ?? Color.primary)
                 .opacity(isEnabled ? 1 : 0.35)
                 .background {

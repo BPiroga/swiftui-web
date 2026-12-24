@@ -148,8 +148,26 @@ extension GlassProminentButtonStyle: PrimitiveButtonStyle {
 /// button draws rather than restyling itself).
 struct _GlassBodyStyle: ButtonStyle {
     let kind: _PlatformButtonBody.Kind
+    @Environment(\.platformProfile) private var profile
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+
     func makeBody(configuration: Configuration) -> some View {
-        _PlatformButtonBody(configuration: configuration, kind: kind)
+        if kind == .bordered, profile.metrics.barsUseDeviceSafeArea {
+            // iPhone, iOS 26: the bars' glass behind the label.
+            let size = _ButtonSizeMetrics(controlSize, metrics: profile.metrics, isIOS: true)
+            configuration.label
+                .font(size.font)
+                .foregroundStyle(_iosButtonTint(configuration.role, enabled: isEnabled, metrics: profile.metrics))
+                .padding(.horizontal, size.horizontal)
+                .padding(.vertical, size.vertical)
+                .frame(minWidth: size.height, minHeight: size.height)
+                .background(Capsule().fill(Material(thickness: .systemGlass)))
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .modifier(_PlainSpacingModifier())
+        } else {
+            _PlatformButtonBody(configuration: configuration, kind: kind)
+        }
     }
 }
 
@@ -172,7 +190,7 @@ package enum _GlassPainter {
     package static func paint(_ shape: Path, in rect: CGRect, radius: CGFloat, environment: EnvironmentValues, into list: inout DisplayList) {
         let dark = environment.colorScheme == .dark
         if !dark {
-            for (spread, alpha) in [(2.0, 0.012), (8.0, 0.012), (16.0, 0.01), (26.0, 0.006)] {
+            for (spread, alpha) in [(8.0, 0.003), (16.0, 0.004), (26.0, 0.003)] {
                 list.append(.fillRRect(rect.insetBy(dx: -spread / 2, dy: -spread / 2).offsetBy(dx: 0, dy: spread / 3), cornerRadius: radius + spread / 2, RGBA(red: 0, green: 0, blue: 0, alpha: alpha)))
             }
         }
@@ -182,6 +200,8 @@ package enum _GlassPainter {
             list.append(.backdropBlur(shape, bounds: rect, radius: 6))
             list.append(.fillPath(shape, dark ? RGBA(red: 0.55, green: 0.66, blue: 0.72, alpha: 0.2) : RGBA(red: 0.99, green: 0.99, blue: 0.99, alpha: 0.72), eoFill: false))
         }
-        list.append(.strokePath(shape, style: StrokeStyle(lineWidth: 0.5), dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.18) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.16)))
+        // Its contour runs just outside it: 215 over white, a third of a point wide (iPhone 17).
+        let grow = CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: (rect.width + 0.5) / max(1, rect.width), y: (rect.height + 0.5) / max(1, rect.height)).translatedBy(x: -rect.midX, y: -rect.midY)
+        list.append(.strokePath(shape.applying(grow), style: StrokeStyle(lineWidth: 0.5), dark ? RGBA(red: 1, green: 1, blue: 1, alpha: 0.18) : RGBA(red: 0, green: 0, blue: 0, alpha: 0.13)))
     }
 }

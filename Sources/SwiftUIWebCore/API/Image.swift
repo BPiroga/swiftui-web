@@ -196,6 +196,15 @@ extension EnvironmentValues {
     }
 }
 
+package struct SymbolSizeFactorKey: EnvironmentKey { package static let defaultValue: CGFloat = 1 }
+extension EnvironmentValues {
+    /// A system place's own size of its symbols, against the font's (a bar's buttons on iPhone).
+    package var _symbolSizeFactor: CGFloat {
+        get { self[SymbolSizeFactorKey.self] }
+        set { self[SymbolSizeFactorKey.self] = newValue }
+    }
+}
+
 extension View {
     /// Scales images within the view according to one of the relative sizes available.
     nonisolated public func imageScale(_ scale: Image.Scale) -> some View {

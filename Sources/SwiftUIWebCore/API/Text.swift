@@ -997,8 +997,10 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
     override package func update(view: Text, environment: EnvironmentValues, force: Bool) {
         let previousView = self.view, previousEnvironment = self.environment
         let previousRuns = styledRuns.runs
-        super.update(view: view, environment: environment, force: force)
-        forgetParts()
+        blendingColors {
+            super.update(view: view, environment: environment, force: force)
+            forgetParts()
+        }
         scheduleLiveRefresh()
         let transition = environment.contentTransition
         guard transition.fades, styledRuns.runs != previousRuns,

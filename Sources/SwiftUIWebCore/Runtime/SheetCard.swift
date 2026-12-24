@@ -67,6 +67,7 @@ package struct SheetCard {
     /// On its way in or out the card slides as it is from this height down, rather than
     /// shrinking through its smaller detents.
     package var floor: CGFloat?
+    package var isPaintingPop = false
 }
 
 extension PresentationNode {
@@ -76,6 +77,32 @@ extension PresentationNode {
     package var keepsPlace: Bool { isCard || kind == .alert || kind == .dialog }
     /// Whether the card is drawn from another place than it was laid out at.
     package var isInMotion: Bool { card.spring != nil || card.drag != nil }
+
+    // MARK: Popping (alerts, dialogs, menus)
+
+    /// Whether it grows out of its source as it appears, on an iPhone.
+    private var pops: Bool {
+        environment.platformProfile.metrics.barsUseDeviceSafeArea && (kind == .alert || kind == .dialog || kind.isMenu)
+    }
+    /// How present it is while it pops in or out, 0 to 1; nil at rest.
+    package var popPresence: Double? {
+        guard !isCard, !card.isPaintingPop, let spring = card.spring else { return nil }
+        return min(1, max(0, Double(spring.value) / 1000))
+    }
+    /// Where it grows from without an arrow: its own centre, a menu the edge at its source.
+    package var popSource: CGPoint {
+        guard kind != .alert, let anchor else { return CGPoint(x: panel.midX, y: panel.midY) }
+        let source = runtime.windowFrame(of: anchor)
+        return CGPoint(x: min(max(source.midX, panel.minX), panel.maxX), y: min(max(source.midY, panel.minY), panel.maxY))
+    }
+    /// The first layout sets it off.
+    package func beginPop() {
+        guard !card.hasAppeared else { return }
+        card.hasAppeared = true
+        guard pops, runtime.animatesMotion else { return }
+        card.spring = MotionSpring(value: 0, target: 1000, response: environment.platformProfile.metrics.presentationPopOpenResponse)
+        startMoving()
+    }
 
     private var smallestStop: CGFloat { options.fullScreen ? card.window.height : card.stops.first?.height ?? card.window.height }
     private var largestStop: CGFloat { options.fullScreen ? card.window.height : card.stops.last?.height ?? card.window.height }
@@ -274,6 +301,15 @@ extension PresentationNode {
         let elapsed = card.lastClock.map { now - $0 } ?? 1.0 / 60
         card.lastClock = now
         spring.advance(by: max(0, elapsed))
+        if !isCard {
+            card.spring = spring
+            if card.isLeaving ? spring.value < 15 : abs(spring.value - spring.target) < 2 {
+                stopMoving()
+                if card.isLeaving { finishLeaving() }
+            }
+            runtime.requestRepaint()
+            return
+        }
         if spring.isSettled || (card.isLeaving && spring.value <= (card.fades ? 0.01 : 0.5)) {
             stopMoving()
             card.fades = false
@@ -288,7 +324,14 @@ extension PresentationNode {
     /// Slides the card off (a dismissal); false when it cannot (it never appeared, or nothing
     /// animates) and should simply go.
     package func beginLeaving() -> Bool {
-        guard isCard, runtime.animatesMotion, card.hasAppeared, !card.isLeaving else { return false }
+        guard isCard || pops, runtime.animatesMotion, card.hasAppeared, !card.isLeaving else { return false }
+        guard isCard else {
+            card.isLeaving = true
+            card.spring = MotionSpring(value: card.spring?.value ?? 1000, velocity: card.spring?.velocity ?? 0, target: 0, response: environment.platformProfile.metrics.presentationPopCloseResponse)
+            startMoving()
+            runtime.requestRepaint()
+            return true
+        }
         let m = environment.platformProfile.metrics
         let height = cardHeight, velocity = card.spring?.velocity ?? 0
         card.floor = max(slidingHeight, min(height, largestStop))

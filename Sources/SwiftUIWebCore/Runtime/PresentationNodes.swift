@@ -37,6 +37,7 @@ package final class PresentationNode: ViewNode {
 
     /// The card's place and movement (Runtime/SheetCard.swift).
     package var card = SheetCard()
+    private let sheetGround = _SheetGround()
     /// Runs once the presentation is gone, its way out included (`onDismiss`).
     package var onGone: (@MainActor () -> Void)?
     /// Where it stands among the presentations that show, those on their way out included.
@@ -55,6 +56,7 @@ package final class PresentationNode: ViewNode {
         var contentEnvironment = environment
         contentEnvironment.dismiss = DismissAction { [weak self] in self?.dismiss() }
         contentEnvironment.isPresented = true
+        contentEnvironment._sheetGround = isCard ? sheetGround : nil
         content = AnyView._makeNode(_NodeContext(view: view, parent: self, environment: contentEnvironment))
         if preferredColorScheme != nil { applyPreferredColorScheme() }
     }
@@ -270,6 +272,7 @@ package final class PresentationNode: ViewNode {
             }
         }
         let padding: CGFloat = padsNothing ? 0 : PlatformMetrics.presentationPadding
+        if !isCard, !kind.isWindow { beginPop() }
         switch kind {
         case .sheet where options.fullScreen && !m.sheetsFillWindow:
             // A full-screen cover: the window is the panel; the content fills it.
@@ -304,9 +307,9 @@ package final class PresentationNode: ViewNode {
             // iOS: a panel of `dialogWidth` centred on its source and floating above it, an arrow
             // pointing down at the source (below it when there is no room above); iOS 27 centres
             // the panel on the source itself, no arrow, kept inside the window.
-            let size = target.sizeThatFits(ProposedViewSize(width: m.dialogWidth, height: nil))
+            let size = target.sizeThatFits(ProposedViewSize(width: m.dialogFitsLabels ? window.width - 2 * m.dialogWindowMargin : m.dialogWidth, height: nil))
             let source = anchor.map(runtime.windowFrame) ?? CGRect(x: window.width / 2, y: window.height / 2, width: 0, height: 0)
-            let x = min(max(0, (source.midX - size.width / 2).rounded(.down)), max(0, window.width - size.width))
+            let x = min(max(m.dialogWindowMargin, (source.midX - size.width / 2).rounded(.down)), max(m.dialogWindowMargin, window.width - size.width - m.dialogWindowMargin))
             if m.dialogCentredOnSource {
                 let margin = PlatformMetrics.sheetMargin
                 let y = min(max(margin, (source.midY - size.height / 2).rounded()), max(margin, window.height - size.height - margin))
@@ -317,7 +320,7 @@ package final class PresentationNode: ViewNode {
                 return
             }
             let above = source.minY - m.dialogSourceGap - m.dialogArrowHeight - size.height
-            if above >= 0 {
+            if above >= (m.dialogIsGlass ? runtime.safeAreaInsets.top : 0) {
                 panel = CGRect(x: x, y: above, width: size.width, height: size.height)
                 arrow = (.bottom, CGPoint(x: source.midX, y: source.minY - m.dialogSourceGap))
             } else {
@@ -537,13 +540,22 @@ package final class PresentationNode: ViewNode {
                              cornerRadii: RectangleCornerRadii(topLeading: radius, bottomLeading: bottomRadius, bottomTrailing: bottomRadius, topTrailing: radius), style: .continuous)
             if floating {
                 for (spread, alpha) in [(4.0, 0.02), (12.0, 0.015), (24.0, 0.01)] {
-                    list.append(.fillRRect(cardRect.insetBy(dx: -spread, dy: -spread), cornerRadius: radius + spread, environment._ink(alpha)))
+                    list.append(.fillRRect(cardRect.insetBy(dx: -spread, dy: -spread), cornerRadius: radius + spread, RGBA(red: 0, green: 0, blue: 0, alpha: alpha)))
                 }
             }
             if let background = options.background {
                 background._fill(shape, in: cardRect, eoFill: false, environment: environment, scale: context.scale, into: &list)
             } else {
-                list.append(.fillPath(shape, floating && !m.sheetScalesFloatingContent ? m.presentationGlassFill : environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme)))
+                let ground = environment.platformProfile.resolve(.windowBackground, scheme: environment.colorScheme)
+                if isGlass {
+                    // Less than a full-width sheet is glass over the dimmed view behind; it turns
+                    // opaque as it grows.
+                    list.append(.backdropBlur(shape, bounds: cardRect, radius: 24))
+                    let tint = m.sheetGlassTintAlpha + (1 - m.sheetGlassTintAlpha) * Double(g.spread)
+                    list.append(.fillPath(shape, environment._isDark ? RGBA(red: 0.13, green: 0.13, blue: 0.14, alpha: min(1, tint + 0.1)) : RGBA(red: 1, green: 1, blue: 1, alpha: tint)))
+                } else {
+                list.append(.fillPath(shape, floating && !m.sheetScalesFloatingContent ? m.presentationGlassFill : ground))
+                }
             }
             // The content is clipped to the card: a navigation stack's ground (ios/sheet/nav)
             // would square the corners.
@@ -552,6 +564,7 @@ package final class PresentationNode: ViewNode {
             if transform != .identity { list.append(.concat(transform)) }
             var inner = context
             inner.visibleRect = nil
+            sheetGround.opacity = groundOpacity
             target.paint(into: &list, context: inner.child(at: target.presentedFrame))
             list.append(.restore)
             if showsGrabber {
@@ -564,6 +577,30 @@ package final class PresentationNode: ViewNode {
         if fading < 1 { list.append(.endGroup) }
     }
 
+    /// The panel and its arrow in one shape of glass, over what they blur.
+    private func paintGlassDialog(_ rect: CGRect, radius: CGFloat, into list: inout DisplayList, context: PaintContext) {
+        let m = metrics, dark = environment._isDark
+        var shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+        var bounds = rect
+        if let arrow {
+            let tip = CGPoint(x: min(max(context.origin.x + arrow.tip.x, rect.minX + radius + m.dialogArrowWidth / 2), rect.maxX - radius - m.dialogArrowWidth / 2), y: context.origin.y + arrow.tip.y)
+            let h = m.dialogArrowHeight, w = m.dialogArrowWidth / 2, down = arrow.edge == .bottom ? CGFloat(1) : -1
+            let base = tip.y - down * h
+            // Points the way the panel's outline turns, so the two add up to one shape.
+            shape.move(to: CGPoint(x: tip.x + down * w, y: base - down))
+            shape.addLine(to: CGPoint(x: tip.x + down * w, y: base))
+            shape.addLine(to: CGPoint(x: tip.x + down * 3, y: tip.y - down * 3))
+            shape.addQuadCurve(to: CGPoint(x: tip.x - down * 3, y: tip.y - down * 3), control: CGPoint(x: tip.x, y: tip.y - down * 0.5))
+            shape.addLine(to: CGPoint(x: tip.x - down * w, y: base))
+            shape.addLine(to: CGPoint(x: tip.x - down * w, y: base - down))
+            shape.closeSubpath()
+            bounds = CGRect(x: rect.minX, y: min(rect.minY, tip.y), width: rect.width, height: max(rect.maxY, tip.y) - min(rect.minY, tip.y))
+        }
+        list.append(.backdropBlur(shape, bounds: bounds, radius: 14))
+        list.append(.fillPath(shape, dark ? RGBA(red: 0.16, green: 0.17, blue: 0.18, alpha: 0.78) : RGBA(red: 0.985, green: 0.985, blue: 0.985, alpha: 0.78), eoFill: false))
+        list.append(.strokePath(Path(roundedRect: rect, cornerRadius: radius, style: .continuous), style: StrokeStyle(lineWidth: 0.5), environment._ink(dark ? 0.2 : 0.12)))
+    }
+
     /// The grabber shows when asked for, and by itself on a sheet that rests at several heights.
     package var showsGrabber: Bool {
         guard isCard, !options.fullScreen else { return false }
@@ -573,6 +610,14 @@ package final class PresentationNode: ViewNode {
         case .automatic: return card.stops.count > 1
         }
     }
+
+    /// Whether the card shows as glass now: floating, with no background of its own.
+    package var isGlass: Bool {
+        guard isCard, !options.fullScreen, options.background == nil, metrics.sheetScalesFloatingContent else { return false }
+        return drawnGeometry.spread < 1
+    }
+    /// How opaque the grounds of the bars and lists in it are: none on the glass of a small sheet.
+    package var groundOpacity: Double { isGlass ? Double(drawnGeometry.spread) : 1 }
 
     /// A cover at rest hides everything under it.
     package var coversWindow: Bool { isCard && options.fullScreen && !isInMotion && !card.isLeaving && card.hasAppeared }
@@ -584,7 +629,23 @@ package final class PresentationNode: ViewNode {
         let m = metrics
         let iOS = environment.platformProfile.isIOS
         if isCard { paintCard(into: &list, context: context); return }
-        if isModal && !(kind == .dialog && m.dialogsArePopovers) && !options.fullScreen {
+        if let presence = popPresence {
+            // On its way in or out: it grows out of its source (an alert out of itself) and fades.
+            card.isPaintingPop = true
+            defer { card.isPaintingPop = false }
+            let start = list.commands.count
+            let tip = arrow?.tip ?? popSource
+            let scale = runtime.hostReducesMotion ? 1 : kind == .alert ? 1.08 - 0.08 * presence : 0.3 + 0.7 * presence
+            let centre = CGPoint(x: context.origin.x + tip.x, y: context.origin.y + tip.y)
+            if kind == .alert { list.append(.fillRect(context.absoluteRect(CGRect(origin: .zero, size: runtime.layoutSize)), RGBA(red: 0, green: 0, blue: 0, alpha: m.presentationDimAlpha))) }
+            list.append(.save)
+            list.append(.concat(CGAffineTransform(translationX: -centre.x, y: -centre.y).concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))))
+            paintPresentation(into: &list, context: context)
+            list.append(.restore)
+            list.fade(from: start, by: min(1, max(0, presence * 1.6)))
+            return
+        }
+        if isModal && !(kind == .dialog && m.dialogsArePopovers) && !options.fullScreen && !(card.isPaintingPop && kind == .alert) {
             list.append(.fillRect(context.absoluteRect(CGRect(origin: .zero, size: runtime.layoutSize)), RGBA(red: 0, green: 0, blue: 0, alpha: m.presentationDimAlpha)))
         }
         let rect = context.absoluteRect(panel)
@@ -595,10 +656,15 @@ package final class PresentationNode: ViewNode {
         if iOS && (kind == .alert || (kind == .dialog && m.dialogsArePopovers)) {
             // iOS: a glass card; the dialog with its arrow and a soft shadow around, no border.
             let dialog = kind == .dialog
-            let fill = dialog ? m.dialogGlassFill : (m.alertFill ?? m.presentationGlassFill)
+            let fill = environment._isDark ? RGBA(r: 44, g: 46, b: 48) : dialog ? m.dialogGlassFill : (m.alertFill ?? m.presentationGlassFill)
             let radius = dialog ? m.dialogCornerRadius : m.alertCornerRadius
             for (spread, alpha) in [(3.0, 0.03), (8.0, 0.02), (16.0, 0.012), (28.0, 0.008)] {
-                list.append(.fillRRect(rect.insetBy(dx: -spread, dy: -spread).offsetBy(dx: 0, dy: spread / 4), cornerRadius: radius + spread, black(alpha)))
+                list.append(.fillRRect(rect.insetBy(dx: -spread, dy: -spread).offsetBy(dx: 0, dy: spread / 4), cornerRadius: radius + spread, RGBA(red: 0, green: 0, blue: 0, alpha: alpha)))
+            }
+            if dialog, m.dialogIsGlass {
+                paintGlassDialog(rect, radius: radius, into: &list, context: context)
+                if let target { target.paint(into: &list, context: context.child(at: target.presentedFrame)) }
+                return
             }
             list.append(.fillRRect(rect, cornerRadius: radius, fill))
             if let arrow {

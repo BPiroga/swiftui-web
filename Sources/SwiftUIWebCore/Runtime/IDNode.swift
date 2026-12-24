@@ -27,10 +27,24 @@ package final class IDNode<Content: View, ID: Hashable>: TypedNode<IDView<Conten
             // make2, update2, then dismantle1).
             let old = child
             child = Content._makeNode(_NodeContext(view: view.content, parent: self, environment: environment))
-            old?.unmount()
+            guard runtime.effectiveUpdateAnimation(for: self) != nil, let transition = identityTransition else { old?.unmount(); return }
+            // Another view under an animation: the old one leaves as the new one comes in.
+            if let old { retire(old, transition: transition) }
+            noteInserted(child, transition: transition)
         } else {
             child.update(view: view.content, environment: environment, force: force)
         }
+    }
+
+    /// The transition around the identifier, `.id(x).transition(t)`, which its content comes in
+    /// and leaves with; without one it is replaced at once.
+    private var identityTransition: AnyTransition? {
+        var node = parent
+        while let current = node, let modifier = current as? any _UnaryLayoutModifier {
+            if let provider = modifier as? any _TransitionProviding { return provider.transition }
+            node = current.parent
+        }
+        return nil
     }
 
     override package var structuralChildren: [ViewNode] { [child] }

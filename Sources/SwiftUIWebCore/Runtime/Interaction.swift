@@ -119,6 +119,8 @@ extension Runtime {
     public func pointerDown(at point: CGPoint, type: PointerType = .mouse, time: Double = 0) {
         lastPointerTime = time
         lastPointerType = type
+        fingerIsDown = type == .touch
+        keyboardNavigates = false
         if type == .touch { beginPan(at: point, time: time) }
         // A touch that stopped a decelerating scroll view belongs to it, not to a control.
         if pan?.active == true { return }
@@ -205,6 +207,7 @@ extension Runtime {
     /// The pointer left the window: every hover ends.
     public func pointerLeft() {
         pointerPosition = CGPoint(x: -1, y: -1)
+        fingerIsDown = false
         updateHover(at: nil)
     }
 
@@ -215,6 +218,7 @@ extension Runtime {
     /// Pointer released at `point`. Activates the pressed node if the pointer is still over it
     /// and no pan took the touch.
     public func pointerUp(at point: CGPoint, time: Double = 0) {
+        fingerIsDown = false
         lastPointerTime = time
         pendingDrag = nil
         if dragSession != nil {
@@ -521,7 +525,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
         if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
-            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
+            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name, locale: image.environment.locale)] }
             return [label]
         }
         return node.structuralChildren.flatMap { labels(under: $0) }
@@ -531,7 +535,7 @@ package func _accessibleLabel(of child: ViewNode) -> String {
         if let text = node as? TextNode { return [text.view.accessibilityLabelOverride ?? text.view.resolvedString] }
         if let image = node as? ImageNode {
             guard !image.view.isDecorative, let label = image.view.label else { return [] }
-            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name)] }
+            if case .system(let name) = image.view.source, label == name { return [_SymbolDescriptions.description(of: name, locale: image.environment.locale)] }
             return [label]
         }
         return node.structuralChildren.flatMap { labelsIgnoringHidden(under: $0) }

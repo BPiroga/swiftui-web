@@ -347,7 +347,9 @@ open class ViewNode {
                                     .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))))
         }
         if context.effects.isEmpty {
+            let start = list.commands.count
             paintSelf(into: &list, context: context)
+            if presentation?.blend != nil { blendColors(in: &list, from: start) }
         } else {
             context.withEffects(absoluteBounds(context), into: &list) { paintSelf(into: &$0, context: context) }
         }

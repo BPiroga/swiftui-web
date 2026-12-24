@@ -716,6 +716,15 @@ extension PlatformMetrics {
     package static var searchPresentedFieldInset: CGFloat { current.searchPresentedFieldInset }
     package static var searchFieldTop: CGFloat { current.searchFieldTop }
     package static var searchPresentedFieldTop: CGFloat { current.searchPresentedFieldTop }
+    package static var searchDrawerHeight: CGFloat { current.searchDrawerHeight }
+    package static var searchDrawerFieldHeight: CGFloat { current.searchDrawerFieldHeight }
+    package static var searchDrawerFieldInset: CGFloat { current.searchDrawerFieldInset }
+    package static var searchDrawerMagnifierInset: CGFloat { current.searchDrawerMagnifierInset }
+    package static var searchDrawerTextInset: CGFloat { current.searchDrawerTextInset }
+    package static var searchDrawerCancelGap: CGFloat { current.searchDrawerCancelGap }
+    package static var searchDrawerFillAlpha: Double { current.searchDrawerFillAlpha }
+    package static var searchOpenResponse: Double { current.searchOpenResponse }
+    package static var searchCloseResponse: Double { current.searchCloseResponse }
     package static var searchFieldFill: RGBA { current.searchFieldFill }
     package static var searchFieldShadowAlpha: Double { current.searchFieldShadowAlpha }
     package static var searchFieldShadowRadius: CGFloat { current.searchFieldShadowRadius }

@@ -374,6 +374,10 @@ extension TextNode: _SemanticsProviding {
 
 extension ImageNode: _SemanticsProviding {
     package var staticSemantics: SemanticsNode? {
-        SemanticsNode(role: .image, label: view._accessibilityName, frame: frameInRoot, identifier: semanticsIdentifier)
+        // A symbol nobody named reads as its description, in the reader's language.
+        if case .system(let name) = view.source, view._accessibilityName == name {
+            return SemanticsNode(role: .image, label: _SymbolDescriptions.description(of: name, locale: environment.locale), frame: frameInRoot, identifier: semanticsIdentifier)
+        }
+        return SemanticsNode(role: .image, label: view._accessibilityName, frame: frameInRoot, identifier: semanticsIdentifier)
     }
 }

@@ -475,12 +475,22 @@ public final class Runtime {
     /// The element with keyboard focus (any interactive or focusable view; a focused text field
     /// sets both), and whether the focus ring shows (Runtime/KeyboardNodes.swift).
     public internal(set) var focusedIdentifier: Int?
-    public internal(set) var focusVisible = false
+    public internal(set) var focusVisible: Bool {
+        // An iPhone or iPad shows the ring only to a person moving through with the keyboard
+        // (Full Keyboard Access), whatever gave the focus.
+        get { wantsFocusRing && (keyboardNavigates || !hostPlatformProfile.isIOS) }
+        set { wantsFocusRing = newValue }
+    }
+    private var wantsFocusRing = false
+    /// Whether Tab moved the focus since the last press.
+    package var keyboardNavigates = false
     package var pointerPosition: CGPoint = .zero
     /// The host's time (seconds) of the last pointer event, for gesture timing.
     package var lastPointerTime: Double = 0
     /// The kind of pointer the last press came from (a hosted UIKit tree makes touches of it).
     package var lastPointerType: PointerType = .mouse
+    /// Whether the moves are a finger's: it hovers over nothing.
+    package var fingerIsDown = false
     /// The nodes hosting another framework's view trees (Runtime/PlatformViewNodes.swift).
     package var platformHosts: [WeakPlatformHost] = []
     /// The AppKit views representables made (API/NSViewRepresentable.swift) and the host that

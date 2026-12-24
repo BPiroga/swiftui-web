@@ -65,7 +65,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             _ListContent(content: content, selection: selection, profile: profile, pinsFirstHeader: pinnedHeader != nil)
                 .background(rowsOnly ? profile.background : Color.clear)
         }
-        .background(rowsOnly ? Color.clear : profile.background)
+        .background(_ListGroundStyle(color: rowsOnly ? Color.clear : profile.background))
         .overlay(alignment: .top) { _ListPinnedHeader(header: pinnedHeader, profile: profile) }
         .border(profile.borderColor ?? Color.clear, width: profile.borderColor == nil ? 0 : PlatformMetrics.listBorderWidth)
     }
@@ -504,6 +504,29 @@ public struct _ListContent<Content: View>: View {
 
     public static func _makeNode(_ context: _NodeContext<_ListContent<Content>>) -> TypedNode<_ListContent<Content>> {
         ListContentNode(context)
+    }
+}
+
+/// A list's own ground, which thins out on the glass of a small sheet (iPhone).
+struct _ListGroundStyle: ShapeStyle {
+    let color: Color
+    func resolve(in environment: EnvironmentValues) -> Color {
+        guard let opacity = environment._sheetGround?.opacity, opacity < 1 else { return color }
+        return color.opacity(opacity)
+    }
+}
+
+/// How opaque the grounds in a sheet are, told by its card before it paints its content.
+package final class _SheetGround: @unchecked Sendable {
+    package var opacity = 1.0
+    package init() {}
+}
+
+package struct SheetGroundKey: EnvironmentKey { package static let defaultValue: _SheetGround? = nil }
+extension EnvironmentValues {
+    package var _sheetGround: _SheetGround? {
+        get { self[SheetGroundKey.self] }
+        set { self[SheetGroundKey.self] = newValue }
     }
 }
 

@@ -295,6 +295,7 @@ extension Runtime {
             }
         }
         if press.key == .tab, press.modifiers.shortcutModifiers.isSubset(of: [.shift]) {
+            keyboardNavigates = true
             return moveFocus(forward: !press.modifiers.contains(.shift))
         }
         if press.key == .space || press.key == .return, press.modifiers.shortcutModifiers.isEmpty,

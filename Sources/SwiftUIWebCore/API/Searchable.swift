@@ -16,9 +16,9 @@ public struct SearchFieldPlacement: Hashable, Sendable {
     /// iOS 26: the field in the toolbar's principal place.
     public static let toolbarPrincipal = SearchFieldPlacement(name: "toolbarPrincipal")
 
-    /// iOS: the field in the navigation bar's drawer; the display mode is accepted.
+    /// iOS: the field in the navigation bar's drawer, always there or gone as the content scrolls.
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> SearchFieldPlacement {
-        SearchFieldPlacement(name: "navigationBarDrawer")
+        SearchFieldPlacement(name: displayMode == .always ? "navigationBarDrawerAlways" : "navigationBarDrawer")
     }
 
     public enum NavigationBarDrawerDisplayMode: Hashable, Sendable {
