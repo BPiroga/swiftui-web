@@ -92,7 +92,7 @@ public struct HierarchicalShapeStyle: ShapeStyle, Hashable, Sendable {
 /// over black and white: ultra-thin 0.55 / thin 0.7 / regular 0.82 / thick 0.9 / ultra-thick
 /// 0.96; the bar is the regular material).
 public struct Material: ShapeStyle, Hashable, Sendable {
-    package enum Thickness: Hashable, Sendable { case ultraThin, thin, regular, thick, ultraThick, bar }
+    package enum Thickness: Hashable, Sendable { case ultraThin, thin, regular, thick, ultraThick, bar, systemGlass }
     package let thickness: Thickness
     package init(thickness: Thickness) { self.thickness = thickness }
 
@@ -113,7 +113,7 @@ public struct Material: ShapeStyle, Hashable, Sendable {
         switch thickness {
         case .ultraThin: return 0.55
         case .thin: return 0.7
-        case .regular, .bar: return 0.82
+        case .regular, .bar, .systemGlass: return 0.82
         case .thick: return 0.9
         case .ultraThick: return 0.96
         }
@@ -122,7 +122,7 @@ public struct Material: ShapeStyle, Hashable, Sendable {
         switch thickness {
         case .ultraThin: return 12
         case .thin: return 16
-        case .regular, .bar: return 20
+        case .regular, .bar, .systemGlass: return 20
         case .thick: return 24
         case .ultraThick: return 28
         }
@@ -136,6 +136,10 @@ public struct Material: ShapeStyle, Hashable, Sendable {
     /// Paints the material under `path`: the backdrop blurred within it, then the tint.
     @MainActor
     package func _fill(_ path: Path, in bounds: CGRect, environment: EnvironmentValues, into list: inout DisplayList) {
+        if thickness == .systemGlass {
+            _GlassPainter.paint(path, in: bounds, radius: min(bounds.width, bounds.height) / 2, environment: environment, into: &list)
+            return
+        }
         list.append(.backdropBlur(path, bounds: bounds, radius: blurRadius))
         list.append(.fillPath(path, tint(in: environment), eoFill: false))
     }
@@ -164,6 +168,7 @@ extension View {
     /// (`.foreground`) leave it.
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View {
         transformEnvironment(\.self) { environment in
+            let style: any ShapeStyle = (style as? AnyShapeStyle)?.base ?? style
             if let color = style._asColor {
                 environment.foregroundColor = color
                 environment.foregroundGradient = nil

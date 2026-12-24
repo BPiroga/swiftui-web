@@ -133,12 +133,14 @@ extension Color {
 extension ShapeStyle {
     /// The style as a colour when it is one: a `Color` or a resolved colour.
     package var _asColor: Color? {
+        if let any = self as? AnyShapeStyle { return any.base._asColor }
         if let color = self as? Color { return color }
         if let resolved = self as? Color.Resolved { return Color(resolved) }
         if let resolved = self as? Color.ResolvedHDR { return Color(resolved.base) }
         if let blended = self as? any _BlendedStyle { return blended._blendBase._asColor }
-        // Un style écrit par l'app (`resolve(in:)`) qui donne une couleur : texte compris, clair et sombre.
-        if Resolved.self != Never.self, !(self is AnyShapeStyle) {
+        // An app's own style (`resolve(in:)`) that resolves to a colour paints as that colour in
+        // both appearances, text included.
+        if Resolved.self != Never.self {
             var light = EnvironmentValues(), dark = EnvironmentValues()
             light.colorScheme = .light
             dark.colorScheme = .dark

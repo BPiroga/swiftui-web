@@ -323,10 +323,15 @@ package enum _StackAxisLayout {
         } else {
             sizes = StackLayoutEngine.idealSizes(subviews, axis: axis, crossProposal: cross)
         }
+        // Children sized at their ideal length keep that proposal when they are placed: a nested
+        // stack proposed its own ideal length as a number would share it out equally between
+        // children of equal flexibility, and truncate the taller one (two wrapped cards in a
+        // scrolling column).
+        let isIdeal = proposal[axis] == nil
         var proposals: [ProposedViewSize] = []
         let dimensions = zip(subviews, sizes).map { subview, size -> ViewDimensions in
             var p = ProposedViewSize.unspecified
-            p[axis] = size[axis]
+            p[axis] = isIdeal ? nil : size[axis]
             p[axis.perpendicular] = cross
             proposals.append(p)
             return subview.dimensions(in: p)

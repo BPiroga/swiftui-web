@@ -319,6 +319,7 @@ public struct Text: Equatable, Sendable {
     /// or fades it; other styles leave it (`View.foregroundStyle`).
     public func foregroundStyle<S: ShapeStyle>(_ style: S) -> Text {
         var t = self
+        let style: any ShapeStyle = (style as? AnyShapeStyle)?.base ?? style
         if let color = style._asColor {
             t.modifiers.foregroundColor = color
             t.modifiers.foregroundGradient = nil
@@ -1126,7 +1127,10 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         func heightOf(_ count: Int) -> CGFloat { count == 1 ? first : ((unrounded + CGFloat(count - 1) * pitch) * 2 - 1e-9).rounded(.up) / 2 }
         let lines = 1 + Int(((natural.size.height - first) / pitch).rounded())
         var kept = 1
-        while kept < lines, heightOf(kept + 1) <= height + 0.001 { kept += 1 }
+        // What the engine itself gives `count` lines, whatever its rounding (thirds of a point on a
+        // 3x screen): a text proposed the height it asked for keeps its lines.
+        func asked(_ count: Int) -> CGFloat { natural.size.height - CGFloat(lines - count) * pitch }
+        while kept < lines, min(heightOf(kept + 1), asked(kept + 1)) <= height + 0.01 { kept += 1 }
         guard lines > 1, kept < lines else { return natural }
         if height == 0 || environment._usesPlaceholderLayout {
             var trimmed = natural
