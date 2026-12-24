@@ -112,9 +112,9 @@ package final class TabViewNode: LayoutNode<_TabViewPrimitive>, _Interactive, _K
             // A tab the customization hides, or one hidden by default, leaves the bar.
             guard customization.showsInTabBar(entry.node.layoutValue(for: _TabCustomizationIDKey.self),
                                               byDefault: entry.node.layoutValue(for: _TabDefaultVisibilityKey.self)) else { continue }
-            let titled = entry.node.descendants(where: { $0 is any _TabItemTitled }).first as? any _TabItemTitled ?? Self.tabItem(above: entry.node)
+            let titled = entry.node.descendants(where: { $0.declares && $0 is any _TabItemTitled }).first as? any _TabItemTitled ?? Self.tabItem(above: entry.node)
             let badge = (Self.modifier(above: entry.node) { $0 as? any _TabBadgeProviding })?.badgeText
-                ?? (entry.node.descendants(where: { $0 is any _TabBadgeProviding }).first as? any _TabBadgeProviding)?.badgeText
+                ?? (entry.node.descendants(where: { $0.declares && $0 is any _TabBadgeProviding }).first as? any _TabBadgeProviding)?.badgeText
             result.append(Tab(node: entry.node, tag: tag, title: titled?.title ?? "", symbol: titled?.symbolName, badge: badge, isEnabled: entry.node.environment.isEnabled))
         }
         while titles.count > result.count { titles.removeLast().unmount() }
@@ -498,7 +498,7 @@ extension TabViewNode: _FrameSubscriber {}
 
 /// A node that titles a tab (the `tabItem` modifier node).
 @MainActor
-package protocol _TabItemTitled: AnyObject {
+package protocol _TabItemTitled: _Declaring {
     var title: String { get }
     var symbolName: String? { get }
 }
@@ -510,7 +510,7 @@ extension TabItemNode: _TabItemTitled {}
 
 /// What a tab view reads from a `badge` on the way down to a tab.
 @MainActor
-package protocol _TabBadgeProviding: AnyObject {
+package protocol _TabBadgeProviding: _Declaring {
     var badgeText: String? { get }
 }
 

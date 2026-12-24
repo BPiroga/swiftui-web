@@ -218,7 +218,7 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
         guard let band = edgeBand, let target = targets.first else { super.paintChildren(into: &list, context: context); return }
         let start = list.commands.count
         target.paint(into: &list, context: context.child(at: target.presentedFrame))
-        let scroll = target.descendants(where: { ($0 as? any _Scrollable)?.scrolls(.vertical) == true }).last as? any _Scrollable
+        let scroll = target.descendants(where: { $0.declares && ($0 as? any _Scrollable)?.scrolls(.vertical) == true }).last as? any _Scrollable
         let hidden = scroll.map { modifier.edge == .top ? $0.contentOffset.y - $0.stretched.height : $0.contentBelow + $0.stretched.height } ?? 0
         if hidden > 0 {
             _EdgeBand.paint(context.absoluteRect(band), strength: min(1, Double(hidden) / 8), ground: list.ground(from: start, over: context.absoluteRect(band)) ?? environment._windowBackground,
@@ -232,7 +232,7 @@ package final class SafeAreaInsetNode<Content: View, Inset: View>: SafeAreaNode<
 
 /// A bar over the content (`safeAreaBar`).
 @MainActor
-package protocol _EdgeBar: AnyObject { var coversTopEdge: Bool { get } }
+package protocol _EdgeBar: _Declaring { var coversTopEdge: Bool { get } }
 extension SafeAreaInsetNode: _EdgeBar {}
 
 /// The band of a bar over content that scrolled under it: a blur and a tint of the screen's

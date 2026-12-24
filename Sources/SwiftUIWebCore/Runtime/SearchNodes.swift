@@ -32,7 +32,7 @@ package struct SearchSource {
 
 /// The searchable node, found by the navigation stack above it (iOS).
 @MainActor
-package protocol _SearchProviding: AnyObject {
+package protocol _SearchProviding: _Declaring {
     var searchSource: SearchSource { get }
     var isPresented: Bool { get }
     func setPresented(_ presented: Bool)
@@ -216,7 +216,7 @@ package final class SearchSuggestionsNode<Content: View>: UnaryLayoutModifierNod
         super.init(context)
         runtime.registerSearchSuggestions(self, content: modifier.content)
         // A searchable below was built before the registration: it reads the rows now.
-        for node in descendants(where: { $0 is any _SearchProviding }) { (node as? any _SearchProviding)?.suggestionsDidChange() }
+        for node in descendants(where: { $0.declares && $0 is any _SearchProviding }) { (node as? any _SearchProviding)?.suggestionsDidChange() }
     }
 
     override package func update(view: ModifiedContent<Content, _SearchSuggestionsModifier>, environment: EnvironmentValues, force: Bool) {

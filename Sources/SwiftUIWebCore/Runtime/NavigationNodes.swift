@@ -260,11 +260,11 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
             guard inDrawer else { return nil }
             return Bar(title: nil, large: false, collapsed: false, back: false, height: barTopInset + environment.platformProfile.metrics.navigationBarInlineHeight, items: [])
         }
-        let titleProvider = top.descendants(where: { $0 is any _NavigationTitleProviding }).first as? any _NavigationTitleProviding
+        let titleProvider = top.descendants(where: { $0.declares && $0 is any _NavigationTitleProviding }).first as? any _NavigationTitleProviding
         let title = titleProvider?._navigationTitle
-        let menu = (top.descendants(where: { $0 is any _ToolbarTitleMenuProviding }).first as? any _ToolbarTitleMenuProviding)?._titleMenu
-        let mode = (top.descendants(where: { $0 is any _NavigationTitleDisplayModeProviding }).first as? any _NavigationTitleDisplayModeProviding)?._titleDisplayMode ?? .automatic
-        let hidesBack = (top.descendants(where: { $0 is any _NavigationBackButtonHiddenProviding }).first as? any _NavigationBackButtonHiddenProviding)?._hidesBackButton ?? false
+        let menu = (top.descendants(where: { $0.declares && $0 is any _ToolbarTitleMenuProviding }).first as? any _ToolbarTitleMenuProviding)?._titleMenu
+        let mode = (top.descendants(where: { $0.declares && $0 is any _NavigationTitleDisplayModeProviding }).first as? any _NavigationTitleDisplayModeProviding)?._titleDisplayMode ?? .automatic
+        let hidesBack = (top.descendants(where: { $0.declares && $0 is any _NavigationBackButtonHiddenProviding }).first as? any _NavigationBackButtonHiddenProviding)?._hidesBackButton ?? false
         let back = (index > 0 || effectiveRootBack != nil) && !hidesBack
         let all = toolbarItems(over: nodes)
         let items = all.filter(\.placement.isInIOSNavigationBar)
@@ -282,10 +282,10 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let principal = items.contains { $0.placement.iOSGroup == .principal }
         if principal { large = false }
         // `toolbar(removing: .title)`: the bar keeps its buttons and draws no title.
-        let withoutTitle = usesDeviceBars && !top.descendants(where: { ($0 as? any _ToolbarRemovingProviding)?._removedToolbarItem == .title }).isEmpty
+        let withoutTitle = usesDeviceBars && !top.descendants(where: { $0.declares && ($0 as? any _ToolbarRemovingProviding)?._removedToolbarItem == .title }).isEmpty
         if withoutTitle { large = false }
         let showsLarge = large && !collapsed
-        let subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
+        let subtitle = (top.descendants(where: { $0.declares && $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
         let m = environment.platformProfile.metrics
         var largeHeight = m.navigationBarLargeHeight
         let hasSubtitle = (subtitle ?? "") != "" || largeItems.contains { $0.placement.name == "largeSubtitle" }
@@ -338,7 +338,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// The first `searchable` in `node`'s subtree outside any nested stack: a stack inside a
     /// screen (a split view's detail that is a `NavigationStack` of its own) shows its own field.
     private static func nearestSearch(in node: ViewNode) -> (any _SearchProviding)? {
-        if let provider = node as? any _SearchProviding { return provider }
+        if node.declares, let provider = node as? any _SearchProviding { return provider }
         if node is NavigationStackNode { return nil }
         for child in node.structuralChildren {
             if let provider = nearestSearch(in: child) { return provider }
@@ -765,7 +765,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     /// The first scroll view of the top screen that scrolls up and down from under its bar.
     private func findTopScrollView() -> ViewNode? {
         guard let top = groups.last?.first else { return nil }
-        let scrolls = top.descendants(where: { $0 is any _Scrollable })
+        let scrolls = top.descendants(where: { $0.declares && $0 is any _Scrollable })
         guard usesDeviceBars else { return scrolls.first }
         // A screen replaced under a transition has two for a while: the newer one counts.
         return scrolls.last { ($0 as? any _Scrollable)?.scrolls(.vertical) == true && $0.hasBeenPlaced && $0.safeAreaOverlap.top > 0 }
@@ -1073,7 +1073,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
 
     /// The lower screen's scroll under its bar, which its large title followed.
     private func collapsedScroll(of screen: Screen) -> CGFloat {
-        let scrolls = screen.nodes.first?.descendants(where: { $0 is any _Scrollable }) ?? []
+        let scrolls = screen.nodes.first?.descendants(where: { $0.declares && $0 is any _Scrollable }) ?? []
         guard let scroll = scrolls.first(where: { ($0 as? any _Scrollable)?.scrolls(.vertical) == true }) as? any _Scrollable else { return 0 }
         return scroll.contentOffset.y
     }
@@ -1343,7 +1343,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         let start = list.commands.count
         let opaque = usesDeviceBars ? runtime.presentation(containing: self)?.groundOpacity ?? 1 : 1
         if bar != nil, let top = nodes.first,
-           let ground = (top.descendants(where: { $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
+           let ground = (top.descendants(where: { $0.declares && $0 is any _ListGroundProviding }).first as? any _ListGroundProviding)?._groundColor {
             list.append(.fillRect(bounds, ground.resolve(in: environment).multiplyingAlpha(by: opaque)))
         } else if environment.platformProfile.isIOS {
             // An iOS screen is opaque: the window's colour (white; black in the dark appearance)
@@ -1354,7 +1354,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if let bar {
             if usesDeviceBars {
                 // A `safeAreaBar` under the bar blurs the content up to the window's edge itself.
-                let covered = nodes.contains { !$0.descendants(where: { ($0 as? any _EdgeBar)?.coversTopEdge == true }).isEmpty }
+                let covered = nodes.contains { !$0.descendants(where: { $0.declares && ($0 as? any _EdgeBar)?.coversTopEdge == true }).isEmpty }
                 paintDeviceBar(bar, opacity: barOpacity, scroll: scroll, ground: list.ground(from: start, over: bounds), coversTopEdge: covered, chrome: chrome, into: &list, context: context)
             } else if barOpacity > 0 {
                 paintBar(bar, opacity: barOpacity, into: &list, context: context)
@@ -1633,7 +1633,7 @@ package final class NavigationBackButtonNode: LeafNode<_NavigationBackButton>, _
 
 /// Records a `navigationBarBackButtonHidden`; transparent for layout.
 @MainActor
-package protocol _NavigationBackButtonHiddenProviding: AnyObject {
+package protocol _NavigationBackButtonHiddenProviding: _Declaring {
     var _hidesBackButton: Bool { get }
 }
 
@@ -1688,7 +1688,7 @@ package final class NavigationPresentedDestinationNode<Content: View>: UnaryLayo
 
 /// The title and display mode a navigation stack finds in its top view's subtree (iOS bar).
 @MainActor
-package protocol _NavigationTitleProviding: AnyObject {
+package protocol _NavigationTitleProviding: _Declaring {
     var _navigationTitle: String { get }
     /// The binding a `navigationTitle(_: Binding<String>)` renames (nil for a fixed title).
     var _navigationTitleBinding: Binding<String>? { get }
@@ -1696,7 +1696,7 @@ package protocol _NavigationTitleProviding: AnyObject {
 
 /// A `navigationSubtitle` in a screen's subtree (iOS bar).
 @MainActor
-package protocol _NavigationSubtitleProviding: AnyObject {
+package protocol _NavigationSubtitleProviding: _Declaring {
     var _navigationSubtitle: String { get }
 }
 
@@ -1707,7 +1707,7 @@ package final class NavigationSubtitleNode<Content: View>: UnaryLayoutModifierNo
 }
 
 @MainActor
-package protocol _NavigationTitleDisplayModeProviding: AnyObject {
+package protocol _NavigationTitleDisplayModeProviding: _Declaring {
     var _titleDisplayMode: NavigationBarItem.TitleDisplayMode { get }
 }
 

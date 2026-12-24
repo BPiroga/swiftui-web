@@ -116,7 +116,7 @@ package final class ToolbarVisibilityNode<Content: View>: UnaryLayoutModifierNod
 
 /// A mounted `toolbar(removing:)`, for the navigation bar of its screen.
 @MainActor
-package protocol _ToolbarRemovingProviding: AnyObject { var _removedToolbarItem: ToolbarDefaultItemKind? { get } }
+package protocol _ToolbarRemovingProviding: _Declaring { var _removedToolbarItem: ToolbarDefaultItemKind? { get } }
 
 /// `toolbar(removing:)`: takes the default item out of the bar while mounted.
 @MainActor

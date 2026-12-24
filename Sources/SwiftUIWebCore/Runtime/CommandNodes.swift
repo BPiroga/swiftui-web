@@ -19,7 +19,7 @@ package enum _StandardSelector {
 }
 
 @MainActor
-package protocol _EditCommandHandling: AnyObject {
+package protocol _EditCommandHandling: _Declaring {
     /// Performs the command if this node handles it; returns whether it did.
     func performCommand(_ selector: Selector, runtime: Runtime) -> Bool
 }
@@ -71,7 +71,7 @@ extension Runtime {
                 current = node.parent
             }
         }
-        for handler in root.descendants(where: { $0 is any _EditCommandHandling }).compactMap({ $0 as? any _EditCommandHandling }) {
+        for handler in root.descendants(where: { $0.declares && $0 is any _EditCommandHandling }).compactMap({ $0 as? any _EditCommandHandling }) {
             if handler.performCommand(selector, runtime: self) { setNeedsDisplay(); return true }
         }
         return false

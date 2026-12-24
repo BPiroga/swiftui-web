@@ -5,7 +5,7 @@
 
 /// A `ForEach` whose elements are created as they scroll into view.
 @MainActor
-package protocol _LazyMaterializing: AnyObject {
+package protocol _LazyMaterializing: _Declaring {
     /// Creates the elements whose placeholders intersect `visible` (content coordinates, the
     /// scroll content's origin at `origin` in root coordinates); true when any was created.
     func materialize(visible: CGRect, contentOrigin origin: CGPoint) -> Bool

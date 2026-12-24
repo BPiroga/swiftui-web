@@ -28,9 +28,9 @@ package final class GeometryChangeNode<Content: View, Value: Equatable>:
         runtime.scheduler.enqueue { modifier.action(previous, value) }
     }
 
-    /// Its value can follow the frame in the window, which a scroll moves: a scroll view
+    /// A value that follows the frame in the window, which a scroll moves: a scroll view
     /// around it lays out on each scroll frame so the value is read again.
-    override package var readsGeometry: Bool { true }
+    override package var readsGeometry: Bool { proxyReadsPosition }
 
     override package var nodeDescription: String { "OnGeometryChange" }
 }

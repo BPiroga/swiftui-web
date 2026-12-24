@@ -56,7 +56,7 @@ private struct ReadingRows: View {
         runtime.mount(ScrollView {
             VStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { _ in
-                    Color.red.frame(height: 60).background(GeometryReader { _ in Color.clear })
+                    Color.red.frame(height: 60).background(GeometryReader { proxy in Color.clear.opacity(proxy.frame(in: .global).minY > 0 ? 1 : 0.5) })
                 }
             }
         })
@@ -65,6 +65,23 @@ private struct ReadingRows: View {
         runtime.scrollWheel(by: CGSize(width: 0, height: 60), at: CGPoint(x: 100, y: 50))
         runtime.layout(in: CGSize(width: 200, height: 100))
         #expect(runtime.fullLayoutCount == layouts + 1)
+    }
+
+    /// A reader that only asks for its size does not change as it moves: nothing to lay out.
+    @Test func geometryReadersOfTheSizeAloneMove() {
+        let runtime = Runtime()
+        runtime.mount(ScrollView {
+            VStack(spacing: 0) {
+                ForEach(0..<8, id: \.self) { _ in
+                    Color.red.frame(height: 60).background(GeometryReader { proxy in Color.clear.frame(width: proxy.size.width / 2) })
+                }
+            }
+        })
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        let layouts = runtime.fullLayoutCount
+        runtime.scrollWheel(by: CGSize(width: 0, height: 60), at: CGPoint(x: 100, y: 50))
+        runtime.layout(in: CGSize(width: 200, height: 100))
+        #expect(runtime.fullLayoutCount == layouts)
     }
 
     @Test func geometryReadersStillFollowScrolls() {

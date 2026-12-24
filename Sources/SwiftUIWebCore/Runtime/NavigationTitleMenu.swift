@@ -5,7 +5,7 @@
 
 /// A `toolbarTitleMenu` the navigation stack finds in its top screen's subtree.
 @MainActor
-package protocol _ToolbarTitleMenuProviding: AnyObject {
+package protocol _ToolbarTitleMenuProviding: _Declaring {
     var _titleMenu: AnyView { get }
 }
 

@@ -17,7 +17,7 @@ package protocol _IdentifiedNode: AnyObject {
 
 /// A node with a user-scrollable viewport.
 @MainActor
-package protocol _Scrollable: AnyObject {
+package protocol _Scrollable: _Declaring {
     var isMounted: Bool { get }
     var contentOffset: CGPoint { get }
     /// Applies `delta` (positive moves the content up and left) and returns the part it could not
@@ -320,7 +320,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
     private var cachedLazyProviders: [any _LazyMaterializing]?
     private var lazyProviders: [any _LazyMaterializing] {
         if let cachedLazyProviders { return cachedLazyProviders }
-        let providers = child.descendants(where: { $0 is _LazyMaterializing }).map { $0 as! any _LazyMaterializing }
+        let providers = child.descendants(where: { $0.declares && $0 is _LazyMaterializing }).map { $0 as! any _LazyMaterializing }
         cachedLazyProviders = providers
         return providers
     }
@@ -419,7 +419,7 @@ package final class ScrollNode<Content: View>: LayoutNode<ScrollView<Content>>, 
 
     /// The scroll targets below, in content coordinates.
     private func refreshTargets() {
-        guard let provider = child.descendants(where: { ($0 as? _ScrollTargetLayoutProviding)?.isEnabled == true }).first as? _ScrollTargetLayoutProviding else {
+        guard let provider = child.descendants(where: { $0.declares && ($0 as? _ScrollTargetLayoutProviding)?.isEnabled == true }).first as? _ScrollTargetLayoutProviding else {
             targets = []
             return
         }

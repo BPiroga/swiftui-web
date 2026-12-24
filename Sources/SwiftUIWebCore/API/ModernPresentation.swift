@@ -276,7 +276,7 @@ extension GeometryProxy {
     /// is in none), from 0 to 1.
     nonisolated package var _visibleFraction: Double {
         let node = self.node
-        return MainActor.assumeIsolated { Self._visibleFraction(of: node) }
+        return MainActor.assumeIsolated { node.proxyReadsPosition = true; return Self._visibleFraction(of: node) }
     }
 
     @MainActor

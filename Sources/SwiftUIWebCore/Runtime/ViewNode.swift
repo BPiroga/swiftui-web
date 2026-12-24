@@ -5,6 +5,11 @@ import Observation
 // through `View._makeNode`. There is no AttributeGraph and no general diffing; identity is
 // structural, and only `ForEach` reconciles by key.
 
+/// What a node tells the containers above it, which look for it in their tree (a navigation
+/// title, a search field, a scroll view…): each such protocol refines this one.
+@MainActor
+package protocol _Declaring: AnyObject {}
+
 /// A node in the runtime tree. Members are `package`; the class is public only because the
 /// hidden `View._makeNode` hook must name it.
 @MainActor
@@ -467,6 +472,13 @@ open class ViewNode {
     /// Whether this node reads its own geometry during layout (GeometryReader, probes): a scroll
     /// view holding one lays its content out on every scroll frame instead of moving it.
     package var readsGeometry: Bool { false }
+    /// Whether this node conforms to any `_Declaring` protocol. A search of the tree asks this
+    /// first: the runtime scans every conformance of the program the first time it is asked
+    /// about a type and a protocol, once per node type here instead of once per protocol.
+    package final lazy var declares = self is any _Declaring
+    /// A `GeometryProxy` of this node was asked for more than its size: a frame in another
+    /// space, an anchor, the safe area. Only those change as a scroll view moves the node.
+    package final var proxyReadsPosition = false
 
     /// Moves a placed node without laying it out again (a scroll frame whose content is unchanged).
     package final func moveFrame(toOrigin origin: CGPoint) {

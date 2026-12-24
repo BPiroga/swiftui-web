@@ -164,7 +164,7 @@ package final class NavigationSplitViewNode: LayoutNode<_NavigationSplitViewHost
     // MARK: Layout
 
     private static func columnWidth(of node: ViewNode) -> _SplitColumnWidth? {
-        node.descendants(where: { $0 is any _SplitColumnWidthProviding }).compactMap { ($0 as? any _SplitColumnWidthProviding)?.columnWidth }.first
+        node.descendants(where: { $0.declares && $0 is any _SplitColumnWidthProviding }).compactMap { ($0 as? any _SplitColumnWidthProviding)?.columnWidth }.first
     }
 
     private struct Plan {
@@ -350,7 +350,7 @@ package final class NavigationSplitViewNode: LayoutNode<_NavigationSplitViewHost
 
 /// A node that sets its column's width (the `navigationSplitViewColumnWidth` modifier node).
 @MainActor
-package protocol _SplitColumnWidthProviding: AnyObject {
+package protocol _SplitColumnWidthProviding: _Declaring {
     var columnWidth: _SplitColumnWidth { get }
 }
 

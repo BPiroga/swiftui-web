@@ -12,7 +12,7 @@ private var nextListIdentifier = 4_000_000
 
 /// A list whose ground colour a navigation stack extends under its bar (iOS grouped lists).
 @MainActor
-package protocol _ListGroundProviding: AnyObject {
+package protocol _ListGroundProviding: _Declaring {
     var _groundColor: Color? { get }
 }
 

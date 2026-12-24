@@ -732,7 +732,7 @@ public final class ModelContext: @unchecked Sendable {
     func noteChange() {
         pending = true
         changeCount += 1
-        if autosaveEnabled, inTransaction == 0 { try? save() }
+        if autosaveEnabled, inTransaction == 0 { try? save(soon: true) }
     }
 
     /// Registers the model with the context. A model whose `@Attribute(.unique)` value is
@@ -914,16 +914,26 @@ public final class ModelContext: @unchecked Sendable {
     }
 
     /// Writes every model's values to the store (the host keeps them for the next open).
-    public func save() throws {
-        for identifier in order {
-            guard let model = models[identifier] else { continue }
-            container.store.put(model)
-        }
-        try container.store.flush()   // a refused write leaves the changes pending
+    public func save() throws { try save(soon: false) }
+
+    /// `soon`: an autosave, one per changed property. The rows and the queries follow at once;
+    /// the host writes the document when the work at hand is over, once for all of them.
+    private func save(soon: Bool) throws {
+        putModels(changedOnly: soon)
+        if soon { try container.store.flushSoon() } else { try container.store.flush() }   // a refused write leaves the changes pending
         container.store.commitHistory(author: author)
         pending = false
         for identifier in order { models[identifier]?._storage.hasChanges = false }
         container.store.didSave(by: self)
+    }
+
+    /// The models' values go to the store's rows; an autosave only looks at what changed (the
+    /// write that follows it looks at every model).
+    func putModels(changedOnly: Bool = false) {
+        for identifier in order {
+            guard let model = models[identifier], !changedOnly || model._storage.hasChanges || !container.store.holds(identifier) else { continue }
+            container.store.put(model)
+        }
     }
 
     public func rollback() { pending = false }
@@ -1036,6 +1046,8 @@ public final class _ModelStore: @unchecked Sendable {
         // A persistent store needs the host's storage; without it the container does not open
         // (an in-memory stand-in would be reported as persistence that is not there).
         guard let host = Host.store else { throw SwiftDataError.storageUnavailable(name, reason: "no host storage is bound") }
+        // Another container of this name may still have a write waiting.
+        Self.waiting[name]?.writeNow()
         let json: String?
         do { json = try host.load(name) } catch { throw SwiftDataError.storageUnavailable(name, reason: "\(error)") }
         guard let json else { return }   // the first open: empty
@@ -1084,8 +1096,27 @@ public final class _ModelStore: @unchecked Sendable {
     /// blocks it) is the save's error.
     func flush() throws {
         guard !inMemory, let host = Host.store else { return }
+        Self.waiting[name] = nil
         do { try host.save(name, _StoreCodec.encode(rows: rows, counters: counters, version: schema.version.description)) }
         catch { throw SwiftDataError.saveFailed(name, reason: "\(error)") }
+    }
+
+    /// The stores whose rows are ahead of what the host keeps, by name (`flushSoon`).
+    nonisolated(unsafe) private static var waiting: [String: _ModelStore] = [:]
+    private func writeNow() {
+        for entry in contexts where entry.context?.autosaveEnabled == true { entry.context?.putModels() }
+        try? flush()
+    }
+    func holds(_ identifier: PersistentIdentifier) -> Bool { rows[identifier] != nil }
+
+    /// Writes the rows once the host is done with the work at hand; at once on a host that
+    /// cannot say when that is.
+    func flushSoon() throws {
+        guard !inMemory, let later = Host.later else { return try flush() }
+        guard Self.waiting[name] !== self else { return }
+        Self.waiting[name]?.writeNow()
+        Self.waiting[name] = self
+        later { [name] in Self.waiting[name]?.writeNow() }
     }
 
     /// Rebuilds the models in `context`: attributes first, then relationships by identifier.

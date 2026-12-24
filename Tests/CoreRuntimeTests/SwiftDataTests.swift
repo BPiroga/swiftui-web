@@ -768,6 +768,28 @@ private struct QueryView<T: PersistentModel>: View {
         #expect(texts(runtime).filter { $0.hasPrefix("Country") } == ["Country 1", "Country 2"])
     }
 
+    /// A host that says when the work at hand is over gets one write for all the autosaves
+    /// before it; an explicit save writes at once, and a container opened meanwhile reads them.
+    @Test @MainActor func autosavesAreWrittenTogetherWhenTheWorkIsOver() throws {
+        var saved: [String: String] = [:], writes = 0, waiting: [() -> Void] = []
+        _ModelStore.Host.store = (load: { saved[$0] }, save: { name, json in saved[name] = json; writes += 1 })
+        _ModelStore.Host.later = { waiting.append($0) }
+        defer { _ModelStore.Host.store = nil; _ModelStore.Host.later = nil }
+        let schema = Schema([DBModel.Country.self])
+        let container = try ModelContainer(for: schema, configurations: [ModelConfiguration("later", schema: schema)])
+        for country in Self.countries { container.mainContext.insert(country.dbModel()) }
+        #expect(writes == 0 && waiting.count == 1)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<DBModel.Country>()) == Self.countries.count)
+        for write in waiting { write() }
+        #expect(writes == 1)
+        waiting = []
+        container.mainContext.insert(Self.countries[0].dbModel())
+        try container.mainContext.save()
+        #expect(writes == 2)
+        for write in waiting { write() }
+        #expect(writes == 2)
+    }
+
     @Test @MainActor func querySearchHelperRecreatesTheQueryPerSearchText() throws {
         let container = try container()
         for country in Self.countries { container.mainContext.insert(country.dbModel()) }

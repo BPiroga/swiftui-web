@@ -45,7 +45,30 @@ enum DataHost {
         return result?.value.string
     }
 
+    /// The writes waiting for the page to be idle, and the closures the browser calls.
+    private static var waiting: [() -> Void] = []
+    private static var timer: JSClosure?
+    private static var leaving: JSClosure?
+
+    private static func writeWaiting() {
+        let writes = waiting
+        waiting = []
+        for write in writes { write() }
+    }
+
+    private static func later(_ write: @escaping () -> Void) {
+        waiting.append(write)
+        guard waiting.count == 1, let timer else { return }
+        _ = JSObject.global.setTimeout?(timer, 700)
+    }
+
     static func install() {
+        timer = JSClosure { _ in MainActor.assumeIsolated { writeWaiting() }; return .undefined }
+        let leaving = JSClosure { _ in MainActor.assumeIsolated { writeWaiting() }; return .undefined }
+        self.leaving = leaving
+        if let document = JSObject.global.document.object { _ = document.addEventListener?("visibilitychange", leaving) }
+        _ = JSObject.global.addEventListener?("pagehide", leaving)
+        _SwiftDataHost.later = { write in MainActor.assumeIsolated { later(write) } }
         _SwiftDataHost.store = (
             load: { name in try run("get", prefix + name) },
             save: { name, json in

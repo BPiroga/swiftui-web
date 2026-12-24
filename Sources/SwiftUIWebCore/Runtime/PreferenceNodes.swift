@@ -104,7 +104,7 @@ package final class CoordinateSpaceNode<Content: View, Name: Hashable>:
 /// Fills its proposal and builds its content from the resulting size during layout.
 @MainActor
 package final class GeometryReaderNode<Content: View>: LayoutNode<GeometryReader<Content>> {
-    override package var readsGeometry: Bool { true }
+    override package var readsGeometry: Bool { proxyReadsPosition }
     /// A reader takes the whole frame under a safe-area inset and reports the inset
     /// (`proxy.safeAreaInsets`), placing its content in the safe part (`position/safe-area-geometry`).
     override package var extendsIntoSafeArea: Bool { true }

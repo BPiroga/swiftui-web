@@ -355,12 +355,12 @@ extension Runtime {
 
     private var shortcutNodes: (presented: [any _ShortcutMatching], window: [any _ShortcutMatching]) {
         // The window's own shortcuts, then the app's menu commands' (`Scene.commands`).
-        var window = root.descendants(where: { $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching }
-        for commandsRoot in commandsRoots { window += commandsRoot.descendants(where: { $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching } }
+        var window = root.descendants(where: { $0.declares && $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching }
+        for commandsRoot in commandsRoots { window += commandsRoot.descendants(where: { $0.declares && $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching } }
         var presented: [any _ShortcutMatching] = []
         for presentation in presentations.reversed() {
             for child in presentation.structuralChildren {
-                presented += child.descendants(where: { $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching }
+                presented += child.descendants(where: { $0.declares && $0 is any _ShortcutMatching }).compactMap { $0 as? any _ShortcutMatching }
             }
         }
         return (presented, window)
@@ -389,7 +389,7 @@ package protocol _FocusRingProviding: AnyObject {
 
 /// Type-erased access to shortcut nodes.
 @MainActor
-package protocol _ShortcutMatching: AnyObject {
+package protocol _ShortcutMatching: _Declaring {
     func matches(_ press: KeyPress) -> Bool
     func activate()
 }

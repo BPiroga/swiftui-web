@@ -352,43 +352,60 @@ enum PainterScript {
           d[i + 3] = clamp255(a);
         }
       }
+      // The saturation matrix (SVG's feColorMatrix convention) over straight-alpha pixels.
+      function saturate(d, s) {
+        const lr = 0.2126 * (1 - s), lg = 0.7152 * (1 - s), lb = 0.0722 * (1 - s);
+        for (let i = 0; i < d.length; i += 4) {
+          const grey = lr * d[i] + lg * d[i + 1] + lb * d[i + 2];
+          d[i] = clamp255(grey + s * d[i]); d[i + 1] = clamp255(grey + s * d[i + 1]); d[i + 2] = clamp255(grey + s * d[i + 2]);
+        }
+      }
       // Blurs `off` within `b`: returns the canvas to composite (the browser's filter when it
       // has one; otherwise a fresh offscreen holding the box blurred in script). An opaque blur
       // keeps the original alpha.
-      function blurred(off, b, sigma, opaque) {
+      function blurred(off, b, sigma, opaque, saturation = 1) {
         if (b.w <= 0 || b.h <= 0 || sigma <= 0) return off;
-        const octx = off.getContext('2d');
         const out = takeOffscreen(off.width, off.height);
         const ctx = out.getContext('2d');
-        if (!hasCanvasFilters()) {
-          // WebKit's contexts have no `filter` (Safari, Firefox's OffscreenCanvas): the box is
-          // drawn down by `k` so the blur's sigma is a few pixels, blurred by box passes, and
-          // drawn back up smoothed — a blur of σ ≥ 4 k keeps nothing finer than the small image
-          // holds (a mean 1–4/255 from Chrome's native filter over a feed's strip). The
-          // per-pixel Gaussian this replaced walked 2 (6σ + 1) taps a pixel: σ 60 under a
-          // phone's material bar at DPR 3 was two thousand million multiplies, over a second a
-          // frame, for each of Ember's two bars.
-          const k = Math.max(1, Math.min(8, Math.floor(sigma / 4)));
-          const sw = Math.max(1, Math.round(b.w / k)), sh = Math.max(1, Math.round(b.h / k));
-          const small = new OffscreenCanvas(sw, sh);
-          const sctx = small.getContext('2d');
-          sctx.drawImage(off, b.x, b.y, b.w, b.h, 0, 0, sw, sh);
+        // The box is drawn down by `k` so the blur's sigma is a few pixels, blurred there, and
+        // drawn back up smoothed: a blur of σ ≥ 4 k keeps nothing finer than the small image
+        // holds (a mean 1–4/255 from Chrome's native filter over a feed's strip), at 1/k² of the
+        // pixels. WebKit's contexts have no `filter` (Safari, Firefox's OffscreenCanvas): box
+        // passes in script. The per-pixel Gaussian these replaced walked 2 (6σ + 1) taps a
+        // pixel: σ 60 under a phone's material bar at DPR 3 was two thousand million multiplies,
+        // over a second a frame, for each of Ember's two bars.
+        const native = hasCanvasFilters();
+        const k = Math.max(1, Math.min(native ? 4 : 8, Math.floor(sigma / 4)));
+        const sw = Math.max(1, Math.round(b.w / k)), sh = Math.max(1, Math.round(b.h / k));
+        let small = takeOffscreen(sw, sh);
+        const sctx = small.getContext('2d');
+        sctx.drawImage(off, b.x, b.y, b.w, b.h, 0, 0, sw, sh);
+        if (native) {
+          const soft = takeOffscreen(sw, sh), fctx = soft.getContext('2d');
+          fctx.filter = 'blur(' + sigma / k + 'px)' + (saturation !== 1 ? ' saturate(' + saturation + ')' : '');
+          fctx.drawImage(small, 0, 0);
+          fctx.filter = 'none';
+          small = soft;
+        } else {
           const img = sctx.getImageData(0, 0, sw, sh);
           boxBlurData(img.data, sw, sh, sigma / k);
+          if (saturation !== 1) saturate(img.data, saturation);
           sctx.putImageData(img, 0, 0);
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(small, 0, 0, sw, sh, b.x, b.y, b.w, b.h);
-        } else {
-          ctx.filter = 'blur(' + sigma + 'px)';
-          ctx.drawImage(off, 0, 0);
-          ctx.filter = 'none';
         }
         if (opaque) {
-          const original = octx.getImageData(b.x, b.y, b.w, b.h).data;
-          const img = ctx.getImageData(b.x, b.y, b.w, b.h), d = img.data;
-          for (let i = 0; i < d.length; i += 4) d[i + 3] = original[i + 3];
-          ctx.putImageData(img, b.x, b.y);
+          // An opaque blur does not fade at its edges. Without reading a pixel back (tens of
+          // milliseconds a frame on a phone): drawn over itself, the blur keeps its colours while
+          // its alpha a becomes 1 − (1 − a)², four times over; the original's alpha cuts it out.
+          const mctx = small.getContext('2d');
+          for (let i = 0; i < 4; i++) mctx.drawImage(small, 0, 0);
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(small, 0, 0, sw, sh, b.x, b.y, b.w, b.h);
+        if (opaque) {
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.drawImage(off, 0, 0);
+          ctx.globalCompositeOperation = 'source-over';
         }
         return out;
       }
@@ -588,15 +605,7 @@ enum PainterScript {
                 cctx.setTransform(1, 0, 0, 1, 0, 0);
                 cctx.clearRect(0, 0, b.w, b.h);
                 cctx.drawImage(target, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
-                const src = blurred(copy, box, sigma, true);
-                if (saturation !== 1) {
-                  // The saturation matrix (SVG's feColorMatrix convention) over the blurred box.
-                  const s = saturation, lr = 0.2126, lg = 0.7152, lb = 0.0722;
-                  applyColorMatrix(src.getContext('2d'), box, [lr + (1 - lr) * s, lg - lg * s, lb - lb * s, 0, 0,
-                                                              lr - lr * s, lg + (1 - lg) * s, lb - lb * s, 0, 0,
-                                                              lr - lr * s, lg - lg * s, lb + (1 - lb) * s, 0, 0,
-                                                              0, 0, 0, 1, 0]);
-                }
+                const src = blurred(copy, box, sigma, true, saturation);
                 ctx.save();
                 ctx.clip();
                 ctx.setTransform(1, 0, 0, 1, 0, 0);

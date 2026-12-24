@@ -57,13 +57,16 @@ public struct GeometryProxy {
     /// bar or a `safeAreaInset`; none inside `ignoresSafeArea` (`position/safe-area-geometry`).
     public var safeAreaInsets: EdgeInsets {
         let node = self.node
-        return MainActor.assumeIsolated { node.safeAreaOverlap }
+        return MainActor.assumeIsolated { node.proxyReadsPosition = true; return node.safeAreaOverlap }
     }
 
     /// Returns the container view's bounds rectangle, converted to a defined coordinate space.
     public func frame(in coordinateSpace: CoordinateSpace) -> CGRect {
         let node = self.node
-        return MainActor.assumeIsolated { node.frame(in: coordinateSpace) }
+        return MainActor.assumeIsolated {
+            if !coordinateSpace.isLocal { node.proxyReadsPosition = true }
+            return node.frame(in: coordinateSpace)
+        }
     }
 
     /// Returns the container view's bounds rectangle, converted to a defined coordinate space.
@@ -75,6 +78,7 @@ public struct GeometryProxy {
     public func bounds(of coordinateSpace: NamedCoordinateSpace) -> CGRect? {
         let node = self.node, space = coordinateSpace.coordinateSpace
         return MainActor.assumeIsolated {
+            node.proxyReadsPosition = true
             guard let named = node.ancestorCoordinateSpace(space) else { return nil }
             let mine = node.frameInRoot, theirs = named.frameInRoot
             return CGRect(x: theirs.minX - mine.minX, y: theirs.minY - mine.minY, width: theirs.width, height: theirs.height)
@@ -84,7 +88,7 @@ public struct GeometryProxy {
     /// This container's origin in the root's coordinates, which anchors resolve against.
     package var _originInRoot: CGPoint {
         let node = self.node
-        return MainActor.assumeIsolated { node.frameInRoot.origin }
+        return MainActor.assumeIsolated { node.proxyReadsPosition = true; return node.frameInRoot.origin }
     }
 }
 

@@ -141,7 +141,7 @@ package final class ScrollPositionNode<Content: View>: TypedNode<ModifiedContent
 
 /// A node whose subtree holds the scroll targets: the children of the outermost layout below it.
 @MainActor
-package protocol _ScrollTargetLayoutProviding: AnyObject {
+package protocol _ScrollTargetLayoutProviding: _Declaring {
     var isEnabled: Bool { get }
     /// The targets in layout order: the identity of each (a `ForEach` element's or `id(_:)`'s)
     /// and the layout node.
@@ -222,7 +222,7 @@ package final class ScrollIndicatorsFlashNode<Content: View, Value: Equatable>: 
         clearNeedsUpdate()
         child.update(view: view.content, environment: environment, force: force)
         if changed {
-            for node in child.descendants(where: { $0 is _Scrollable }) { (node as! _Scrollable).showIndicators() }
+            for node in child.descendants(where: { $0.declares && $0 is _Scrollable }) { (node as! _Scrollable).showIndicators() }
         }
     }
 

@@ -111,7 +111,7 @@ package final class FocusScopeNode<Content: View>: UnaryLayoutModifierNode<Conte
     override package var nodeDescription: String { "FocusScope" }
 }
 
-@MainActor package protocol _FocusScoping: AnyObject {
+@MainActor package protocol _FocusScoping: _Declaring {
     var namespace: Namespace.ID { get }
 }
 
@@ -123,7 +123,7 @@ package final class PrefersDefaultFocusNode<Content: View>: UnaryLayoutModifierN
     override package var nodeDescription: String { "PrefersDefaultFocus" }
 }
 
-@MainActor package protocol _DefaultFocusPreferring: AnyObject {
+@MainActor package protocol _DefaultFocusPreferring: _Declaring {
     var prefersDefaultFocus: Bool { get }
     var namespace: Namespace.ID { get }
 }
@@ -151,7 +151,7 @@ extension Runtime {
     /// The focusable element inside `scope` that prefers default focus, if any.
     private func preferredDefaultFocus(in scope: ViewNode & _FocusScoping) -> Int? {
         let order = focusOrder
-        for node in scope.descendants(where: { $0 is any _DefaultFocusPreferring }) {
+        for node in scope.descendants(where: { $0.declares && $0 is any _DefaultFocusPreferring }) {
             guard let preferring = node as? any _DefaultFocusPreferring, preferring.prefersDefaultFocus, preferring.namespace == scope.namespace else { continue }
             if let identifier = node.descendants(where: { $0.isInteractiveNode }).compactMap({ ($0 as? any _Interactive)?.semantics.identifier }).first(where: order.contains) {
                 return identifier
@@ -174,8 +174,8 @@ extension Runtime {
 
     /// `resetFocus(in:)`: focus moves to the preferred default of the scope with `namespace`.
     package func resetFocus(in namespace: Namespace.ID) {
-        let scopes = root.descendants(where: { ($0 as? any _FocusScoping)?.namespace == namespace })
-            + presentations.flatMap { $0.semanticsRoots.flatMap { $0.descendants(where: { ($0 as? any _FocusScoping)?.namespace == namespace }) } }
+        let scopes = root.descendants(where: { $0.declares && ($0 as? any _FocusScoping)?.namespace == namespace })
+            + presentations.flatMap { $0.semanticsRoots.flatMap { $0.descendants(where: { $0.declares && ($0 as? any _FocusScoping)?.namespace == namespace }) } }
         for scope in scopes.compactMap({ $0 as? (ViewNode & _FocusScoping) }) {
             if let identifier = preferredDefaultFocus(in: scope) {
                 focus(semanticsIdentifier: identifier, keyboard: true)
