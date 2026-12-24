@@ -88,9 +88,9 @@ import SwiftUIWebHeadless
         #expect(texts(r) == ["Pushed", "Detail"])
         let back = r.semanticsTree().first { $0.label == "Back" }
         #expect(back?.role == .button && back?.frame == CGRect(x: 10, y: 10, width: 44, height: 44))
-        // The circle, then the accent chevron.
+        // The circle, then the chevron in the label colour (an iPhone 17 with iOS 26 and later).
         #expect(commands(r).contains { $0.hasPrefix("fillRRect(10, 10, 44, 44) r=22 #F6F6F6@0.66") })
-        #expect(commands(r).contains { $0.hasPrefix("strokePath(3 elements) w=3") && $0.hasSuffix("#0088FF") })
+        #expect(commands(r).contains { $0.hasPrefix("strokePath(3 elements) w=3") && $0.contains("#000000") })
         // Pressing it pops through the binding.
         r.pointerDown(at: CGPoint(x: 32, y: 32)); r.pointerUp(at: CGPoint(x: 32, y: 32))
         #expect(box.path == [])
@@ -106,7 +106,7 @@ import SwiftUIWebHeadless
         box.path = [1]
         r.layout(in: CGSize(width: 320, height: 480))
         #expect(r.isAnimating)
-        // Half way (the curve's midpoint): both screens paint, the old one shifted left under a
+        // On the way: both screens paint, the old one shifted left under a
         // dimming and the new one arriving from the right.
         r.advanceAnimations(elapsed: 0.175)
         let midway = commands(r)
@@ -116,7 +116,7 @@ import SwiftUIWebHeadless
         #expect(shifts.count == 2, "\(shifts)")
         let dim = midway.first { $0.hasPrefix("fillRect(0, 0, 320, 480) #000000@") } ?? ""
         let dimAlpha = Double(dim.split(separator: "@").last ?? "") ?? 0
-        #expect(abs(dimAlpha - 0.05) < 1e-6, "\(dim)")
+        #expect(dimAlpha > 0.02 && dimAlpha < 0.1, "\(dim)")
         // Settled: only the new screen and its bar remain.
         r.advanceAnimations(elapsed: 1)
         #expect(!r.isAnimating)

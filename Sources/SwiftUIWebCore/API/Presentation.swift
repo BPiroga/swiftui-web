@@ -487,12 +487,12 @@ package struct _AlertButtonStyle: ButtonStyle {
         let cancel = configuration.role == .cancel && !dialog
         let filled = cancel && cancelFilled
         let color: Color = configuration.role == .destructive ? Color(red: destructive.red, green: destructive.green, blue: destructive.blue)
-            : filled ? .white : dialog || !plainIsAccent ? .primary : .accentColor
+            : filled ? .white : dialog || !plainIsAccent ? .primary : ._controlTint
         return configuration.label
             .font(.system(size: size, weight: cancel ? .semibold : .regular))
             .foregroundStyle(color)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-            .background(Capsule().fill(filled ? Color.accentColor : Color.black.opacity(fillAlpha)))
+            .background(Capsule().fill(filled ? Color._controlTint : Color.black.opacity(fillAlpha)))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

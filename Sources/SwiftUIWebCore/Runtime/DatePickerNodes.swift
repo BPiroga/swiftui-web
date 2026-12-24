@@ -219,15 +219,17 @@ package final class DateFieldNode: LeafNode<_DateFieldHost>, _Interactive, _KeyH
         let parts = _DateMath.parts(of: view.date, calendar: calendar)
         var result: [String] = []
         if view.components.contains(.date) {
-            // English short months: the environment's calendar carries no locale (en_US is the harness's).
-            let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            let month = parts.month >= 1 && parts.month <= 12 ? months[parts.month - 1] : "\(parts.month)"
-            result.append("\(month) \(parts.day), \(parts.year)")
+            // "Mar 15, 2025", "15 mars 2025": the locale's abbreviated date.
+            result.append(view.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: environment.locale, calendar: calendar, timeZone: calendar.timeZone)))
         }
         if view.components.contains(.hourAndMinute) {
             let hour12 = parts.hour % 12 == 0 ? 12 : parts.hour % 12
             let minute = parts.minute < 10 ? "0\(parts.minute)" : "\(parts.minute)"
-            result.append("\(hour12):\(minute) \(parts.hour < 12 ? "AM" : "PM")")
+            if format.twentyFourHour {
+                result.append((parts.hour < 10 ? "0" : "") + "\(parts.hour):\(minute)")
+            } else {
+                result.append("\(hour12):\(minute) \(parts.hour < 12 ? "AM" : "PM")")
+            }
         }
         return result
     }

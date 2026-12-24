@@ -353,6 +353,10 @@ package enum _StackAxisLayout {
     package static func placeSubviews(axis: Axis, guide: AlignmentKey, spacing: CGFloat?,
                                       in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews) {
         guard !subviews.isEmpty else { return }
+        // Across the axis, children sized at their ideal are placed in the length that gave the
+        // stack: views that fill it end up alike (tiles of a row with `maxHeight: .infinity`).
+        var proposal = proposal
+        if proposal[axis.perpendicular] == nil { proposal[axis.perpendicular] = bounds.size[axis.perpendicular] }
         let plan = plan(axis: axis, guide: guide, spacing: spacing, proposal: proposal, subviews: subviews)
         let used = plan.sizes.reduce(0) { $0 + $1[axis] } + plan.gaps.reduce(0, +)
         // Children are centred along the axis when the bounds exceed what they use; across the

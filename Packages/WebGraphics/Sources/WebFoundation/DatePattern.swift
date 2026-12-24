@@ -2,7 +2,8 @@
 // relative styles on wasm (pf-web-foundation-gaps), platform-neutral so the tests can hold it
 // to Foundation's en_US output. Patterns are Unicode LDML patterns (`yMMMd` skeletons become
 // patterns through CLDR's `en` availableFormats, as ICU's pattern generator picks them); the
-// symbols are English. Other locales format as English (`Locale` is an identifier here).
+// symbols are English by default. The languages of `_DateLanguage` have their own names and
+// patterns (CLDR's); any other locale formats as English.
 
 /// What a pattern needs to know about an instant.
 package struct _DateFormatInput {
@@ -26,11 +27,114 @@ package struct _DateFormatInput {
     }
 }
 
+/// A language's names and patterns (CLDR), English first.
+package struct _DateLanguage: Sendable {
+    package let months: [String], shortMonths: [String], weekdays: [String], shortWeekdays: [String]
+    /// The letter of each weekday that stands alone.
+    package let narrowWeekdays: [String]
+    /// The numeric day and month, as the skeleton `Md` writes them, and the separator before a year.
+    let dayMonth: String, separator: String
+    /// A day before a month's name ("d", or "d." in German), and what joins a day, a month and
+    /// a year written out.
+    let day: String, longJoiner: String, shortJoiner: String
+    /// Between a date with a month's name and its time.
+    let at: String
+    /// Whether the hours run to 24.
+    package let twentyFourHour: Bool
+
+    package static let english = _DateLanguage(
+        months: _DatePattern.monthNames, shortMonths: _DatePattern.shortMonthNames, weekdays: _DatePattern.weekdayNames, shortWeekdays: _DatePattern.shortWeekdayNames,
+        narrowWeekdays: ["S", "M", "T", "W", "T", "F", "S"], dayMonth: "M/d", separator: "/", day: "d", longJoiner: " ", shortJoiner: " ", at: " 'at' ", twentyFourHour: false)
+    private static let french = _DateLanguage(
+        months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+        shortMonths: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+        weekdays: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+        shortWeekdays: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], narrowWeekdays: ["D", "L", "M", "M", "J", "V", "S"],
+        dayMonth: "dd/MM", separator: "/", day: "d", longJoiner: " ", shortJoiner: " ", at: " 'à' ", twentyFourHour: true)
+    private static let spanish = _DateLanguage(
+        months: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+        shortMonths: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"],
+        weekdays: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"],
+        shortWeekdays: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], narrowWeekdays: ["D", "L", "M", "X", "J", "V", "S"],
+        dayMonth: "d/M", separator: "/", day: "d", longJoiner: " 'de' ", shortJoiner: " ", at: ", ", twentyFourHour: true)
+    private static let german = _DateLanguage(
+        months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+        shortMonths: ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."],
+        weekdays: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
+        shortWeekdays: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."], narrowWeekdays: ["S", "M", "D", "M", "D", "F", "S"],
+        dayMonth: "d.M", separator: ".", day: "d.", longJoiner: " ", shortJoiner: " ", at: " 'um' ", twentyFourHour: true)
+    private static let italian = _DateLanguage(
+        months: ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+        shortMonths: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
+        weekdays: ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"],
+        shortWeekdays: ["dom", "lun", "mar", "mer", "gio", "ven", "sab"], narrowWeekdays: ["D", "L", "M", "M", "G", "V", "S"],
+        dayMonth: "d/M", separator: "/", day: "d", longJoiner: " ", shortJoiner: " ", at: " 'alle' 'ore' ", twentyFourHour: true)
+    private static let portuguese = _DateLanguage(
+        months: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+        shortMonths: ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."],
+        weekdays: ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"],
+        shortWeekdays: ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."], narrowWeekdays: ["D", "S", "T", "Q", "Q", "S", "S"],
+        dayMonth: "dd/MM", separator: "/", day: "d", longJoiner: " 'de' ", shortJoiner: " 'de' ", at: " 'às' ", twentyFourHour: true)
+
+    /// The language of a locale's identifier ("fr_FR", "fr-CA", "fr"); English for the others.
+    package static func language(of identifier: String?) -> _DateLanguage {
+        switch identifier?.split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == "@" }).first?.lowercased() {
+        case "fr": return french
+        case "es": return spanish
+        case "de": return german
+        case "it": return italian
+        case "pt": return portuguese
+        default: return english
+        }
+    }
+
+    var isEnglish: Bool { !twentyFourHour }
+
+    /// An `en` pattern of the tables below in this language's order: the day before the month,
+    /// the day's name first without a comma, and 24 hours.
+    func pattern(_ english: String) -> String {
+        guard !isEnglish else { return english }
+        var fields: [Character: Int] = [:]
+        for case .field(let letter, let count) in _DatePattern.tokens(english) { fields[letter == "L" ? "M" : letter == "c" ? "E" : letter] = count }
+        let known: Set<Character> = ["y", "M", "d", "E", "h", "H", "m", "s", "a", "z", "v", "G"]
+        guard Set(fields.keys).isSubset(of: known) else { return english }
+        func run(_ letter: Character) -> String { String(repeating: letter, count: fields[letter] ?? 0) }
+        var date = ""
+        if let month = fields["M"], month >= 3 {
+            let joiner = month == 3 ? shortJoiner : longJoiner
+            if fields["d"] != nil { date = day + (month == 3 && shortJoiner == " " ? " " : joiner) }
+            date += run("M")
+            if fields["y"] != nil { date += joiner + run("y") }
+        } else if fields["M"] != nil {
+            if fields["d"] != nil { date = dayMonth } else { date = dayMonth.contains("MM") ? "MM" : "M" }
+            if fields["y"] != nil { date += separator + run("y") }
+            else if fields["d"] != nil, separator == "." { date += "." }
+        } else {
+            date = [run("d"), run("y")].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        if fields["E"] != nil {
+            let comma = fields["M"] != nil && separator == "." || longJoiner != " "
+            date = run("E") + (date.isEmpty ? "" : (comma ? ", " : " ") + date)
+        }
+        if fields["G"] != nil { date += (date.isEmpty ? "" : " ") + run("G") }
+        var time = ""
+        if fields["h"] != nil || fields["H"] != nil {
+            time = fields["m"] == nil ? (separator == "." ? "HH 'Uhr'" : "HH 'h'") : "HH:mm"
+            if fields["s"] != nil { time += ":ss" }
+        } else if fields["m"] != nil {
+            time = fields["s"] != nil ? "mm:ss" : run("m")
+        } else { time = run("s") }
+        for zone in ["z", "v"] as [Character] where fields[zone] != nil { time += (time.isEmpty ? "" : " ") + run(zone) }
+        if date.isEmpty { return time.isEmpty ? english : time }
+        return time.isEmpty ? date : date + (fields["M"] ?? 0 >= 3 ? at : " ") + time
+    }
+}
+
 package enum _DatePattern {
-    package static let monthNames = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
-    package static let shortMonthNames = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
-    package static let weekdayNames = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
-    package static let shortWeekdayNames = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."]
+    package static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    package static let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    package static let weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    package static let shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     package static let shortestWeekdayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
 
     /// A pattern split into literal text and field runs.
@@ -103,11 +207,12 @@ package enum _DatePattern {
     }
 
     /// The text of `pattern` for an instant.
-    package static func format(_ pattern: String, _ input: _DateFormatInput) -> String {
-        format(tokens(pattern), input)
+    package static func format(_ pattern: String, _ input: _DateFormatInput, locale: String? = nil) -> String {
+        format(tokens(pattern), input, locale: locale)
     }
 
-    package static func format(_ tokens: [Token], _ input: _DateFormatInput) -> String {
+    package static func format(_ tokens: [Token], _ input: _DateFormatInput, locale: String? = nil) -> String {
+        let names = _DateLanguage.language(of: locale)
         let f = input.fields
         var result = ""
         for token in tokens {
@@ -121,9 +226,9 @@ package enum _DatePattern {
                 case "M", "L":
                     switch count {
                     case 1, 2: result += pad(f.month, count)
-                    case 3: result += shortMonthNames[(f.month - 1) % 12]
-                    case 4: result += monthNames[(f.month - 1) % 12]
-                    default: result += String(monthNames[(f.month - 1) % 12].prefix(1))
+                    case 3: result += names.shortMonths[(f.month - 1) % 12]
+                    case 4: result += names.months[(f.month - 1) % 12]
+                    default: result += String(names.months[(f.month - 1) % 12].prefix(1)).uppercased()
                     }
                 case "d": result += pad(f.day, count)
                 case "D": result += pad(f.dayOfYear, count)
@@ -131,10 +236,10 @@ package enum _DatePattern {
                 case "E", "c", "e":
                     if count <= 2, letter != "E" { result += letter == "e" ? pad(f.weekday, count) : String(f.weekday) } else {
                         switch count {
-                        case 1, 2, 3: result += shortWeekdayNames[f.weekday - 1]
-                        case 4: result += weekdayNames[f.weekday - 1]
-                        case 5: result += String(weekdayNames[f.weekday - 1].prefix(1)).uppercased()
-                        default: result += shortestWeekdayNames[f.weekday - 1]
+                        case 1, 2, 3: result += names.shortWeekdays[f.weekday - 1]
+                        case 4: result += names.weekdays[f.weekday - 1]
+                        case 5: result += names.narrowWeekdays[f.weekday - 1]
+                        default: result += names.isEnglish ? shortestWeekdayNames[f.weekday - 1] : names.shortWeekdays[f.weekday - 1]
                         }
                     }
                 case "a": result += count == 5 ? (f.hour < 12 ? "a" : "p") : (f.hour < 12 ? "AM" : "PM")
@@ -176,7 +281,8 @@ package enum _DatePattern {
     /// `Date.FormatStyle`'s date styles (1 numeric, 2 abbreviated, 3 long, 4 complete) and time
     /// styles (1 shortened, 2 standard, 3 complete) as `en` patterns, joined with ", " after a
     /// numeric date and " at " after one with a month name.
-    package static func stylePattern(date: Int?, time: Int?) -> String {
+    package static func stylePattern(date: Int?, time: Int?, locale: String? = nil) -> String {
+        let language = _DateLanguage.language(of: locale)
         let datePattern: String?
         switch date {
         case 1: datePattern = "M/d/y"
@@ -192,12 +298,13 @@ package enum _DatePattern {
         case 3: timePattern = "h:mm:ss\u{202F}a z"
         default: timePattern = nil
         }
-        if datePattern == nil, timePattern == nil { return stylePattern(date: 1, time: 1) }   // both omitted: the default
-        return joined(datePattern, timePattern, long: (date ?? 0) >= 2)
+        if datePattern == nil, timePattern == nil { return stylePattern(date: 1, time: 1, locale: locale) }   // both omitted: the default
+        return joined(datePattern, timePattern, long: (date ?? 0) >= 2, language)
     }
 
     /// `DateFormatter`'s styles (1 short, 2 medium, 3 long, 4 full) as `en` patterns.
-    package static func formatterPattern(dateStyle: Int, timeStyle: Int) -> String {
+    package static func formatterPattern(dateStyle: Int, timeStyle: Int, locale: String? = nil) -> String {
+        let language = _DateLanguage.language(of: locale)
         let datePattern: String?
         switch dateStyle {
         case 1: datePattern = "M/d/yy"
@@ -214,11 +321,13 @@ package enum _DatePattern {
         case 4: timePattern = "h:mm:ss\u{202F}a zzzz"
         default: timePattern = nil
         }
-        return joined(datePattern, timePattern, long: dateStyle >= 2)
+        return joined(datePattern, timePattern, long: dateStyle >= 2, language)
     }
 
-    private static func joined(_ date: String?, _ time: String?, long: Bool) -> String {
+    private static func joined(_ date: String?, _ time: String?, long: Bool, _ language: _DateLanguage) -> String {
+        let date = date.map(language.pattern), time = time.map(language.pattern)
         switch (date, time) {
+        case (let d?, let t?) where !language.isEnglish: return d + (long ? language.at : " ") + t
         case (let d?, let t?): return long ? d + " 'at' " + t : d + ", " + t
         case (let d?, nil): return d
         case (nil, let t?): return t
@@ -260,9 +369,15 @@ package enum _DatePattern {
     /// The pattern ICU's generator picks for a skeleton: the `en` entry with the same fields,
     /// its runs widened or narrowed to the skeleton's, a date part and a time part joined
     /// with the locale's glue when no single entry has both.
-    package static func pattern(forSkeleton skeleton: String) -> String {
+    package static func pattern(forSkeleton skeleton: String, locale: String? = nil) -> String {
         let canonical = canonical(skeleton)
         if canonical.isEmpty { return "" }
+        let language = _DateLanguage.language(of: locale)
+        if !language.isEnglish {
+            // The same fields as English picks, put in the language's order.
+            let hours = String(canonical.map { $0 == "J" ? "h" : $0 })
+            return language.pattern(pattern(forSkeleton: hours))
+        }
         if !canonical.contains("J" as Character), let direct = matched(canonical) { return direct }
         // Split into the date fields and the time fields.
         let timeLetters: Set<Character> = ["a", "h", "H", "J", "m", "s", "S"]
@@ -357,7 +472,8 @@ package enum _DatePattern {
 
     /// The fields read from `text` against a pattern (the fields the pattern names), nil when
     /// the text does not fit. Names are matched case-insensitively by prefix.
-    package static func parse(_ text: String, pattern: String) -> ParsedFields? {
+    package static func parse(_ text: String, pattern: String, locale: String? = nil) -> ParsedFields? {
+        let names = _DateLanguage.language(of: locale)
         var parsed = ParsedFields()
         var rest = Substring(text)
         func skipSpaces() { while let first = rest.first, first == " " || first == "\u{202F}" || first == "\u{00A0}" { rest = rest.dropFirst() } }
@@ -394,14 +510,14 @@ package enum _DatePattern {
                     parsed.year = count == 2 ? (value < 50 ? 2000 + value : 1900 + value) : value
                 case "M", "L":
                     if count >= 3 {
-                        guard let index = name(in: monthNames) ?? name(in: shortMonthNames) else { return nil }
+                        guard let index = name(in: names.months) ?? name(in: names.shortMonths) else { return nil }
                         parsed.month = index + 1
                     } else { guard let value = number(maxDigits: 2) else { return nil }; parsed.month = value }
                 case "d": guard let value = number(maxDigits: 2) else { return nil }; parsed.day = value
                 case "D": guard let value = number(maxDigits: 3) else { return nil }; parsed.dayOfYear = value
                 case "E", "c", "e":
                     if letter != "E", count <= 2 { guard number(maxDigits: 1) != nil else { return nil } } else {
-                        guard name(in: weekdayNames) ?? name(in: shortWeekdayNames) != nil else { return nil }
+                        guard name(in: names.weekdays) ?? name(in: names.shortWeekdays) != nil else { return nil }
                     }
                 case "a", "b", "B":
                     guard let index = name(in: ["AM", "PM", "noon", "midnight", "a", "p"]) else { return nil }

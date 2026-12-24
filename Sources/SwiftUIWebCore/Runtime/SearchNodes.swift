@@ -202,7 +202,7 @@ struct _SearchSuggestionsList: View {
     var body: some View {
         List { content }
             .listStyle(.plain)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Color._controlTint)
     }
 }
 

@@ -114,9 +114,15 @@ package final class ToolbarVisibilityNode<Content: View>: UnaryLayoutModifierNod
     }
 }
 
+/// A mounted `toolbar(removing:)`, for the navigation bar of its screen.
+@MainActor
+package protocol _ToolbarRemovingProviding: AnyObject { var _removedToolbarItem: ToolbarDefaultItemKind? { get } }
+
 /// `toolbar(removing:)`: takes the default item out of the bar while mounted.
 @MainActor
-package final class ToolbarRemovingNode<Content: View>: UnaryLayoutModifierNode<Content, _ToolbarRemovingModifier> {
+package final class ToolbarRemovingNode<Content: View>: UnaryLayoutModifierNode<Content, _ToolbarRemovingModifier>, _ToolbarRemovingProviding {
+    package var _removedToolbarItem: ToolbarDefaultItemKind? { modifier.kind }
+
     override package init(_ context: _NodeContext<ModifiedContent<Content, _ToolbarRemovingModifier>>) {
         super.init(context)
         runtime.setRemovedToolbarItem(self, modifier.kind)
@@ -574,17 +580,17 @@ struct _IOSBarButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label
-            .fontWeight(prominent ? .semibold : nil)
+            .fontWeight(prominent && !profile.metrics.barsUseDeviceSafeArea ? .semibold : nil)
             .padding(.horizontal, PlatformMetrics.navigationBarItemPadding)
             .frame(minWidth: PlatformMetrics.navigationBarItemHeight, minHeight: PlatformMetrics.navigationBarItemHeight, maxHeight: PlatformMetrics.navigationBarItemHeight)
         if profile.metrics.barsUseDeviceSafeArea {
+            // A confirmation action looks like its neighbours (measured on an iPhone 17, iOS 27).
             label
                 .imageScale(.large)
-                .foregroundStyle(prominent && isEnabled ? Color.white : tint ?? Color.primary)
+                .foregroundStyle(tint ?? Color.primary)
+                .opacity(isEnabled ? 1 : 0.35)
                 .background {
-                    if prominent && isEnabled {
-                        Capsule().fill(tint ?? Color.accentColor)
-                    } else if !isShared {
+                    if !isShared {
                         Capsule().fill(Material(thickness: .systemGlass))
                     }
                 }

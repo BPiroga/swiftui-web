@@ -1259,7 +1259,7 @@ package final class TextNode: LeafNode<Text>, _HoverTracking, _PointerStyled, _I
         let parts = self.parts
         // A link without a colour of its own takes the accent (text/markdown `link`).
         let resolvedColors = colors.indices.map { index in
-            context.foregroundOverride ?? (colors[index] ?? (parts.indices.contains(index) && parts[index].modifiers.link != nil ? Color.accentColor : inherited)).resolve(in: environment)
+            context.foregroundOverride ?? (colors[index] ?? (parts.indices.contains(index) && parts[index].modifiers.link != nil ? Color._controlTint : inherited)).resolve(in: environment)
         }
         let spacing = TextLayouter.letterSpacing(layoutOptions) + layout.tightening
         let secondary = layoutOptions.textScale == .secondary

@@ -172,9 +172,26 @@ struct _ChartBody: View {
     private func symbolEntries(_ model: _ChartModel) -> [_SymbolEntry] {
         var entries = model.records.flatMap { r in r.annotations.enumerated().map { _SymbolEntry(id: "\(r.index).\($0.offset)", view: $0.element.content) } }
         entries += model.records.compactMap { r in r.symbolView.map { _SymbolEntry(id: "symbol.\(r.index)", view: $0) } }
+        entries += axisLabelEntries(model.x, marks: configuration.xAxis.marks, fixedDomain: configuration.xDomain != nil, prefix: "label.x.")
+        entries += axisLabelEntries(model.y, marks: configuration.yAxis.marks, fixedDomain: configuration.yDomain != nil, prefix: "label.y.")
         if let title = configuration.xAxisLabel { entries.append(_SymbolEntry(id: "axis.x", view: title)) }
         if let title = configuration.yAxisLabel { entries.append(_SymbolEntry(id: "axis.y", view: title)) }
         return entries
+    }
+
+    /// The views of an axis's custom labels (`AxisValueLabel { Text(…) }`), by the value they
+    /// stand at; a continuous scale's values are those of a plot of ordinary length, and a value
+    /// without a view keeps the plain text.
+    private func axisLabelEntries(_ scale: _Scale, marks: [AxisMarks]?, fixedDomain: Bool, prefix: String) -> [_SymbolEntry] {
+        guard let first = marks?.first, first.partsForValue != nil || first.parts.contains(where: { $0.content != nil }) else { return [] }
+        var scale = scale
+        _ChartModel.finish(&scale, length: 300, marks: marks, fixedDomain: fixedDomain)
+        let count = scale.ticks.count
+        return scale.ticks.enumerated().compactMap { index, tick in
+            let parts = first.resolvedParts(for: AxisValue(index: index, count: count, value: tick.value))
+            guard let content = parts.first(where: { $0.kind == .label })?.content else { return nil }
+            return _SymbolEntry(id: prefix + tick.label, view: content(tick.value))
+        }
     }
 
     /// A label's width without the engine: an average glyph of 0.56 em.
@@ -428,23 +445,38 @@ struct _ChartPainter {
         part.format?(tick.value) ?? tick.label
     }
 
+    /// A resolved axis label: its custom view, or its text.
+    private struct AxisLabel {
+        let width: CGFloat
+        let paint: (GraphicsContext, CGPoint, UnitPoint) -> Void
+        func draw(_ context: GraphicsContext, _ point: CGPoint, anchor: UnitPoint) { paint(context, point, anchor) }
+    }
+
+    private func axisLabel(for tick: _Tick, part: _AxisPart, prefix: String) -> AxisLabel {
+        if part.content != nil, let symbol = context.resolveSymbol(id: prefix + tick.label) {
+            return AxisLabel(width: symbol.size.width) { $0.draw(symbol, at: $1, anchor: $2) }
+        }
+        let text = context.resolve(label(labelText(for: tick, part: part)))
+        return AxisLabel(width: text.measure(in: CGSize(width: 1000, height: 1000)).width) { $0.draw(text, at: $1, anchor: $2) }
+    }
+
     private mutating func paintLabels(_ geometry: _ChartGeometry) {
         let plot = geometry.plot
         if geometry.xLabelsVisible {
             let count = model.x.ticks.count
             for (i, tick) in model.x.ticks.enumerated() {
                 guard let part = labelPart(xParts(for: tick, index: i, count: count)) else { continue }
-                let text = context.resolve(label(labelText(for: tick, part: part)))
-                let width = text.measure(in: CGSize(width: 1000, height: 1000)).width
+                let text = axisLabel(for: tick, part: part, prefix: "label.x.")
+                let width = text.width
                 let y = plot.maxY + _ChartGeometry.labelBelow
                 if model.x.isNominal {
                     let center = plot.minX + tick.fraction * plot.width
-                    context.draw(text, at: CGPoint(x: center, y: y), anchor: .top)
+                    text.draw(context, CGPoint(x: center, y: y), anchor: .top)
                 } else {
                     // Leading of the tick, 4 pt after it; a label past the plot's end is dropped.
                     let x = plot.minX + tick.fraction * plot.width + _ChartGeometry.labelGap
                     guard x + width <= plot.maxX + 0.5 else { continue }
-                    context.draw(text, at: CGPoint(x: x, y: y), anchor: .topLeading)
+                    text.draw(context, CGPoint(x: x, y: y), anchor: .topLeading)
                 }
             }
             if configuration.xAxisLabel != nil, let symbol = context.resolveSymbol(id: "axis.x") {
@@ -459,24 +491,24 @@ struct _ChartPainter {
             let count = model.y.ticks.count
             for (i, tick) in model.y.ticks.enumerated() {
                 guard let part = labelPart(yParts(for: tick, index: i, count: count)) else { continue }
-                let text = context.resolve(label(labelText(for: tick, part: part)))
+                let text = axisLabel(for: tick, part: part, prefix: "label.y.")
                 if geometry.yLabelsInside {
                     // Inside the band's top, leading (horizontal bar charts).
                     let top = plot.maxY - tick.bandEnd * plot.height
-                    context.draw(text, at: CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
+                    text.draw(context, CGPoint(x: plot.minX + _ChartGeometry.labelGap, y: top + _ChartGeometry.labelBelow), anchor: .topLeading)
                 } else if model.y.isNominal {
                     let center = plot.maxY - tick.fraction * plot.height
                     if geometry.yAxisLeading {
-                        context.draw(text, at: CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: center), anchor: .trailing)
+                        text.draw(context, CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: center), anchor: .trailing)
                     } else {
-                        context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: center), anchor: .leading)
+                        text.draw(context, CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: center), anchor: .leading)
                     }
                 } else {
                     let y = plot.maxY - tick.fraction * plot.height
                     if geometry.yAxisLeading {
-                        context.draw(text, at: CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: y), anchor: .trailing)
+                        text.draw(context, CGPoint(x: plot.minX - _ChartGeometry.labelGap, y: y), anchor: .trailing)
                     } else {
-                        context.draw(text, at: CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: y), anchor: .leading)
+                        text.draw(context, CGPoint(x: plot.maxX + _ChartGeometry.labelGap, y: y), anchor: .leading)
                     }
                 }
             }
@@ -560,6 +592,11 @@ struct _ChartPainter {
                 yEnd = r.pointEnd.map { plot.minY + $0 } ?? plot.minY
             }
             rect = CGRect(x: x0, y: min(yStart, yEnd), width: x1 - x0, height: abs(yEnd - yStart))
+            // A rectangle at one value spans its height around it (a line on the ground of 3 pt).
+            if r.kind == .rectangle, r.yStart == nil, r.yEnd == nil, r.pointStart == nil, r.pointEnd == nil, let value = r.y, let y = geometry.y(model, value), case .fixed(let height) = r.height {
+                rect.origin.y = y - height / 2
+                rect.size.height = height
+            }
             // The band may be dodged into sub-bands.
             if let dodge = r.dodge, !model.y.isNominal {
                 let dodges = dodgeValues(for: r)
@@ -569,7 +606,7 @@ struct _ChartPainter {
                 }
             }
             rect = r.edges.applied(to: rect.offsetBy(dx: r.offset.width, dy: r.offset.height))
-            withOpacity(r) { ctx in ctx.fill(barPath(rect, radius: r.cornerRadius, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
+            withOpacity(r) { ctx in ctx.fill(r.kind == .rectangle && r.cornerRadius > 0 ? Path(roundedRect: rect, cornerRadius: min(r.cornerRadius, rect.height / 2)) : barPath(rect, radius: r.cornerRadius, towards: yEnd <= yStart ? .top : .bottom), with: shading(r)) }
         } else if let yv = yValue {
             guard let (y1, y0) = geometry.bandExtent(model.y, along: -plot.height, start: plot.maxY, value: yv, dimension: r.height, inside: geometry.yLabelsInside, records: model.records, axis: .vertical).map({ ($0.0, $0.1) }) else { return nil }
             var xStart = r.xStart.flatMap { geometry.x(model, $0) } ?? geometry.x(model, .number(0)) ?? plot.minX

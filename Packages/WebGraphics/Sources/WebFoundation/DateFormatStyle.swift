@@ -74,14 +74,14 @@ extension Date {
         /// The LDML pattern the style formats with: the symbols' skeleton when any were named,
         /// else the styles (numeric date and shortened time when neither is set).
         package var pattern: String {
-            if !skeleton.isEmpty { return _DatePattern.pattern(forSkeleton: skeleton) }
+            if !skeleton.isEmpty { return _DatePattern.pattern(forSkeleton: skeleton, locale: locale.identifier) }
             let date = dateStyle?.rawValue ?? (timeStyle == nil ? 1 : 0)
             let time = timeStyle?.rawValue ?? (dateStyle == nil ? 1 : 0)
-            return _DatePattern.stylePattern(date: date, time: time)
+            return _DatePattern.stylePattern(date: date, time: time, locale: locale.identifier)
         }
 
         public func format(_ value: Date) -> String {
-            _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone))
+            _DatePattern.format(pattern, Date.input(value, calendar: calendar, timeZone: timeZone), locale: locale.identifier)
         }
 
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
@@ -262,7 +262,7 @@ extension Date {
             self.timeZone = timeZone
             self.calendar = calendar
         }
-        public func format(_ value: Date) -> String { _DatePattern.format(format.pattern, Date.input(value, calendar: calendar, timeZone: timeZone)) }
+        public func format(_ value: Date) -> String { _DatePattern.format(format.pattern, Date.input(value, calendar: calendar, timeZone: timeZone), locale: locale?.identifier) }
         public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
         public var parseStrategy: Date.ParseStrategy {
             Date.ParseStrategy(pattern: format.pattern, locale: locale ?? .current, timeZone: timeZone, calendar: calendar, isLenient: true, twoDigitStartDate: Date(timeIntervalSince1970: 0))
@@ -295,7 +295,7 @@ extension Date {
         }
 
         public func parse(_ value: String) throws -> Date {
-            guard let fields = _DatePattern.parse(value, pattern: pattern) else { throw FormatParseError(text: value) }
+            guard let fields = _DatePattern.parse(value, pattern: pattern, locale: locale?.identifier) else { throw FormatParseError(text: value) }
             return Date(timeIntervalSince1970: fields.time(in: Date.math(calendar: calendar, timeZone: timeZone)))
         }
     }
@@ -514,7 +514,9 @@ open class DateFormatter: Formatter, @unchecked Sendable {
         set { explicitFormat = newValue }
     }
     private var explicitFormat: String?
-    open var locale: Locale! = .autoupdatingCurrent
+    open var locale: Locale! = .autoupdatingCurrent { didSet { names = _DateLanguage.language(of: locale?.identifier) } }
+    /// The names of the locale's language, which the symbols below start from.
+    private var names = _DateLanguage.language(of: Locale.current.identifier) { didSet { readNames() } }
     open var timeZone: TimeZone! = .autoupdatingCurrent
     open var calendar: Calendar! = .autoupdatingCurrent
     open var isLenient = false
@@ -526,18 +528,34 @@ open class DateFormatter: Formatter, @unchecked Sendable {
 
     open var amSymbol: String! = "AM"
     open var pmSymbol: String! = "PM"
-    open var monthSymbols: [String]! = _DatePattern.monthNames
-    open var shortMonthSymbols: [String]! = _DatePattern.shortMonthNames
-    open var standaloneMonthSymbols: [String]! = _DatePattern.monthNames
-    open var shortStandaloneMonthSymbols: [String]! = _DatePattern.shortMonthNames
-    open var veryShortMonthSymbols: [String]! = _DatePattern.monthNames.map { String($0.prefix(1)) }
-    open var veryShortStandaloneMonthSymbols: [String]! = _DatePattern.monthNames.map { String($0.prefix(1)) }
-    open var weekdaySymbols: [String]! = _DatePattern.weekdayNames
-    open var shortWeekdaySymbols: [String]! = _DatePattern.shortWeekdayNames
-    open var standaloneWeekdaySymbols: [String]! = _DatePattern.weekdayNames
-    open var shortStandaloneWeekdaySymbols: [String]! = _DatePattern.shortWeekdayNames
-    open var veryShortWeekdaySymbols: [String]! = _DatePattern.weekdayNames.map { String($0.prefix(1)) }
-    open var veryShortStandaloneWeekdaySymbols: [String]! = _DatePattern.weekdayNames.map { String($0.prefix(1)) }
+    open var monthSymbols: [String]! = []
+    open var shortMonthSymbols: [String]! = []
+    open var standaloneMonthSymbols: [String]! = []
+    open var shortStandaloneMonthSymbols: [String]! = []
+    open var veryShortMonthSymbols: [String]! = []
+    open var veryShortStandaloneMonthSymbols: [String]! = []
+    open var weekdaySymbols: [String]! = []
+    open var shortWeekdaySymbols: [String]! = []
+    open var standaloneWeekdaySymbols: [String]! = []
+    open var shortStandaloneWeekdaySymbols: [String]! = []
+    open var veryShortWeekdaySymbols: [String]! = []
+    open var veryShortStandaloneWeekdaySymbols: [String]! = []
+
+    private func readNames() {
+        monthSymbols = names.months
+        shortMonthSymbols = names.shortMonths
+        standaloneMonthSymbols = names.months
+        shortStandaloneMonthSymbols = names.shortMonths
+        veryShortMonthSymbols = names.months.map { String($0.prefix(1)).uppercased() }
+        veryShortStandaloneMonthSymbols = names.months.map { String($0.prefix(1)).uppercased() }
+        weekdaySymbols = names.weekdays
+        shortWeekdaySymbols = names.shortWeekdays
+        standaloneWeekdaySymbols = names.weekdays
+        shortStandaloneWeekdaySymbols = names.shortWeekdays
+        veryShortWeekdaySymbols = names.narrowWeekdays
+        veryShortStandaloneWeekdaySymbols = names.narrowWeekdays
+    }
+
     open var eraSymbols: [String]! = ["BC", "AD"]
     open var longEraSymbols: [String]! = ["Before Christ", "Anno Domini"]
     open var quarterSymbols: [String]! = ["1st quarter", "2nd quarter", "3rd quarter", "4th quarter"]
@@ -545,18 +563,18 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     open var standaloneQuarterSymbols: [String]! = ["1st quarter", "2nd quarter", "3rd quarter", "4th quarter"]
     open var shortStandaloneQuarterSymbols: [String]! = ["Q1", "Q2", "Q3", "Q4"]
 
-    public override init() { super.init() }
+    public override init() { super.init(); readNames() }
 
     /// The `en` patterns of the styles: short "10/9/26, 3:04 PM", medium "Oct 9, 2026",
     /// long "October 9, 2026 at 3:04:05 PM GMT", full "Friday, October 9, 2026 at 3:04:05 PM
     /// Greenwich Mean Time".
-    private var stylePattern: String { _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue)) }
+    private var stylePattern: String { _DatePattern.formatterPattern(dateStyle: Int(dateStyle.rawValue), timeStyle: Int(timeStyle.rawValue), locale: locale?.identifier) }
 
     /// Sets the pattern from a skeleton ("yMMMd" becomes "MMM d, y").
-    open func setLocalizedDateFormatFromTemplate(_ template: String) { explicitFormat = _DatePattern.pattern(forSkeleton: template) }
+    open func setLocalizedDateFormatFromTemplate(_ template: String) { explicitFormat = _DatePattern.pattern(forSkeleton: template, locale: locale?.identifier) }
 
     public class func dateFormat(fromTemplate template: String, options: Int, locale: Locale?) -> String? {
-        _DatePattern.pattern(forSkeleton: template)
+        _DatePattern.pattern(forSkeleton: template, locale: locale?.identifier)
     }
 
     public class func localizedString(from date: Date, dateStyle: Style, timeStyle: Style) -> String {
@@ -567,12 +585,12 @@ open class DateFormatter: Formatter, @unchecked Sendable {
     }
 
     open func string(from date: Date) -> String {
-        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone))
+        _DatePattern.format(dateFormat ?? "", Date.input(date, calendar: calendar, timeZone: timeZone), locale: locale?.identifier)
     }
 
     /// The date in `string`, read by the pattern; nil when it does not fit.
     open func date(from string: String) -> Date? {
-        guard let fields = _DatePattern.parse(string, pattern: dateFormat ?? "") else { return nil }
+        guard let fields = _DatePattern.parse(string, pattern: dateFormat ?? "", locale: locale?.identifier) else { return nil }
         let math = Date.math(calendar: calendar, timeZone: timeZone)
         return Date(timeIntervalSince1970: fields.time(in: math, reference: defaultDate?.timeIntervalSince1970))
     }

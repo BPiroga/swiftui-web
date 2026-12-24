@@ -114,6 +114,9 @@ extension Color {
         switch storage {
         case .rgba(let r, let g, let b, let a):
             base = RGBA(red: r, green: g, blue: b, alpha: a)
+        case .system(.controlTint):
+            // (Without its own tint in place: `tint(.accentColor)` resolves as the accent.)
+            base = ((environment.platformProfile.isIOS ? environment._tint : nil) ?? .accentColor).resolve(in: environment)
         case .system(.accentColor) where environment._accentColor != nil:
             // `accentColor(_:)` on an enclosing view, resolved outside it (it may itself be
             // `.accentColor`).

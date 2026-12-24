@@ -37,6 +37,10 @@ public struct ListFormatStyle<Style: FormatStyle, Base: Sequence>: FormatStyle w
 
     public func format(_ value: Base) -> String {
         let items = value.map { memberStyle.format($0) }
+        // Another language's word, without English's serial comma ("a, b et c").
+        if items.count > 1, !(listType == .and && width == .narrow), let word = _LocaleNumbers.conjunction(or: listType == .or, language: locale.languageCode) {
+            return items.dropLast().joined(separator: ", ") + " \(word) " + items[items.count - 1]
+        }
         let word: String
         switch (listType, width) {
         case (.or, _): word = "or"

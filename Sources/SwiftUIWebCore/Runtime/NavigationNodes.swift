@@ -272,6 +272,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         if title == nil || title == "" { large = false }
         let principal = items.contains { $0.placement.iOSGroup == .principal }
         if principal { large = false }
+        // `toolbar(removing: .title)`: the bar keeps its buttons and draws no title.
+        let withoutTitle = usesDeviceBars && !top.descendants(where: { ($0 as? any _ToolbarRemovingProviding)?._removedToolbarItem == .title }).isEmpty
+        if withoutTitle { large = false }
         let showsLarge = large && !collapsed
         let subtitle = (top.descendants(where: { $0 is any _NavigationSubtitleProviding }).first as? any _NavigationSubtitleProviding)?._navigationSubtitle
         let m = environment.platformProfile.metrics
@@ -283,7 +286,7 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
         }
         // On a device bar the large title scrolls with the content, which keeps its inset.
         let height = (showsLarge || (large && usesDeviceBars) ? largeHeight : m.navigationBarInlineHeight) + barTopInset
-        return Bar(title: title == "" || principal ? nil : title, large: large, collapsed: large && collapsed, back: back, height: height, items: items,
+        return Bar(title: title == "" || principal || withoutTitle ? nil : title, large: large, collapsed: large && collapsed, back: back, height: height, items: items,
                    rename: titleProvider?._navigationTitleBinding, menu: menu, subtitle: subtitle == "" ? nil : subtitle, largeItems: large ? largeItems : [],
                    collapse: usesDeviceBars ? largeHeight - m.navigationBarInlineHeight : m.navigationLargeTitleCollapse)
     }
@@ -813,7 +816,9 @@ package final class NavigationStackNode: LayoutNode<_NavigationStackHost>, _Fram
     }
 
     private func startSlideFrames() {
-        slideClock = nil
+        // The time the new screen took to build does not count (nor does it matter to a runtime
+        // stepped by hand).
+        slideClock = runtime.animatesMotion ? nil : runtime.animationClock
         guard !slideIsSubscribed else { return }
         slideIsSubscribed = true
         runtime.paintAnimations += 1

@@ -139,6 +139,8 @@ package struct _LabeledContentRow {
     package let configuration: LabeledContentStyleConfiguration
     @Environment(\._formStyle) private var formStyle
     @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\._inListRow) private var inListRow
+    @Environment(\.platformProfile) private var profile
     package init(configuration: LabeledContentStyleConfiguration) { self.configuration = configuration }
 }
 
@@ -156,6 +158,14 @@ extension _LabeledContentRow: View {
                 .alignmentGuide(VerticalAlignment._formRowTop) { _ in -PlatformMetrics.formLabeledContentRowOffset }
         } else if labelsHidden {
             configuration.content
+        } else if inListRow, profile.isIOS {
+            // An iOS row: the label at the leading edge, the value in the secondary colour at
+            // the trailing one (iPhone 17, a form).
+            HStack(alignment: .firstTextBaseline, spacing: PlatformMetrics.controlLabelSpacing) {
+                _ControlLabel(label: configuration.label)
+                Spacer(minLength: 0)
+                configuration.content.foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+            }
         } else {
             HStack(spacing: PlatformMetrics.controlLabelSpacing) {
                 _ControlLabel(label: configuration.label)

@@ -245,7 +245,7 @@ package final class TextFieldNode: LeafNode<_TextFieldCore>, _Interactive {
     }
 
     private var caretColor: RGBA {
-        PlatformMetrics.textCaretUsesAccent ? Color.accentColor.resolve(in: environment) : (environment.foregroundColor ?? .primary).resolve(in: environment)
+        PlatformMetrics.textCaretUsesAccent ? Color._controlTint.resolve(in: environment) : (environment.foregroundColor ?? .primary).resolve(in: environment)
     }
 
     private func paintSelection(into list: inout DisplayList, rect: CGRect, text: String) {

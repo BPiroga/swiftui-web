@@ -63,7 +63,7 @@ package final class ListContentNode<Content: View>: LayoutNode<_ListContent<Cont
         environment._sectionStyling = _SectionStyling(font: profile.headerFont ?? .subheadline.weight(.semibold), foreground: .secondary, footerFont: profile.footerFont)
         let metrics = environment.platformProfile.metrics   // read explicitly: updates run outside a profile selection
         environment._labelIconLayout = _LabelIconLayout(iconWidth: metrics.listLabelIconWidth, spacing: metrics.listLabelIconSpacing,
-                                                        tint: .accentColor, scale: metrics.listLabelIconScale)
+                                                        tint: ._controlTint, scale: metrics.listLabelIconScale)
         environment._inListRow = true
         return environment
     }

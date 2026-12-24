@@ -137,6 +137,14 @@ package final class LayoutContainerNode<V: View, L: Layout, Content: View>: Layo
         withCache(subviews) { layout.placeSubviews(in: bounds, proposal: proposal, subviews: subviews, cache: &$0) }
     }
 
+    /// An overlay whose every view reaches under the bars (a scroll view swapped in place by a
+    /// transition) reaches there with them.
+    override package var extendsIntoSafeArea: Bool {
+        guard L.self == ZStackLayout.self else { return false }
+        let children = child.layoutChildren
+        return !children.isEmpty && children.allSatisfy(\.extendsIntoSafeArea)
+    }
+
     override package var paintedChildren: [ViewNode] { child.layoutChildren }
     override package var structuralChildren: [ViewNode] { [child] }
     override package var nodeDescription: String { "Layout<\(_shortTypeName(L.self))>" }

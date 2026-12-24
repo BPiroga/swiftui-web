@@ -102,9 +102,9 @@ import SwiftUIWebHeadless
         commands = runtime(Image(systemName: "star.fill").foregroundColor(.red)._probe("s")).render(scale: 2).commands.map(\.description)
         #expect(commands.count == 2 && commands[0].hasPrefix("fillPath(") && commands[1].hasPrefix("strokePath("))
         #expect(commands[0].hasSuffix("#FF383C"))
-        // Circle-fill symbols fill the circle and knock the mark out in white.
+        // Circle-fill symbols fill the circle with the mark left out: what is behind shows through.
         commands = runtime(Image(systemName: "checkmark.circle.fill")._probe("s")).render(scale: 2).commands.map(\.description)
-        #expect(commands.count == 3 && commands[2].hasPrefix("strokePath(") && commands[2].hasSuffix("#FFFFFF"))
+        #expect(commands.count == 1 && commands[0].hasPrefix("fillPath("), "\(commands)")
         // Bold strokes wider than regular; nothing is drawn for an unknown name.
         let regular = r.render(scale: 2).commands.first!.description
         let bold = runtime(Image(systemName: "star").bold()._probe("s")).render(scale: 2).commands.first!.description

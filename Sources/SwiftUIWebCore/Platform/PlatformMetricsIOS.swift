@@ -31,6 +31,16 @@ extension PlatformMetricsTable {
         t.tabIconSize = 18
         t.tabIconCentre = 20.5
         t.tabLabelBaseline = 45.5
+        // Grouped lists: 52 pt rows, their content 20 in, label symbols at the text's own scale.
+        t.listGroupedRowHeight = 52
+        t.listGroupedContentInset = 20
+        t.listLabelIconScale = nil
+        t.listGroupedRowPadding = 13.5
+        // A compact date: a 33 pt capsule, its text 12 in.
+        t.datePillHeight = 33
+        t.dateTimePillHeight = 33
+        t.datePillPadding = 12
+        t.datePillCornerRadius = 16.5
         // Sheets: the large card starts at the safe area's top, a floating one 8 from the edges;
         // the bar inside 16 below the card's top.
         t.sheetTopInset = 62

@@ -355,7 +355,8 @@ package struct CalendarKey: EnvironmentKey {
 }
 
 package struct LocaleKey: EnvironmentKey {
-    package static let defaultValue = Locale.current
+    // Read each time: the host reports the browser's language once it has started.
+    package static var defaultValue: Locale { .current }
 }
 
 extension EnvironmentValues {
@@ -376,7 +377,7 @@ extension EnvironmentValues {
         set { self[CalendarKey.self] = newValue }
     }
 
-    /// The current locale that views should use (dates and numbers format in English either way).
+    /// The current locale that views should use (the dates and numbers they format follow it).
     public var locale: Locale {
         get { self[LocaleKey.self] }
         set { self[LocaleKey.self] = newValue }

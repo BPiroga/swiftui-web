@@ -32,6 +32,9 @@ public struct _NumberFormatting: Hashable, Sendable {
     public enum Notation: Hashable, Sendable { case automatic, compactName, scientific }
     public var notation: Notation = .automatic
 
+    /// The locale the styles write in (nil: the browser's, read when they format).
+    public var localeIdentifier: String?
+
     public init(style: Style = .decimal) { self.style = style }
 
     private var fractionRange: ClosedRange<Int> {
@@ -537,6 +540,17 @@ public enum NumberFormatStyleConfiguration {
 }
 
 extension _NumberFormatting {
+    private var locale: Locale { localeIdentifier.map(Locale.init(identifier:)) ?? .current }
+    /// A text of `format` as the locale writes it.
+    package func localized(_ text: String) -> String {
+        let locale = locale
+        return _LocaleNumbers.localized(text, style: style, language: locale.languageCode, region: locale.regionCode)
+    }
+    package func parseLocalized(_ text: String) -> Double? {
+        let locale = locale
+        return parse(_LocaleNumbers.canonical(text, language: locale.languageCode, region: locale.regionCode))
+    }
+
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> _NumberFormatting {
         var copy = self
         copy.minimumFractionDigits = precision.minimum
@@ -570,8 +584,9 @@ extension _NumberFormatting {
 public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public var core = _NumberFormatting()
     public init() {}
-    public init(locale: Locale) {}
-    public func format(_ value: Value) -> String { core.format(value) }
+    public init(locale: Locale) { core.localeIdentifier = locale.identifier }
+    public func format(_ value: Value) -> String { core.localized(core.format(value)) }
+    public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
     public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
     public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -583,7 +598,8 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public struct Percent: ParseableFormatStyle {
         public var core = _NumberFormatting(style: .percent)
         public init() {}
-        public func format(_ value: Value) -> String { core.format(value) }
+        public func format(_ value: Value) -> String { core.localized(core.format(value)) }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -595,7 +611,8 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
-        public func format(_ value: Value) -> String { core.format(value) }
+        public func format(_ value: Value) -> String { core.localized(core.format(value)) }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
         public var parseStrategy: IntegerParseStrategy<Self> { IntegerParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -607,8 +624,9 @@ public struct IntegerFormatStyle<Value: BinaryInteger>: ParseableFormatStyle {
 public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFormatStyle {
     public var core = _NumberFormatting()
     public init() {}
-    public init(locale: Locale) {}
-    public func format(_ value: Value) -> String { core.format(Double(value)) }
+    public init(locale: Locale) { core.localeIdentifier = locale.identifier }
+    public func format(_ value: Value) -> String { core.localized(core.format(Double(value))) }
+    public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
     public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
     public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
     public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -620,7 +638,8 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public struct Percent: ParseableFormatStyle {
         public var core = _NumberFormatting(style: .percent)
         public init() {}
-        public func format(_ value: Value) -> String { core.format(Double(value)) }
+        public func format(_ value: Value) -> String { core.localized(core.format(Double(value))) }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -632,7 +651,8 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
     public struct Currency: ParseableFormatStyle {
         public var core: _NumberFormatting
         public init(code: String) { core = _NumberFormatting(style: .currency(code)) }
-        public func format(_ value: Value) -> String { core.format(Double(value)) }
+        public func format(_ value: Value) -> String { core.localized(core.format(Double(value))) }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
         public var parseStrategy: FloatingPointParseStrategy<Self> { FloatingPointParseStrategy(core: core) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
@@ -644,7 +664,7 @@ public struct FloatingPointFormatStyle<Value: BinaryFloatingPoint>: ParseableFor
 public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryInteger {
     package let core: _NumberFormatting
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let number = core.parse(value), let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
+        guard let number = core.parseLocalized(value), let result = Format.FormatInput(exactly: number.rounded(.towardZero)) else { throw FormatParseError(text: value) }
         return result
     }
 }
@@ -653,7 +673,7 @@ public struct IntegerParseStrategy<Format: FormatStyle>: ParseStrategy where For
 public struct FloatingPointParseStrategy<Format: FormatStyle>: ParseStrategy where Format.FormatInput: BinaryFloatingPoint {
     package let core: _NumberFormatting
     public func parse(_ value: String) throws -> Format.FormatInput {
-        guard let number = core.parse(value) else { throw FormatParseError(text: value) }
+        guard let number = core.parseLocalized(value) else { throw FormatParseError(text: value) }
         return Format.FormatInput(number)
     }
 }
@@ -908,7 +928,7 @@ extension DiscreteFormatStyle where FormatInput == Date {
 
 #if os(WASI)
 /// Foundation's `ListFormatter`: items joined as English prose ("a, b, and c", the serial
-/// comma as Foundation's en_US; other locales are not carried).
+/// comma as Foundation's en_US) or with the locale's word ("a, b et c").
 open class ListFormatter: Formatter, @unchecked Sendable {
     public var locale: Locale = .current
     public var itemFormatter: Formatter?
@@ -925,10 +945,12 @@ open class ListFormatter: Formatter, @unchecked Sendable {
             if let formatter = itemFormatter, let text = formatter.string(for: item) { return text }
             return "\(item)"
         }
+        let word = _LocaleNumbers.conjunction(or: false, language: locale.languageCode)
         switch strings.count {
         case 0: return ""
         case 1: return strings[0]
-        case 2: return "\(strings[0]) and \(strings[1])"
+        case 2 where word == nil: return "\(strings[0]) and \(strings[1])"
+        case _ where word != nil: return strings.dropLast().joined(separator: ", ") + " \(word!) " + strings[strings.count - 1]
         default: return strings.dropLast().joined(separator: ", ") + ", and " + strings[strings.count - 1]
         }
     }

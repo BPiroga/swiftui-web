@@ -1,6 +1,6 @@
 // `Decimal`'s formatting on wasm (decision 0017): `Decimal.FormatStyle` with its `Percent` and
 // `Currency` styles, `.formatted()` and the `.number`, `.percent` and `.currency(code:)`
-// shorthands. English output, as the other stand-ins; held to Foundation's output on macOS and
+// shorthands. Written as the locale does, like the other styles; the English is held to Foundation's output on macOS and
 // Linux by the root package's FrameworkTests.
 //
 // A module of its own because naming `Decimal` links Foundation's Decimal and what it reaches
@@ -19,21 +19,21 @@ extension Decimal {
     public struct FormatStyle: WebFoundation.FormatStyle, Hashable, Sendable {
         var core = _NumberFormatting()
         public init() {}
-        public init(locale: Locale) {}
-        public func format(_ value: Decimal) -> String { core.format(value._double) }
+        public init(locale: Locale) { core.localeIdentifier = locale.identifier }
+        public func format(_ value: Decimal) -> String { core.localized(core.format(value._double)) }
         public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
         public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-        public func locale(_ locale: Locale) -> Self { self }
+        public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
 
         /// The decimal as a percentage (0.25 → "25%").
         public struct Percent: WebFoundation.FormatStyle, Hashable, Sendable {
             var core = _NumberFormatting(style: .percent)
             public init() {}
-            public init(locale: Locale) {}
-            public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public init(locale: Locale) { core.localeIdentifier = locale.identifier }
+            public func format(_ value: Decimal) -> String { core.localized(core.format(value._double)) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-            public func locale(_ locale: Locale) -> Self { self }
+            public func locale(_ locale: Locale) -> Self { var copy = self; copy.core.localeIdentifier = locale.identifier; return copy }
         }
 
         /// The decimal as an amount of a currency (12.5 → "$12.50").
@@ -45,13 +45,14 @@ extension Decimal {
             public var locale: Locale
             public init(code: String, locale: Locale = .current) {
                 core = _NumberFormatting(style: .currency(code))
+                core.localeIdentifier = locale.identifier
                 currencyCode = code
                 self.locale = locale
             }
-            public func format(_ value: Decimal) -> String { core.format(value._double) }
+            public func format(_ value: Decimal) -> String { core.localized(core.format(value._double)) }
             public func precision(_ precision: NumberFormatStyleConfiguration.Precision) -> Self { var copy = self; copy.core = core.precision(precision); return copy }
             public func grouping(_ grouping: NumberFormatStyleConfiguration.Grouping) -> Self { var copy = self; copy.core = core.grouping(grouping); return copy }
-            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; return copy }
+            public func locale(_ locale: Locale) -> Self { var copy = self; copy.locale = locale; copy.core.localeIdentifier = locale.identifier; return copy }
         }
     }
 

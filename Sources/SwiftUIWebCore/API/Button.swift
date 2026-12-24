@@ -286,7 +286,7 @@ struct _PlatformButtonBody: View {
             case .prominent: _MacProminentButtonBody(configuration: configuration)
             case .borderless:
                 configuration.label
-                    .foregroundStyle((_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics) ?? Color.accentColor)
+                    .foregroundStyle((_macButtonLabel(configuration.role, enabled: isEnabled, metrics: profile.metrics) ?? Color._controlTint)
                         .opacity(configuration.isPressed ? 0.6 : 1))
             }
         }
@@ -297,7 +297,7 @@ struct _PlatformButtonBody: View {
 func _iosButtonTint(_ role: ButtonRole?, enabled: Bool, metrics: PlatformMetricsTable) -> Color {
     guard enabled else { return Color.primary.opacity(metrics.disabledLabelOpacity) }
     let red = metrics.destructiveColor   // components already 0…1
-    return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+    return role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color._controlTint
 }
 
 /// The geometry a control size gives a bordered button (ios/button/looks; macOS approximate).
@@ -430,7 +430,7 @@ struct _MacProminentButtonBody: View {
     var body: some View {
         let size = _ButtonSizeMetrics(controlSize, metrics: profile.metrics, isIOS: false)
         let red = profile.metrics.destructiveColor
-        let tint: Color = configuration.role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color.accentColor
+        let tint: Color = configuration.role == .destructive ? Color(red: red.red, green: red.green, blue: red.blue) : Color._controlTint
         configuration.label
             .font(size.font)
             .foregroundStyle(isEnabled ? Color.white : Color.primary.opacity(PlatformMetrics.buttonProminentDisabledLabelAlpha))

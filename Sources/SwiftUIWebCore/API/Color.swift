@@ -24,6 +24,8 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
     package enum SystemColor: String, Hashable, Sendable, CaseIterable {
         case red, orange, yellow, green, mint, teal, cyan, blue, indigo, purple, pink, brown
         case white, gray, black, clear, primary, secondary, accentColor
+        /// What an iOS control draws its label with: the tint of its surroundings, or the accent.
+        case controlTint
         /// The colour of links (`Link`): the fixed blue macOS uses, not the accent.
         case link
         /// The ink controls are drawn with, at an alpha: black in the light appearance, white in
@@ -153,6 +155,8 @@ public struct Color: Hashable, Sendable, _ExpressibleByColorLiteral {
     public static let primary = Color(storage: .system(.primary))
     public static let secondary = Color(storage: .system(.secondary))
     public static let accentColor = Color(storage: .system(.accentColor))
+    /// The colour of an iOS control's label (`tint(_:)`, else the accent).
+    package static let _controlTint = Color(storage: .system(.controlTint))
 }
 
 extension Color: View {

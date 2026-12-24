@@ -39,7 +39,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     /// list is transparent over the panel. On iOS every style but plain is inset grouped.
     private var profile: _ListProfile {
         if platform.isIOS {
-            var profile = _ListProfile.iOS(style._profile.name)
+            var profile = _ListProfile.iOS(style._profile.name, metrics: platform.metrics)
             if underNavigationBar { profile.topInset = 0 }   // the bar's large title carries the gap (ios/nav/basic)
             return profile
         }
@@ -219,22 +219,23 @@ public struct _ListProfile: Equatable, Sendable {
     package var linkChevron = false
 
     /// The iOS look of a style: inset grouped cards for every style but plain.
-    @MainActor package static func iOS(_ name: String) -> _ListProfile {
-        let m = PlatformMetricsTable.iOS
+    @MainActor package static func iOS(_ name: String, metrics m: PlatformMetricsTable = .iOS) -> _ListProfile {
+        // A phone without a Home button sets its headers a little heavier (iPhone 17).
+        let headerWeight: Font.Weight = m.barsUseDeviceSafeArea ? .semibold : .medium
         if name == "plain" {
             return _ListProfile(name: "plain", margin: 0, topInset: 0, minimumRowHeight: m.listGroupedRowHeight, rowFont: nil, rowForeground: nil,
                                 background: Color(storage: .system(.controlBackground)), borderColor: nil, showsSeparators: true,
                                 separatorTrailing: 0, rowBackgroundExtendsToEdges: true, rowPadding: m.listGroupedRowPadding,
                                 contentInset: m.listPlainContentInset, cards: false, cardCornerRadius: 0, headerTop: m.listPlainHeaderTop,
                                 firstHeaderTop: m.listPlainHeaderTop, headerBottom: m.listGroupedHeaderBottom,
-                                headerFont: .body.weight(.medium), footerFont: .footnote, linkChevron: true)
+                                headerFont: .body.weight(headerWeight), footerFont: .footnote, linkChevron: true)
         }
         return _ListProfile(name: "insetGrouped", margin: m.listGroupedMargin, topInset: m.listGroupedTopInset, minimumRowHeight: m.listGroupedRowHeight,
                             rowFont: nil, rowForeground: nil, background: Color(storage: .system(.groupedBackground)), borderColor: nil,
                             showsSeparators: true, separatorTrailing: m.listGroupedMargin + m.listGroupedContentInset, rowBackgroundExtendsToEdges: false,
                             rowPadding: m.listGroupedRowPadding, contentInset: m.listGroupedContentInset, cards: true,
                             cardCornerRadius: m.listGroupedCornerRadius, headerTop: m.listGroupedHeaderTop, firstHeaderTop: m.listGroupedFirstHeaderTop,
-                            headerBottom: m.listGroupedHeaderBottom, headerFont: .body.weight(.medium), footerFont: .footnote, linkChevron: true)
+                            headerBottom: m.listGroupedHeaderBottom, headerFont: .body.weight(headerWeight), footerFont: .footnote, linkChevron: true)
     }
 }
 
@@ -349,7 +350,7 @@ extension EnvironmentValues {
 
     /// The least height of a list row: the platform's for the list's style until an app sets it.
     public var defaultMinListRowHeight: CGFloat {
-        get { self[DefaultMinListRowHeightKey.self] ?? (platformProfile.isIOS ? PlatformMetricsTable.iOS.listGroupedRowHeight : PlatformMetricsTable.macOS.listGroupedRowHeight) }
+        get { self[DefaultMinListRowHeightKey.self] ?? (platformProfile.isIOS ? platformProfile.metrics.listGroupedRowHeight : PlatformMetricsTable.macOS.listGroupedRowHeight) }
         set { self[DefaultMinListRowHeightKey.self] = newValue }
     }
     package var _defaultMinListRowHeight: CGFloat? { self[DefaultMinListRowHeightKey.self] }

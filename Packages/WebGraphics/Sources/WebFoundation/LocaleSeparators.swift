@@ -5,15 +5,18 @@
 extension Locale {
     /// The character the locale writes between a number's whole part and its fraction ("." for
     /// en_US, "," for de_DE and fr_FR), as CLDR has it: by language, with the regions that write
-    /// numbers otherwise. Formatting here still writes en_US numbers; this answers the locale,
-    /// for apps that read it (OldOS's calculator).
-    public var decimalSeparator: String? { Locale._separators(languageCode, regionCode).decimal }
+    /// numbers otherwise. The number styles write it too.
+    public var decimalSeparator: String? { _LocaleNumbers.separators(languageCode, regionCode).decimal }
 
     /// The character the locale writes between groups of a number's whole part ("," for en_US,
     /// "." for de_DE, a narrow no-break space for fr_FR), as CLDR has it.
-    public var groupingSeparator: String? { Locale._separators(languageCode, regionCode).grouping }
+    public var groupingSeparator: String? { _LocaleNumbers.separators(languageCode, regionCode).grouping }
+}
+#endif
 
-    static func _separators(_ language: String?, _ region: String?) -> (decimal: String, grouping: String) {
+/// The separators by language and region, platform-neutral so that the tests can hold them.
+package enum _LocaleNumbers {
+    package static func separators(_ language: String?, _ region: String?) -> (decimal: String, grouping: String) {
         let language = language?.lowercased() ?? "en"
         let regional = language + "-" + (region?.uppercased() ?? "")
         // A locale's language and region first, then its language alone: Austrian German groups
@@ -49,5 +52,60 @@ extension Locale {
         }
         return word.elementsEqual(key.utf8)
     }
+
+    /// `text`, a number as en_US writes it, as the locale writes it: its separators, the space
+    /// before a percent sign, a currency after the amount ("1 234,5 %", "12,50 €" for fr_FR).
+    package static func localized(_ text: String, style: _NumberFormatting.Style, language: String?, region: String?) -> String {
+        let language = language?.lowercased() ?? "en"
+        if language == "en", region == nil || region?.uppercased() == "US" { return text }
+        let (decimal, grouping) = separators(language, region)
+        var body = ""
+        for character in text {
+            switch character {
+            case ".": body += decimal
+            case ",": body += grouping
+            default: body.append(character)
+            }
+        }
+        let space = grouping == "\u{202F}" ? "\u{202F}" : "\u{00A0}"
+        switch style {
+        case .decimal: return body
+        case .percent:
+            // Spanish, German, the Nordic, Slavic and Baltic languages and French part the sign.
+            guard _separatorListed(language, in: "fr es de da sv nb no nn fi cs sk pl ru uk be bg hr sl sr lt lv et ro hu ca gl eu is mk hy kk") , body.last == "%" else { return body }
+            return String(body.dropLast()) + space + "%"
+        case .currency(let code):
+            guard language != "en", !_separatorListed(language, in: "ja zh ko th hi nl"), !(language == "pt" && region?.uppercased() == "BR"), region?.uppercased() != "CH" else { return body }
+            let symbol = _NumberFormatting.currencySymbol(code)
+            var amount = body, sign = ""
+            if let first = amount.first, first == "-" || first == "+" { sign = String(first); amount.removeFirst() }
+            guard amount.hasPrefix(symbol) else { return body }
+            amount.removeFirst(symbol.count)
+            return sign + amount + "\u{00A0}" + (symbol.last == "\u{00A0}" ? String(symbol.dropLast()) : symbol)
+        }
+    }
+
+    /// The number text as en_US writes it, for the parser.
+    package static func canonical(_ text: String, language: String?, region: String?) -> String {
+        let (decimal, grouping) = separators(language, region)
+        guard decimal != "." else { return text }
+        var result = ""
+        for character in text {
+            if String(character) == decimal { result.append(".") } else if String(character) != grouping { result.append(character) }
+        }
+        return result
+    }
+
+    /// The word joining the last two items of a list (nil: English, with its serial comma).
+    package static func conjunction(or: Bool, language: String?) -> String? {
+        switch language?.lowercased() {
+        case "fr": return or ? "ou" : "et"
+        case "es": return or ? "o" : "y"
+        case "de": return or ? "oder" : "und"
+        case "it": return or ? "o" : "e"
+        case "pt": return or ? "ou" : "e"
+        case "nl": return or ? "of" : "en"
+        default: return nil
+        }
+    }
 }
-#endif
