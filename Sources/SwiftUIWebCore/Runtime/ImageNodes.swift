@@ -287,12 +287,15 @@ extension ImageNode {
         let color = (environment.foregroundColor ?? .primary).resolve(in: environment)
         let gradient = environment.foregroundGradient?._resolveGradient(in: bounds, environment: environment)
         let progress = symbolTransitionProgress
+        // SF Symbols keep a little air inside their frame.
+        let ink = min(1, environment.platformProfile.metrics.symbolInk / environment._symbolSizeFactor)
+        let drawn = ink < 1 ? bounds.insetBy(dx: bounds.width * (1 - ink) / 2, dy: bounds.height * (1 - ink) / 2) : bounds
         if let outgoingSymbol, progress < 1 {
             list.append(.beginGroup(opacity: 1 - progress))
-            _SymbolPainter.paint(outgoingSymbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+            _SymbolPainter.paint(outgoingSymbol, in: drawn, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
             list.append(.endGroup)
             list.append(.beginGroup(opacity: progress))
-            _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+            _SymbolPainter.paint(symbol, in: drawn, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
             list.append(.endGroup)
             return
         }
@@ -300,16 +303,16 @@ extension ImageNode {
             // The whole glyph dimmed to 30 %, its leading `value` of the width lit (measured:
             // SF Symbols dim their inactive layers to 30 %).
             list.append(.beginGroup(opacity: 0.3))
-            _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+            _SymbolPainter.paint(symbol, in: drawn, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
             list.append(.endGroup)
             guard value > 0 else { return }
             list.append(.save)
             list.append(.clipRect(CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width * value, height: bounds.height)))
-            _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+            _SymbolPainter.paint(symbol, in: drawn, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
             list.append(.restore)
             return
         }
-        _SymbolPainter.paint(symbol, in: bounds, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
+        _SymbolPainter.paint(symbol, in: drawn, weight: environment._resolvedFont.weight.value, color: color, gradient: gradient, into: &list)
     }
 }
 

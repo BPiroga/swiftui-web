@@ -10,7 +10,7 @@ package final class FocusedNode<Content: View, Value: Hashable>: UnaryLayoutModi
         register()
         runtime.registerFocusBox(modifier.box)
         // Focus already on this value (set before the view existed) takes effect now.
-        if let box = modifier.box, box.value == modifier.value, let id = focusTargetIdentifier { runtime.focus(semanticsIdentifier: id) }
+        if let box = modifier.box, box.value == modifier.value { runtime.focus(on: self) }
     }
 
     override package func update(view: ModifiedContent<Content, _FocusedModifier<Value>>, environment: EnvironmentValues, force: Bool) {
@@ -60,6 +60,26 @@ extension Runtime {
         if let identifier, identifier != previous { textInputNode(identifier)?.focusChanged(true) }
         notifyFocusChanged()
         setNeedsDisplay()
+    }
+
+    /// Moves focus to the element a `focused` modifier covers. One of a screen still being built
+    /// (a composer that asks for the focus as its sheet appears) gets it once it is laid out.
+    package func focus(on target: any ViewNode & _FocusTargetProviding) {
+        if let identifier = target.focusTargetIdentifier, target.hasBeenPlaced, interactiveNode(semanticsIdentifier: identifier) != nil {
+            pendingFocus = nil
+            focus(semanticsIdentifier: identifier)
+        } else {
+            pendingFocus = WeakNode(node: target)
+            requestLayout()
+        }
+    }
+
+    /// After a layout: the focus asked for before its element had a place.
+    package func resolvePendingFocus() {
+        guard let node = pendingFocus?.node else { return }
+        pendingFocus = nil
+        guard node.isMounted, let identifier = (node as? any _FocusTargetProviding)?.focusTargetIdentifier else { return }
+        focus(semanticsIdentifier: identifier)
     }
 
     package func notifyFocusChanged() {

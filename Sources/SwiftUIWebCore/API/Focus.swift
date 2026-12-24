@@ -79,9 +79,10 @@ package final class _FocusStateBox<Value: Hashable> {
         value = newValue
         node?.invalidate()
         guard let runtime = node?.runtime else { return }
-        if let target = targets.first(where: { $0.value == newValue })?.node.node as? any _FocusTargetProviding {
-            runtime.focus(semanticsIdentifier: target.focusTargetIdentifier)
+        if let target = targets.first(where: { $0.value == newValue })?.node.node as? any ViewNode & _FocusTargetProviding {
+            runtime.focus(on: target)
         } else if isUnfocusedValue(newValue) {
+            runtime.pendingFocus = nil
             runtime.focus(semanticsIdentifier: nil)
         }
     }

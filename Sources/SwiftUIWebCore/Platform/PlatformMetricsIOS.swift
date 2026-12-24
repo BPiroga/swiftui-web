@@ -28,9 +28,10 @@ extension PlatformMetricsTable {
         t.tabPillSize = CGSize(width: 97, height: 54)
         t.tabPillTop = 4
         t.tabStep = 88.5
-        t.tabIconSize = 18
-        t.tabIconCentre = 20.5
-        t.tabLabelBaseline = 45.5
+        t.symbolInk = 0.865
+        t.tabIconSize = 22.5
+        t.tabIconCentre = 19.8
+        t.tabLabelBaseline = 44.8
         // Grouped lists: 52 pt rows, their content 20 in, label symbols at the text's own scale.
         t.listGroupedRowHeight = 52
         t.listGroupedContentInset = 20

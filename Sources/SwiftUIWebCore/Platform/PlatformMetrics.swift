@@ -347,6 +347,7 @@ package final class PlatformMetricsTable: @unchecked Sendable {
     package var tabPillSize: CGSize = CGSize(width: 93.5, height: 53.5)   // the selected tab's pill, 2 below the capsule's top
     package var tabPillTop: CGFloat = 2
     package var tabStep: CGFloat = 0                              // between two tabs' centres; 0 shares the capsule's width out
+    package var symbolInk: CGFloat = 1                           // how much of its frame a symbol's drawing fills
     package var tabIconCentre: CGFloat = 0                        // the symbol's middle below the pill's top; 0 places its top at `tabIconTop`
     package var tabPillAlpha = 22.0 / 255                         // (233) over the capsule's 252
     package var tabIconSize: CGFloat = 24                         // the symbol's point size (a house is 26.5 × 23.5)

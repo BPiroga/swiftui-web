@@ -257,6 +257,14 @@ extension PlatformMetrics {
     package static var dialogSourceGap: CGFloat { current.dialogSourceGap }
     package static var dialogCentredOnSource: Bool { current.dialogCentredOnSource }
     package static var dialogGlassFill: RGBA { current.dialogGlassFill }
+    package static var dialogFitsLabels: Bool { current.dialogFitsLabels }
+    package static var dialogLabelInset: CGFloat { current.dialogLabelInset }
+    package static var dialogWindowMargin: CGFloat { current.dialogWindowMargin }
+    package static var dialogMessageLineSpacing: CGFloat { current.dialogMessageLineSpacing }
+    package static var dialogIsGlass: Bool { current.dialogIsGlass }
+    package static var presentationPopOpenResponse: Double { current.presentationPopOpenResponse }
+    package static var presentationPopCloseResponse: Double { current.presentationPopCloseResponse }
+    package static var sheetGlassTintAlpha: Double { current.sheetGlassTintAlpha }
     package static var dialogButtonFillAlpha: Double { current.dialogButtonFillAlpha }
     package static var tabBarAtBottom: Bool { current.tabBarAtBottom }
     package static var tabBarContentBottomInset: CGFloat { current.tabBarContentBottomInset }
@@ -269,6 +277,7 @@ extension PlatformMetrics {
     package static var tabPillSize: CGSize { current.tabPillSize }
     package static var tabPillTop: CGFloat { current.tabPillTop }
     package static var tabStep: CGFloat { current.tabStep }
+    package static var symbolInk: CGFloat { current.symbolInk }
     package static var tabIconCentre: CGFloat { current.tabIconCentre }
     package static var tabPillAlpha: Double { current.tabPillAlpha }
     package static var tabIconSize: CGFloat { current.tabIconSize }

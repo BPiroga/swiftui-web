@@ -111,9 +111,13 @@ S = lambda w, *ops: (0, w, [v for o in ops for v in o])
 drawings = {}
 
 
-def add(names, box, *layers):
+def add(names, box, *layers, full=1.0):
+    """`full`: how much larger than the others this symbol stands in its frame (a symbol's ink
+    fills about 0.865 of it on an iPhone, `symbolInk`; a few reach its edges)."""
+    x0, y0, x1, y1 = box
+    dx, dy = (x1 - x0) * (1 - 1 / full) / 2, (y1 - y0) * (1 - 1 / full) / 2
     for name in names.split():
-        drawings[name] = (box, layers)
+        drawings[name] = ((x0 + dx, y0 + dy, x1 - dx, y1 - dy), layers)
 
 
 disc = circle(12, 12, 12)
@@ -170,7 +174,7 @@ outer += [*arc(3.4, 14.2, 3.4, 90, 180, 5), *arc(3.4, 3.4, 3.4, 180, 270, 5)]
 hole = [(1.7, 5.2), (17.8, 5.2)] + arc(bx, by, cut, -106.9, -180 - ring(bx, by, cut, 15.9), 10) + [*arc(3.4, 14.2, 1.7, 90, 180, 5)]
 dots = [rrect(x, y, 1.7, 1.7, 0.4) for y in (7, 9.8, 12.6) for x in (4, 7, 10, 13) if math.hypot(x + 0.85 - bx, y + 0.85 - by) > cut + 0.9]
 add("calendar.badge.clock", (0, 0, 24.8, 20.8), F(polyline(outer, True), polyline(hole, True)), F(*dots),
-    F(circle(bx, by, 5.1), polyline([(bx - 0.6, by - 3.6), (bx + 0.6, by - 3.6), (bx + 0.6, by + 0.7), (bx - 2.9, by + 0.7), (bx - 2.9, by - 0.5), (bx - 0.6, by - 0.5)], True)))
+    F(circle(bx, by, 5.1), polyline([(bx - 0.6, by - 3.6), (bx + 0.6, by - 3.6), (bx + 0.6, by + 0.7), (bx - 2.9, by + 0.7), (bx - 2.9, by - 0.5), (bx - 0.6, by - 0.5)], True)), full=1.1)
 add("clock.fill", (0, 0, 24, 24), F(disc, polyline([(11, 5), (13, 5), (13, 13.2), (6.6, 13.2), (6.6, 11.2), (11, 11.2)], True)))
 
 bow = "M 10.4 6.2 C 9.4 2.4 7.6 0.9 5.7 0.9 C 4 0.9 2.9 2 2.9 3.4 C 2.9 5 4.2 6.2 6.2 6.2 Z"
@@ -212,7 +216,7 @@ def off_slash(gap):
 waves = []
 for radius in (15.6, 9.6):
     waves += runs(arc(12.5, 18.6, radius, -138, -42, 60), off_slash(2.5))
-add("wifi.slash", (0, 0, 25, 20.4), S(2.7, *[polyline(w) for w in waves]), F(path("M 12.5 20.2 L 9.2 17 C 10.9 15.3 14.1 15.3 15.8 17 Z")), S(1.6, polyline(slash)))
+add("wifi.slash", (0, 0, 25, 20.4), S(2.7, *[polyline(w) for w in waves]), F(path("M 12.5 20.2 L 9.2 17 C 10.9 15.3 14.1 15.3 15.8 17 Z")), S(1.6, polyline(slash)), full=1.15)
 
 corners = [((1.1, 7), (1.1, 4.1), (4.1, 1.1), (7, 1.1)), ((15, 1.1), (17.9, 1.1), (20.9, 4.1), (20.9, 7)), ((20.9, 14.4), (20.9, 17.3), (17.9, 20.3), (15, 20.3)), ((7, 20.3), (4.1, 20.3), (1.1, 17.3), (1.1, 14.4))]
 turn = [(1.1, 1.1), (20.9, 1.1), (20.9, 20.3), (1.1, 20.3)]
@@ -232,6 +236,20 @@ face = runs(arc(11, 13, 10.1, 0, 360, 72), lambda x, y: math.hypot(x - 19.4, y -
 if len(face) > 1:
     face = [face[1] + face[0]]
 add("clock.badge.exclamationmark", (0, 0, 24.5, 24), S(1.7, *[polyline(f) for f in face], path("M 11 7.4 L 11 13.4 L 6.8 13.4")), F(circle(19.4, 5.1, 5.1), rrect(18.75, 2, 1.3, 3.9, 0.65), circle(19.4, 7.5, 0.8)))
+
+# Strokes a little stouter than the icon set's, and its proportions.
+add("checkmark", (0, 0, 13.4, 12.4), S(1.7, polyline([(1.1, 7), (4.9, 11.3), (12.1, 1.1)])), full=1.0)
+add("magnifyingglass", (0, 0, 21, 21), S(1.8, circle(8.6, 8.6, 7.6)), S(2.3, polyline([(14.6, 14.6), (19.7, 19.7)])))
+sand = "M 2.7 1.4 L 2.7 3.4 C 2.7 5.9 5.1 6.7 5.1 8.6 C 5.1 10.5 2.7 11.3 2.7 13.8 L 2.7 15.8"
+add("hourglass", (0, -0.8, 11.6, 18), S(1.5, polyline([(0.9, 0.9), (10.7, 0.9)]), polyline([(0.9, 16.3), (10.7, 16.3)]), path(sand), mirrored(path(sand), 11.6)),
+    F(path("M 3.6 15.8 L 3.6 14.6 C 3.6 13 4.6 12.2 5.8 11.6 C 7 12.2 8 13 8 14.6 L 8 15.8 Z"), path("M 4 5 L 7.6 5 C 7.2 6 6.4 6.4 5.8 7.4 C 5.2 6.4 4.4 6 4 5 Z")))
+add("highlighter", (0, 0, 20.4, 20.4), S(1.7, polyline([(0.9, 19.5), (19.5, 19.5)])),
+    S(1.6, path("M 4.2 12.6 L 13.8 2.1 C 14.6 1.3 15.7 1.3 16.5 2.1 L 17.2 2.8 C 18 3.6 18 4.7 17.2 5.5 L 7.2 15.4 Z M 7 9.6 L 10.3 12.4")), F(polyline([(2.2, 16.8), (4.2, 12.4), (7.4, 15.6)], True)))
+add("text.bubble.fill", (0, 0, 20, 18.6), F(path("M 3.6 0 L 16.4 0 C 18.6 0 20 1.4 20 3.6 L 20 11.4 C 20 13.6 18.6 15 16.4 15 L 9.6 15 L 6.2 18.3 C 5.7 18.8 5.2 18.5 5.2 17.9 L 5.2 15 L 3.6 15 C 1.4 15 0 13.6 0 11.4 L 0 3.6 C 0 1.4 1.4 0 3.6 0 Z"),
+    rrect(5.2, 5, 9.6, 1.5, 0.75), rrect(5.2, 8.6, 6.4, 1.5, 0.75)))
+# Open at the upper left, its arrow pointing back from the top.
+sweep = arc(11, 16, 10, -90, 184, 40)
+add("arrow.counterclockwise", (0, 0, 22, 27), S(1.7, polyline(sweep), polyline([(11.6, 1), (6.2, 6.2), (11.6, 11.4)])), full=1.32)
 
 
 def fmt(v):

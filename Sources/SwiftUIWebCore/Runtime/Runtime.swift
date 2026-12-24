@@ -306,6 +306,8 @@ public final class Runtime {
     package var timelines: [WeakTimeline] = []
     /// Focus states told when the focused text field changes (Runtime/FocusNodes.swift).
     package var focusBoxes: [WeakFocusBox] = []
+    /// The `focused` view waiting for its place before it takes the focus (`focus(on:)`).
+    package var pendingFocus: WeakNode?
 
     private let assetStore = _AssetStore()
 
@@ -728,6 +730,7 @@ public final class Runtime {
             }
         }
         layoutPresentations(in: size)
+        if pendingFocus != nil { resolvePendingFocus() }
         // The presented panels' frames as probes, the way the macOS harness records the presented
         // windows (`window.sheet`, `window.alert`, `window.popover`, `window.menu`; a second of a
         // kind numbered): the desktop profile's presentations are separate windows there.
