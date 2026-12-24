@@ -103,9 +103,43 @@ public enum SystemFontMetricsTables {
         .title3: (23, 24, 21.66666666666667),
     ]
 
+    /// Between the baselines of two lines of a text style at its default size (Apple's HIG
+    /// typography table, measured on an iPhone 17 with iOS 27).
+    private static let iPhoneLeading: [FontTextStyle: CGFloat] = [
+        .largeTitle: 41, .title: 34, .title2: 28, .title3: 25, .headline: 22, .subheadline: 20,
+        .body: 22, .callout: 21, .footnote: 18, .caption: 16, .caption2: 13,
+    ]
+
+    /// An iPhone 17's lines (iOS 27): the font's own line rounded up to a pixel of its screen
+    /// (a third of a point), whatever the text style; a style's leading only parts lines.
+    static func iPhoneMetrics(for font: ResolvedFont) -> SystemFontMetrics {
+        var size = font
+        size.profile = "iOS"
+        size.textStyle = nil
+        size.sizeCategory = nil
+        var metrics = systemFontMetrics(for: size)
+        let natural = font.size * 1.193359375, ascent = font.size * 0.9521484375
+        func third(_ value: CGFloat, _ rule: FloatingPointRoundingRule) -> CGFloat { (value * 3).rounded(rule) / 3 }
+        metrics.lineHeight = third(natural - 0.01, .up)
+        metrics.baseline = third(ascent, .toNearestOrAwayFromZero)
+        metrics.unroundedLineHeight = natural
+        metrics.linePitch = metrics.lineHeight
+        metrics.textToText = 0
+        if let style = font.textStyle, let leading = iPhoneLeading[style], font.sizeCategory == nil {
+            metrics.linePitch = max(natural, leading)
+            metrics.textToText = max(0, third(leading - natural, .toNearestOrAwayFromZero))
+        } else if font.textStyle != nil {
+            // Another Dynamic Type size keeps about the same proportion between its lines.
+            metrics.linePitch = max(natural, (font.size * 1.29).rounded())
+            metrics.textToText = metrics.linePitch - natural
+        }
+        return metrics
+    }
+
     public static func systemFontMetrics(for font: ResolvedFont) -> SystemFontMetrics {
         // A bundled custom font: its own tables (unknown families fall through to the system's).
         if !font.family.hasPrefix("system"), let custom = CustomFontRegistry.metrics(for: font) { return custom }
+        if font.profile == "iPhone" { return iPhoneMetrics(for: font) }
         let iOS = font.profile == "iOS"
         let styleMetrics = iOS ? Self.iOSTextStyleMetrics : Self.macOSTextStyleMetrics
         let weightOverrides = iOS ? Self.iOSTextStyleWeightOverrides : Self.macOSTextStyleWeightOverrides

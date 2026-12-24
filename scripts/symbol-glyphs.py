@@ -736,7 +736,8 @@ def main():
 // 2 wide with round caps and joins: `ops` is a flat command list (0 move x y, 1 line x y, 2 curve
 // x1 y1 x2 y2 x y, 3 close), `bounds` the outline including the stroke, `firstElement` the
 // length of the first element's ops. A name's `mode` is 0 stroke, 1 fill and stroke, 2 fill the
-// first element and stroke the rest in the knockout colour. The tables are string blobs parsed
+// first element and stroke the rest in the knockout colour. 3 is a drawing of layers
+// (SystemSymbolDrawings.swift). The tables are string blobs parsed
 // on first use (array literals this large compile into code, not data).
 
 /// A symbol name's glyph: the icon it draws and how (`mode`).
@@ -750,6 +751,27 @@ public struct SymbolGlyphOutline: Sendable {{
     public let firstElement: Int
     public let bounds: (Double, Double, Double, Double)
     public let ops: [Double]
+
+    /// A drawing's layers (mode 3), each path in the drawing's units: a stroke with its width,
+    /// or an even-odd fill (nil).
+    public func layers(_ transform: (Double, Double) -> CGPoint) -> [(path: Path, stroke: CGFloat?)] {{
+        var layers: [(path: Path, stroke: CGFloat?)] = []
+        var i = 0
+        func point() -> CGPoint {{ defer {{ i += 2 }}; return transform(ops[i], ops[i + 1]) }}
+        while i < ops.count {{
+            let op = Int(ops[i]); i += 1
+            if op == 4 {{ layers.append((Path(), ops[i] == 0 ? CGFloat(ops[i + 1]) : nil)); i += 2; continue }}
+            guard !layers.isEmpty else {{ break }}
+            let last = layers.count - 1
+            switch op {{
+            case 0: layers[last].path.move(to: point())
+            case 1: layers[last].path.addLine(to: point())
+            case 2: let c1 = point(), c2 = point(), to = point(); layers[last].path.addCurve(to: to, control1: c1, control2: c2)
+            default: layers[last].path.closeSubpath()
+            }}
+        }}
+        return layers
+    }}
 }}
 
 @MainActor
@@ -769,6 +791,7 @@ public enum SystemSymbolGlyphs {{
             guard parts.count == 3, let mode = Int(parts[2]) else {{ continue }}
             table[String(parts[0])] = SymbolGlyph(icon: String(parts[1]), mode: mode)
         }}
+        for name in SystemSymbolDrawings.lines.keys {{ table[name] = SymbolGlyph(icon: name, mode: SystemSymbolDrawings.mode) }}
         return table
     }}()
 
@@ -784,6 +807,12 @@ public enum SystemSymbolGlyphs {{
 
     public static func outline(for icon: String) -> SymbolGlyphOutline? {{
         if let cached = outlines[icon] {{ return cached }}
+        if let drawing = SystemSymbolDrawings.lines[icon], drawing.box.count == 4 {{
+            let b = drawing.box
+            let outline = SymbolGlyphOutline(firstElement: 0, bounds: (b[0], b[1], b[2], b[3]), ops: drawing.ops.split(separator: " ").compactMap {{ Double($0) }})
+            outlines[icon] = outline
+            return outline
+        }}
         guard let line = outlineLines[icon] else {{ return nil }}
         let parts = line.split(separator: "|")
         guard parts.count == 3, let first = Int(parts[0]) else {{ return nil }}

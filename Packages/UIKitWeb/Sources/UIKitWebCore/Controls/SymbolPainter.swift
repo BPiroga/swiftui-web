@@ -6,6 +6,19 @@ enum SymbolPainter {
     @MainActor
     static func paint(name: String, in rect: CGRect, color: RGBA, weight: Int, into list: inout DisplayList) {
         guard let (glyph, outline) = SystemSymbolGlyphs.glyph(named: name) else { return }
+        if glyph.mode == 3 {
+            let (x0, y0, x1, y1) = outline.bounds
+            let scale = min(rect.width / (x1 - x0), rect.height / (y1 - y0))
+            let corner = CGPoint(x: rect.midX - (x0 + x1) / 2 * scale, y: rect.midY - (y0 + y1) / 2 * scale)
+            for (path, stroke) in outline.layers({ CGPoint(x: corner.x + $0 * scale, y: corner.y + $1 * scale) }) {
+                if let stroke {
+                    list.append(.strokePath(path, style: StrokeStyle(lineWidth: stroke * scale * (weight >= 600 ? 1.15 : 1), lineCap: .round, lineJoin: .round), color))
+                } else {
+                    list.append(.fillPath(path, color, eoFill: true))
+                }
+            }
+            return
+        }
         let scale = min(rect.width, rect.height) / 24
         let origin = CGPoint(x: rect.midX - 12 * scale, y: rect.midY - 12 * scale)
         var path = Path()

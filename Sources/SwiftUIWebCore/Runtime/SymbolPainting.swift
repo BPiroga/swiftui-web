@@ -11,6 +11,19 @@ package enum _SymbolPainter {
         guard outlineWidth > 0, outlineHeight > 0 else { return }
         let scale = min(bounds.width / outlineWidth, bounds.height / outlineHeight)
         let origin = CGPoint(x: bounds.midX - (CGFloat(x0) + outlineWidth / 2) * scale, y: bounds.midY - (CGFloat(y0) + outlineHeight / 2) * scale)
+        if symbol.glyph.mode == SystemSymbolDrawings.mode {
+            // A drawing: its strokes follow the font's weight, its fills are the shape itself.
+            let heavier: CGFloat = weight >= 700 ? 1.25 : weight >= 600 ? 1.12 : weight >= 500 ? 1.05 : weight < 400 ? 0.8 : 1
+            for (path, stroke) in symbol.outline.layers({ CGPoint(x: origin.x + CGFloat($0) * scale, y: origin.y + CGFloat($1) * scale) }) {
+                if let stroke {
+                    let style = StrokeStyle(lineWidth: stroke * scale * heavier, lineCap: .round, lineJoin: .round)
+                    list.append(gradient.map { .strokeGradient(path, style: style, $0) } ?? .strokePath(path, style: style, color))
+                } else {
+                    list.append(gradient.map { .fillGradient(path, $0, eoFill: true) } ?? .fillPath(path, color, eoFill: true))
+                }
+            }
+            return
+        }
         let ops = symbol.outline.ops
         func path(_ range: Range<Int>) -> Path {
             var path = Path()
